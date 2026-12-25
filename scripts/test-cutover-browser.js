@@ -89,6 +89,21 @@ async function main() {
       return { ctx, page, open, finish, navigations };
     }
     {
+      // PIA-177: a newbie's phone. Setup is left open (the city just typed, the field still focused) and the browser drops the tab;
+      // then the tile's days can be read on step 3 before Create is tapped, at the height Safari leaves on a small phone
+      const t = await phone(375, 'light', {}); await t.page.setViewportSize({ width: 375, height: 553 });
+      await t.open(origin + '/PIALAX/app.html'); await t.page.click('#screen [data-act="newhol"]'); await t.page.fill('#new-title', 'Sis trip'); await t.page.click('#new-dest'); await t.page.keyboard.type('Nash');
+      await t.page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+      await t.page.reload(); await t.page.waitForSelector('#screen [data-act="new"]'); await t.page.click('#screen [data-act="new"]'); await t.page.waitForSelector('#new-title');
+      const back = await t.page.evaluate(() => [document.querySelector('#new-title').value, document.querySelector('#new-dest').value, !!document.querySelector('#sheet [data-act="ndiscard"]')]);
+      check(back[0] === 'Sis trip' && /nash/i.test(back[1]) && back[2], 'PIA-177 setup left open comes back after the tab is dropped, with what was typed ' + JSON.stringify(back));
+      await t.page.click('#new-dest'); await t.page.fill('#new-dest', 'BNA'); await t.page.click('#sheet [data-act="nnext"]'); await t.page.fill('#mem-name', 'Sis'); await t.page.fill('#mem-ap', 'LGA'); await t.page.click('#sheet [data-act="nnext"]');
+      await t.page.waitForSelector('#sheet [data-act="ncreate"]');
+      const see = await t.page.evaluate(() => { const r = document.querySelector('#sheet .readout').getBoundingClientRect(), c = document.querySelector('#sheet [data-act="ncreate"]').getBoundingClientRect(); return { text: document.querySelector('#sheet .readout').textContent, top: r.top, bottom: r.bottom, create: c.top }; });
+      check(/\d+\/\d+–\d+\/\d+/.test(see.text) && see.top >= 0 && see.bottom <= see.create, 'PIA-177 the picked days are in sight above Create as step 3 opens ' + JSON.stringify(see));
+      await t.finish();
+    }
+    {
       // PIA-175: an open tab updates itself, at the app's own address under its own CSP. The site first serves this app as the
       // build before; main then moves on. Hidden and shown again is what a phone reports when someone comes back to the tab.
       const src = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8'), NOW = +/var BUILD = (\d+);/.exec(src)[1], was = src.replace('var BUILD = ' + NOW + ';', 'var BUILD = ' + (NOW - 1) + ';').replace('name="pialax-build" content="' + NOW, 'name="pialax-build" content="' + (NOW - 1));

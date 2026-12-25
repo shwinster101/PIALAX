@@ -73,8 +73,8 @@ refused, never clipped. Pets (PIA-158) come from the family preset (`PETS`,
 `familyKey`): only 🐈's legs are written, in the owner's answer; Kona and the
 house scene are derived, never stored. `pialax_ui_v1` also keeps this phone's
 P-pet ticks (`pet`) and its 🎊 flag (`party`), for the trips in its list, and a
-create sheet's draft (`draft`): one closed before Create (PIA-167, with its step) or
-one a failed Create kept; ＋ reopens it, and 🗑 throws it away on a second tap.
+create sheet's draft (`draft`): one closed before Create (PIA-167, with its step), one still
+open when the page is hidden (PIA-177) or one a failed Create kept; ＋ reopens it, and 🗑 throws it away on a second tap.
 
 A first trip is guided (PIA-170). A phone with no trips asks "What are you planning?"
 (the next three holidays as tiles, or its kept draft). A holiday in a trip's name fills

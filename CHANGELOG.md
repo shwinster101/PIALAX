@@ -12,6 +12,14 @@ heading to the version + date and tag the merge commit (see `CLAUDE.md` → Vers
 
 ## [Unreleased]
 
+### Fixed (PIA-177) — Three snags a newbie hits on the live site
+Found by walking production as a first-time phone: a trip idea, the Watchlist, the message to the family, the answer, 🔒, 🎫, and removing the trip.
+- **Setup survives leaving Safari.** A phone may drop the tab while its owner looks up a city, and everything typed was gone. Setup still open when the page is hidden is now kept, as closing it already did.
+- **The dates are in sight before Create.** Step 3 said "Good dates? Tap Create" while Create itself covered them. The picked days now stand where "Dates optional" was, above the month; a Flexible window's stay beside its 🌙− 🌙+.
+- **A shared trip is no longer "+1 not shared".** The list's share button counted only list links; a trip's own link counts now too. Its red dot, which sat on top of the +1, is gone.
+- A PIA-175 test read the shared record before the phone's own write had come back, and failed now and then. It waits for the phone.
+- No new words. ⚙ #177.
+
 ### Added (PIA-176) — The organizer hears by email — needs `wrangler deploy`
 - PIALAX notified nobody: a trip waited until its organizer opened the app or someone pressed "Tell". The Worker now emails the organizer the moment everyone has answered, someone who was coming is out, or everyone has booked: each person's answer, what is next and the trip's link.
 - **Off until set up:** it needs two Worker secrets (`RESEND_API_KEY`, `ORGANIZER_EMAIL`) and a deploy, by hand ([EMAIL_SETUP.md](EMAIL_SETUP.md)). Until then nothing changes. Free; no fare search, cron or new store.

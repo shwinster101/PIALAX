@@ -1055,3 +1055,15 @@ or failed mail is logged and not tried again. The daily email cap (10) is the Sp
 **Deploy.** By the owner or their agent, with EMAIL_SETUP.md; `verify-mail.sh` checks the email
 (no search) and `verify-live.sh` the server (one paid search, budgeted by the owner). Until
 then the app works exactly as before.
+
+### PIA-177 amendment: three snags from a newbie's walk on production (2026-12-25)
+
+A made-up trip was planned, shared, answered, locked, booked and removed on the live site from
+two new phones. The path, the words in each message and the removal held up; three things did not.
+
+- **Setup is kept when the page is hidden**, not only when it is closed (PIA-167): Safari may
+  drop a tab in the background. Same one draft, same ＋ and 🗑.
+- **Step 3's picked days read above the month**, in "Dates optional"'s place, so they are seen
+  before Create, which covered them. A Flexible window's stay beside its nights buttons.
+- **The list share's +n** counts trips that have gone out neither in a list link nor by their own
+  link, and has no dot: the dot covered the number.

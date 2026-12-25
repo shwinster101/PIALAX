@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="pialax-version" content="2.0.0">
-<meta name="pialax-build" content="176">
+<meta name="pialax-build" content="177">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
@@ -1028,7 +1028,6 @@ textarea.linkfld { resize: none; word-break: break-all; line-height: 1.35; }
 .ib.share.dot::after, .btn.share.dot::after { content: ""; position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--dotb); box-shadow: 0 0 0 2px var(--bg); }
 .btn.share { position: relative; }
 .btn.share.dot::after { box-shadow: 0 0 0 2px var(--ink); }
-.ib.share.dot .badge + .shr { margin: 0; }
 .ib.share .badge { right: -6px; }
 .tsh { display: inline-grid; place-items: center; } .tsh .shr { width: 20px; height: 20px; }
 .ib.newb.ghostb { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
@@ -4881,7 +4880,7 @@ function endPrices(model, code, end, fares, now, today) {
 /* PIA-152: the build this file is, as one number: the newest ticket (scripts/messages/PIA-<n>.msg). ⚙ shows it as #<n> (free
    under the word rule), so a phone's build can be checked against main's; <meta name="pialax-build"> says the same. Every
    ticket bumps it: test-app fails while it is not the newest ticket's number, or the meta disagrees. */
-var BUILD = 176;
+var BUILD = 177;
 var APP_LIST_MAX = 50;                        // ids one list or devices link may import
 var POLL_MS = 60000;                          // background GET /idea while the page is visible
 var FOCUS_GAP_MS = 5000;                      // a focus refresh at most this often
@@ -5911,9 +5910,9 @@ function selectedId(act) {
 function orgPhone() { return hasToken() || keyIds().length > 0; }
 /* the trips Trips › Ideas can share as a list: every loaded trip off the shelf */
 function shareModels() { return activeModels(); }
-/* the list-share control's count: every trip in my list (off the shelf) that no list share of mine has carried yet,
-   whoever organizes it */
-function unsharedIds() { var wl = sharedWl(); return shareModels().filter(function (m) { return !m.solo && wl.indexOf(m.id) < 0; }).map(function (m) { return m.id; }); }
+/* the list-share control's count: every trip in my list (off the shelf) that no list share of mine has carried yet, nor
+   (PIA-177) its own link, whoever organizes it */
+function unsharedIds() { var wl = sharedWl(), own = readMap(ST.shared); return shareModels().filter(function (m) { return !m.solo && wl.indexOf(m.id) < 0 && !own[m.id]; }).map(function (m) { return m.id; }); }
 /* new answers since my last look, per trip (faces marked ●) */
 function freshCodes(m) { return newAnswers(m, seenFor(m.id)); }
 /* the Trips tab's numeral: active trips still waiting on my answer, or with answers I have not seen */
@@ -6509,12 +6508,12 @@ function offBtn() { return anyFailed() ? '<button class="ib" data-act="offline" 
 function keyBtn(quiet) { return '<button class="ib' + (S.keyPulse && !hushed() && !quiet ? ' pulse' : '') + '" data-act="key" aria-label="Key" data-k="key">ⓘ</button>'; }
 function setBtn() { return orgPhone() ? '<button class="ib" data-act="settings" aria-label="Settings" data-k="settings">⚙</button>' : ''; }
 /* the list-share control (Trips › Ideas only): hidden with nothing to share. PIA-154: the phone's share symbol; on an organizing
-   phone, +n and a dot while trips in my list have not gone out in a list share yet (a guest's has neither). A screen reader hears
+   phone, +n while trips in my list have not gone out yet (a guest's has none; PIA-177: the dot sat on top of the +n). A screen reader hears
    the count in the name; a long press names the control alone (data-lbl). */
 function shareBtn() {
   if (!shareModels().length) return '';
   var n = orgPhone() ? unsharedIds().length : 0;
-  return '<button class="ib share' + (n && !hushed() ? ' dot' : '') + '" data-act="sharelist" aria-label="Share list' + (n ? ', ' + n + ' not shared' : '') + '" data-lbl="Share list" data-k="sharelist">' + SHARE +
+  return '<button class="ib share" data-act="sharelist" aria-label="Share list' + (n ? ', ' + n + ' not shared' : '') + '" data-lbl="Share list" data-k="sharelist">' + SHARE +
     (n ? '<span class="badge" data-lbl="Not shared">+' + n + '</span>' : '') + '</button>';
 }
 /* PIA-154: ＋ is filled on an organizing phone, outlined on a guest's (still one tap to P-new) */
@@ -8720,6 +8719,16 @@ function whenState(D) {
   var room = D.s && D.e ? diffD(D.s, D.e) : 30, long = !dated && !!(D.s && D.e) && D.nights > room;
   return { dated: dated, pinOut: pinOut, past: past, long: long, room: room, ok: !(D.s && !D.e) && !pinOut && !past && !long };
 }
+/* the picked days (or the window), the nights, 📌, and what is wrong with them */
+function whenReadout(D, st) {
+  var ro;
+  if (st.dated) ro = D.s ? '<span class="tn">' + md(D.s) + '–' + (D.e ? md(D.e) : '…') + '</span>' + (D.e ? ' · <span data-k="nights">' + diffD(D.s, D.e) + G('🌙') + '</span>' : '') : '';
+  else ro = '<span data-k="window">⟦' + (D.s ? md(D.s) + '–' + (D.e ? md(D.e) : '…') : ' ') + '⟧</span> <span data-k="nights">' + G('🌙') + D.nights + '</span>';
+  if (st.dated && D.pin) ro += ' <span class="' + (st.pinOut ? 'w' : '') + '" data-k="pin">' + G('📌') + (st.pinOut ? '⚠' : md(D.pin)) + '</span>';
+  if (st.past) ro += ' <span class="w" data-k="warn">⏳⚠</span>';
+  if (st.long) ro += ' <span class="w" data-k="warn">🌙⚠</span>';
+  return '<div class="readout">' + ro + '</div>';
+}
 function whenHTML(sh, D) {
   var st = whenState(D), dated = st.dated;
   var h = shHd(PREV_BTN + stepDots(3), { right: keptBtn(D) });
@@ -8728,6 +8737,7 @@ function whenHTML(sh, D) {
     '<button data-act="nmode" data-v="window" aria-pressed="' + !dated + '" aria-label="Flexible"><span aria-hidden="true">⟦⟧</span> Flexible</button></span></div>';
   // (PIA-166: while no date is picked, "Dates optional": an idea may start undated, and Create works without them)
   if (!D.s) h += '<p class="hintl">Dates optional</p>';
+  else if (dated) h += whenReadout(D, st);   // (PIA-177: in its place once a day is picked; under the grid, Create covered it)
   h += coachHTML('dates', D.s && D.e ? 'days' : 'dates');
   var hols = soonHolidays();
   if (hols.length) h += '<div class="rowc">' + hols.map(function (hd) { return '<button class="hchip" data-act="nhol" data-v="' + hd.d + '" aria-label="Holiday ' + md(hd.d) + '" data-lbl="Holiday">' + hd.g + ' ' + md(hd.d) + '</button>'; }).join('') + '</div>';
@@ -8739,13 +8749,7 @@ function whenHTML(sh, D) {
     return '<button class="' + dayCls(day) + (off ? ' nope' : '') + '" data-act="nday" data-v="' + day + '" aria-label="' + md(day) + '" aria-pressed="' + on + '"' + (off ? ' disabled' : '') + '><span class="dn">' + (+day.slice(8)) + '</span>' +
       holMark(day) + sel + (dated && D.pin === day ? '<span class="pinday" aria-hidden="true">📌</span>' : '') + '</button>';
   });
-  var ro;
-  if (dated) ro = D.s ? '<span class="tn">' + md(D.s) + '–' + (D.e ? md(D.e) : '…') + '</span>' + (D.e ? ' · <span data-k="nights">' + diffD(D.s, D.e) + G('🌙') + '</span>' : '') : '';
-  else ro = '<span data-k="window">⟦' + (D.s ? md(D.s) + '–' + (D.e ? md(D.e) : '…') : ' ') + '⟧</span> <span data-k="nights">' + G('🌙') + D.nights + '</span>';
-  if (dated && D.pin) ro += ' <span class="' + (st.pinOut ? 'w' : '') + '" data-k="pin">' + G('📌') + (st.pinOut ? '⚠' : md(D.pin)) + '</span>';
-  if (st.past) ro += ' <span class="w" data-k="warn">⏳⚠</span>';
-  if (st.long) ro += ' <span class="w" data-k="warn">🌙⚠</span>';
-  h += '<div class="readout">' + ro + '</div>';
+  if (!dated) h += whenReadout(D, st);   // (a window's stays beside its 🌙− 🌙+)
   h += '<div class="rowc">' + (dated ? '<button class="tool" data-act="npin" aria-pressed="' + !!D.pinMode + '" aria-label="Event day">📌</button>' :
     '<button class="tool" data-act="nnights" data-v="-1" aria-label="Fewer nights"' + (D.nights <= 1 ? ' disabled' : '') + '>🌙−</button>' +
     '<button class="tool" data-act="nnights" data-v="1" aria-label="More nights"' + (D.nights >= Math.min(30, st.room) ? ' disabled' : '') + '>🌙+</button>') + capChip(D) + '</div>';
@@ -10623,9 +10627,10 @@ function draftHas(D) {
 }
 function keepCreate(D) {
   if (!D || D.edit || D.busy) return;
-  if (draftHas(D)) uiSet({ draft: draftOut(D) });
+  if (draftHas(D)) { uiSet({ draft: draftOut(D) }); D.kept = true; }
   else if (D.kept) uiSet({ draft: undefined });   // (a kept draft emptied again goes; a fresh empty sheet touches nothing)
 }
+function keepOpenCreate() { for (var s = S.sheet; s; s = s.back) if (s.type === 'new') keepCreate(s.local.d); }   // PIA-177: the page is hidden with it open
 /* a join request on the phone that organizes the trip: the people editor opens with them added, once the trip is read
    (the trip view comes forward for it, whatever tab the link named) */
 function joinAnswered(id) {
@@ -12512,6 +12517,8 @@ function wire() {
   window.addEventListener('blur', bookAway);
   window.addEventListener('focus', bookBack);
   document.addEventListener('visibilitychange', function () { if (!pageVisible()) bookAway(); else bookBack(); });
+  // PIA-177: a create sheet left open keeps its draft too: a phone may drop the tab while its owner looks something up
+  document.addEventListener('visibilitychange', function () { if (!pageVisible()) keepOpenCreate(); });
   // PIA-139: times typed in an open P-person go when the page is hidden (a discarded page would lose them)
   document.addEventListener('visibilitychange', function () { if (!pageVisible()) flushTimes(); });
   window.addEventListener('pagehide', function () { flushTimes(); });
