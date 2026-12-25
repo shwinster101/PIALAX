@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="pialax-version" content="2.0.0">
-<meta name="pialax-build" content="175">
+<meta name="pialax-build" content="176">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
@@ -4881,7 +4881,7 @@ function endPrices(model, code, end, fares, now, today) {
 /* PIA-152: the build this file is, as one number: the newest ticket (scripts/messages/PIA-<n>.msg). ⚙ shows it as #<n> (free
    under the word rule), so a phone's build can be checked against main's; <meta name="pialax-build"> says the same. Every
    ticket bumps it: test-app fails while it is not the newest ticket's number, or the meta disagrees. */
-var BUILD = 175;
+var BUILD = 176;
 var APP_LIST_MAX = 50;                        // ids one list or devices link may import
 var POLL_MS = 60000;                          // background GET /idea while the page is visible
 var FOCUS_GAP_MS = 5000;                      // a focus refresh at most this often
@@ -5167,6 +5167,7 @@ function api(method, path, body) {
   var idm = /\?id=([A-Za-z0-9_-]{22})$/.exec(path), key = idm ? editKeyFor(idm[1]) : '', headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (key) headers['X-Idea-Key'] = key;          // the organizer view of my own trip; the Worker allows the header
+  var mid = key && mailAsks(method, idm[1]) ? idm[1] : ''; if (mid) headers['X-Pialax-Token'] = tokenStr();   // (PIA-176)
   var opts = { method: method, headers: headers, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' };
   if (body !== undefined) opts.body = JSON.stringify(body);
   var fail = function () { return { ok: false, status: 0, code: 'network', json: null }; };
@@ -5177,13 +5178,23 @@ function api(method, path, body) {
     return res.text().then(function (t) {
       var j = null; try { j = JSON.parse(t); } catch (e) { j = null; }
       var ok = !!res.ok && plainObj(j) && j.ok === true;
+      if (ok && mid && j.mail === true) MAIL_ASK[mid] = Infinity;
       return { ok: ok, status: res.status, json: j, code: ok ? '' : errCode(res.status || 500, j) };
     });
   }).catch(fail).then(over);
 }
+/* PIA-176: the Worker mails the organizer about a trip once a phone with both its edit key and the organizer token has read it.
+   So a plain read (GET) of a trip this phone organizes carries the token too, until the Worker says that trip's mail is on, at
+   most once every MAIL_ASK_MS while it does not (a Worker without the email set up). Never a write, never someone else's trip. */
+var MAIL_ASK = {}, MAIL_ASK_MS = 10 * 60000;
+function mailAsks(method, id) {
+  if (method !== 'GET' || !hasToken() || !TOKEN_RE.test(tokenStr()) || nowMs() - (MAIL_ASK[id] || 0) < MAIL_ASK_MS) return false;
+  MAIL_ASK[id] = nowMs(); return true;
+}
 
-/* ---- PIA-140: the one spend path. The only requests that carry the organizer token: GET /search and GET /account on the
-   Worker, from the organizer's phone (his edit key and the token), and only on a tap of a control that showed its cost.
+/* ---- PIA-140: the one spend path: GET /search and GET /account on the Worker, with the organizer token, from the organizer's
+   phone (their edit key and the token), and only on a tap of a control that showed its cost. (PIA-176: mailAsks is the
+   one other place the token goes: a free read of a trip this phone organizes, to turn that trip's emails on.)
    Nothing here runs by itself: no boot, poll, focus or render ever searches. ---- */
 var SEARCH_TIMEOUT_MS = 15000, ACCT_MS = 5 * 60000;
 function paid(path, query) {

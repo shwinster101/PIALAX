@@ -1,0 +1,14 @@
+CHANGELOG.md
+CLAUDE.md
+EMAIL_SETUP.md
+PIALAX_HQ.md
+V2_ACCEPTANCE.md
+app.html
+build.txt
+scripts/messages/PIA-176.files
+scripts/messages/PIA-176.msg
+scripts/test-app.js
+scripts/test-trust.js
+scripts/verify-mail.sh
+worker.js
+wrangler.toml

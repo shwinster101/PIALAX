@@ -1027,3 +1027,31 @@ token, trip, cookie or referrer. A copy of the app opened anywhere else never ch
 
 **The organizer's 🧭.** Any change the organizer makes to their own answer, or a tap on the
 answer they already have, adds it while the trip names nobody. Never on someone else's answer.
+
+### PIA-176 amendment: the organizer hears by email (2026-12-25)
+
+**Why.** "Tell Ashwin" still needs someone to press Send. By the owner's choice the first real
+notification is email to the organizer alone: free, no domain, nobody else signs up. iPhone
+push and email to everyone were offered and left for later.
+
+**When** (`tripNews`, on the write that does it): the last person still to answer answers;
+someone in or maybe changes to out; the last traveler books. Who counts is the app's own rule: a
+host is not waited for and has no flight, someone out has nothing to book. What the organizer
+does, for themselves or for someone else, sends nothing. The same news about the same person, or
+about bookings, at most once an hour; a trip that is over, never.
+
+**Whose trips.** Anyone can create a trip, so a trip mails only once a phone holding both its
+edit key and the organizer token has read it. That phone's GET carries the token until the reply
+says `mail: true`. This is the one `/idea` request that does: never a write, never a trip the
+phone does not organize.
+
+**What it holds.** The trip's name and days, each person's answer, what is next, the group link.
+The address is a Worker secret; it is in no trip, request, reply or log. Names and answers pass
+through Resend.
+
+**It never gets in the way.** The answer is stored first and the reply does not wait. A refused
+or failed mail is logged and not tried again. The daily email cap (10) is the SpendMeter's.
+
+**Deploy.** By the owner or their agent, with EMAIL_SETUP.md; `verify-mail.sh` checks the email
+(no search) and `verify-live.sh` the server (one paid search, budgeted by the owner). Until
+then the app works exactly as before.

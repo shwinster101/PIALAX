@@ -307,9 +307,9 @@ function norm(doc) {
     const fnBody = (name) => { const i = appPart.indexOf('function ' + name + '('), j = appPart.indexOf('\nfunction ', i + 10); return i >= 0 ? appPart.slice(i, j) : ''; };
     const apiB = fnBody('api'), paidB = fnBody('paid'), mapB = fnBody('loadMap'), updB = fnBody('updBack'), rest = appPart.replace(apiB, '').replace(paidB, '').replace(mapB, '').replace(updB, '');
     check((appPart.match(/\bfetch\(/g) || []).length === 4 && /fetch\(UPD_URL, \{ cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' \}\)/.test(updB) && !/Token|token|workerBase|paid\(|editKey/.test(updB) && /fetch\(MAP_URL,/.test(mapB) && /credentials: 'omit'/.test(mapB) && !/Token|token|workerBase|paid\(/.test(mapB) && /\bfetch\(/.test(apiB) && /\bfetch\(/.test(paidB) && !/['"`]\/(extract|alert)/.test(html) &&
-      /path !== '\/search' && path !== '\/account'/.test(paidB) && (appPart.match(/X-Pialax-Token/g) || []).length === 1 && /X-Pialax-Token/.test(paidB) && !/X-Pialax-Token|pialax-token/i.test(apiB) &&
+      /path !== '\/search' && path !== '\/account'/.test(paidB) && (appPart.match(/X-Pialax-Token/g) || []).length === 2 && /X-Pialax-Token/.test(paidB) && (apiB.match(/X-Pialax-Token/g) || []).length === 1 && /mailAsks\(method, idm\[1\]\)/.test(apiB) &&
       !/['"`]\/search['"`]/.test(rest.replace(/paid\('\/search'/g, '')) && (rest.match(/paid\('\/(search|account)'/g) || []).length === 2,
-      'PIA-143 map requests and (PIA-175) the build number\'s have no token; paid fetch remains gated in two places: api (the free /idea routes, no token) and paid (only GET /search and /account, the token in its header only); no /extract or /alert route; paid is called from the one search run and the /account sync only');
+      'PIA-143 map requests and (PIA-175) the build number\'s have no token; paid fetch remains gated in two places: api (the free /idea routes, the token only on a read of my own trip: PIA-176) and paid (only GET /search and /account, the token in its header only); no /extract or /alert route; paid is called from the one search run and the /account sync only');
   }
 
   // ═══ AC7 router (pure) ═══
@@ -487,8 +487,8 @@ function norm(doc) {
     const gets = t.fetches.filter((f) => f.method === 'GET').map((f) => f.url);
     check(eq(gets.slice(0, 3).sort(), [A, B, M8].map((id) => W + '/idea?id=' + id).sort()) && t.api.DOCS[A] && t.api.DOCS[B] && t.api.DOCS[M8] && t.api.STAT[A] === 'ok',
       'on open: one GET /idea?id= per listed trip, and the docs land in the store', gets);
-    check(t.fetches.every((f) => /^https:\/\/pialax-proxy\.ashwinyedavalli\.workers\.dev\/idea(\?|\/|$)/.test(f.url)) && t.fetches.every((f) => !Object.keys(f.headers).some((h) => /pialax-token/i.test(h))),
-      'every request goes to the Worker\'s /idea routes, and none carries the organizer token header');
+    check(t.fetches.every((f) => /^https:\/\/pialax-proxy\.ashwinyedavalli\.workers\.dev\/idea(\?|\/|$)/.test(f.url)) && eq(t.fetches.filter((f) => JSON.stringify(f).indexOf(TOKEN) >= 0).map((f) => [f.method, f.url, f.headers['X-Pialax-Token'], f.body]), [['GET', W + '/idea?id=' + A, TOKEN, undefined]]),
+      'every request goes to the Worker\'s /idea routes, and only a read of the one trip this phone organizes carries the organizer token, in its header (PIA-176)');
     const keyed = t.fetches.filter((f) => f.headers['X-Idea-Key']);
     check(keyed.length >= 1 && keyed.every((f) => f.url.indexOf(A) >= 0 && f.headers['X-Idea-Key'] === KEY), 'X-Idea-Key rides only on the trip this phone organizes');
     check(t.api.modelOf(A).org === true && t.api.modelOf(B).org === false && t.api.modelOf(A).me.code === 'ashwin-p8', 'the model reads organizer and identity from v1\'s key and identity stores');
@@ -5603,6 +5603,18 @@ function norm(doc) {
     check(p.st.reloads === n3, 'PIA-175 a try it could not remember is not made (it could loop)');
   }
   {
+    // PIA-176: opening the app on the organizer's phone turns that trip's email on, and the token then stays home
+    const env0 = Object.assign({}, srv.env), id = seedAs(fx('idea-diwali.json')), other = seedAs(fx('idea-tahoe.json')), withTok = (t) => t.fetches.filter((f) => JSON.stringify(f).indexOf(TOKEN) >= 0).map((f) => f.method + ' ' + f.url);
+    const ls = () => lsOf([id, other], { pialax_idea_keys_v1: keyOf([id]), pialax_proxy_token: TOKEN, pialax_idea_me_v1: { [id]: 'ashwin-p8', [other]: 'ashwin-l2' } }), own = 'GET ' + W + '/idea?id=' + id;
+    const t0 = await boot136({ ls: ls() }); await t0.api.refreshAll(true); await t0.api.refreshAll(true); const before = [withTok(t0), !!srv.read(id).notify];
+    Object.assign(srv.env, { PROXY_TOKEN: TOKEN, RESEND_API_KEY: 're', ORGANIZER_EMAIL: 'organizer@example.com' });
+    const t = await boot136({ ls: ls() }); await t.api.refreshAll(true); await t.api.respond(id, 'ashwin-p8', { note: 'Aisle' }, { by: 'self' }); await t.api.organizerWrite(id, { caption: 'x' });
+    const g = await boot136({ ls: lsOf([id], { pialax_proxy_token: TOKEN }) }), k = await boot136({ ls: lsOf([id], { pialax_idea_keys_v1: keyOf([id]) }) });
+    check(eq(before, [[own], false]) && eq(withTok(t), [own]) && srv.read(id).notify === true && !srv.read(other).notify && withTok(g).length === 0 && withTok(k).length === 0 && !/notify|mailed/.test(JSON.stringify(t.api.DOCS[id])),
+      'PIA-176 the organizer\'s phone says once, on a read of the trip it organizes, that this trip mails; a Worker without the email set up is asked again later; never on someone else\'s trip, a write, or a phone with only one of the two credentials', { before, t: withTok(t), g: withTok(g), k: withTok(k) });
+    Object.keys(srv.env).forEach((x) => { if (!(x in env0)) delete srv.env[x]; });
+  }
+  {
     // PIA-175: a trip older than #172 learns who organizes it from the organizer's own next write, the same In tapped again included
     const old = async () => { const o = await boot136({ ls: lsOf([]) }), m = await o.api.createTrip({ emoji: '🎉', name: 'New Year', dest: { airport: 'MIA' }, dates: { departure: '2026-12-30', return: '2027-01-03' }, members: [{ name: 'Ashwin', face: '💪', airport: 'LAX', heads: 1 }, { name: 'Anjo', face: '🗽', airport: 'LGA', heads: 1 }] }, { me: 0 });
       await until(() => (srv.read(m.id).responses[m.code] || {}).status === 'in'); const d = srv.read(m.id), an = d.idea.members[1].code; d.responses[m.code].note = 'Aisle'; d.responses[an] = Object.assign({}, d.responses[m.code], { member: an, note: '' }); srv.write(d);
@@ -6528,8 +6540,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 175,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #175 (PIA-175)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 176,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #176 (PIA-176)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══
