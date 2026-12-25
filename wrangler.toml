@@ -56,6 +56,9 @@ crons = []
 # worst-case against the 1000/month plan — real usage is far lower because
 # cache hits are free).
 
+# PIA-176: email to the organizer when a trip needs them (everyone answered, someone is out, everyone booked). Needs no cron
+# and no ALERTS KV: only the two secrets RESEND_API_KEY and ORGANIZER_EMAIL, then `wrangler deploy`. Steps: EMAIL_SETUP.md.
+#
 # PIA-071: shared trip ideas (RSVP links + decision log). Without this binding
 # the app keeps working with read-only ?tripIdea= links. One-time:
 #   1. wrangler kv namespace create IDEAS

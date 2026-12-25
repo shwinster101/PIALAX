@@ -12,6 +12,15 @@ heading to the version + date and tag the merge commit (see `CLAUDE.md` → Vers
 
 ## [Unreleased]
 
+### Added (PIA-176) — The organizer hears by email — needs `wrangler deploy`
+- PIALAX notified nobody: a trip waited until its organizer opened the app or someone pressed "Tell". The Worker now emails the organizer the moment everyone has answered, someone who was coming is out, or everyone has booked: each person's answer, what is next and the trip's link.
+- **Off until set up:** it needs two Worker secrets (`RESEND_API_KEY`, `ORGANIZER_EMAIL`) and a deploy, by hand ([EMAIL_SETUP.md](EMAIL_SETUP.md)). Until then nothing changes. Free; no fare search, cron or new store.
+- **Only the organizer's own trips:** a phone with both the trip's edit key and the organizer token turns it on by reading the trip. That read is now the one `/idea` request that carries the token, and only until the Worker says it is on; a write, or someone else's trip, never does.
+- What the organizer does sends nothing. The same news about the same person at most once an hour, 10 emails a day in all, none for a trip that is over.
+- An answer is stored first and never waits for the email or fails with it. Never a price, note, key or token in it; the address is in no trip, reply or log.
+- `scripts/verify-mail.sh`: one throwaway trip and one email against the deployed Worker, no search. ⚙ #176.
+- Tests, on the real room and spend meter: each email and nine ways not to send one, Resend refusing and offline, the cap, the reply not waiting; and who has answered, booked or hosts read the same by the Worker and the app on 3,000 random trips.
+
 ### Added (PIA-175) — An open tab updates itself; an older trip learns who organizes it
 - Every release needed each person to close their old tab: an open tab never learned of a new build. Shown again after it was hidden, the app now reads `build.txt` (main's build number, 4 bytes, at most every 3 minutes) and reloads itself when it is not on that build, later or, after a rollback, earlier. It lands on the same trip with the list, edit keys and token as they were.
 - **Never under someone's hands:** with a sheet open, a field focused, a tap since the return, a write, creation or search still out, a Book tap away or just back, ↩ on screen, or a draft only this page holds, it waits for the next return. One try per build in 10 minutes, so a server still handing out the old page is never asked in a loop.

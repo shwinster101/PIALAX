@@ -27,6 +27,7 @@ const ok = (m) => { console.log('  OK  ' + m); passCount++; };
 const bad = (m) => { console.log('  XX  ' + m); failCount++; };
 const check = (cond, m, detail) => (cond ? ok(m) : bad(m + (detail ? ' — ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : '')));
 
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const ORIGIN = 'https://shwinster101.github.io';
 const TOKEN = 'trust-test-token-0123456789abcdef';
 const SEARCH = 'engine=google_flights&departure_id=LAX&arrival_id=PIA&outbound_date=2026-11-20&type=2&currency=USD&hl=en';
@@ -379,7 +380,8 @@ function makeRooms(IdeaRoom, env, gate) {
   await appSpendChecks();
   {
     const app = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8');
-    check(!/['"`]\/(extract|alert)/.test(app) && (app.match(/X-Pialax-Token/g) || []).length === 1, 'A1 app.html: no /extract or /alert route; the token header is written in one place (paid)');
+    check(!/['"`]\/(extract|alert)/.test(app) && (app.match(/X-Pialax-Token/g) || []).length === 2 && /var mid = key && mailAsks\(method, idm\[1\]\) \? idm\[1\] : ''; if \(mid\) headers\['X-Pialax-Token'\]/.test(app) && /function mailAsks\(method, id\) \{\n  if \(method !== 'GET' \|\| !hasToken\(\)/.test(app),
+      'A1 app.html: no /extract or /alert route; the token header is written in two places: paid, and (PIA-176) a plain read of a trip this phone holds the edit key of');
     const { loadApi, makeLocalStorage } = require(path.resolve(ROOT, 'scripts', 'harness.js'));
     const ls = makeLocalStorage();
     const ID = 'dwDiwaliRaleigh2026a01', KEY = 'pialax-test-edit-key-0123456789abcdefghijk';
@@ -400,7 +402,9 @@ function makeRooms(IdeaRoom, env, gate) {
       const leaks = sent.filter((s) => JSON.stringify([s.url, s.opts.headers || {}, s.opts.body || '']).indexOf(TOKEN) >= 0 || Object.keys(s.opts.headers || {}).some((h) => /pialax-token/i.test(h)));
       check(sent.length >= 3 && paths.every((p) => p === '/idea' || p.indexOf('/idea/') === 0) && sent.every((s) => s.url.indexOf('https://pialax-proxy.ashwinyedavalli.workers.dev/') === 0),
         `A1 app.html: on an organizer phone with the token, every request (${sent.length}) of an open, a poll, an edit and a create goes to the Worker's free /idea routes (no fare search without a tap)`, paths);
-      check(leaks.length === 0, 'A1 app.html: the organizer token never leaves the phone in any URL, header or body', leaks.map((s) => s.url));
+      // PIA-176: one read of the trip this phone organizes carries it, in its header only; every other request still never does
+      const own = leaks.filter((s) => (s.opts.method || 'GET') === 'GET' && s.url === 'https://pialax-proxy.ashwinyedavalli.workers.dev/idea?id=' + ID && s.opts.headers['X-Pialax-Token'] === TOKEN && s.opts.headers['X-Idea-Key'] && !s.opts.body);
+      check(leaks.length === 1 && own.length === 1, 'A1 app.html: the organizer token never leaves the phone in any URL, body or write; the first read of a trip it organizes carries it in its header (PIA-176), the next ones do not', leaks.map((s) => [s.opts.method, s.url]));
     }
     // PIA-136: the token and edit keys reach the clipboard only (the organizer's own devices), never a share sheet. Every
     // control that hands a link out is tapped on a phone that HAS a share sheet (recording each payload), so a secret link
@@ -437,6 +441,74 @@ function makeRooms(IdeaRoom, env, gate) {
       check(shares.length === 4 && shares.every((o) => !secret(o)) && !loose.length && JSON.stringify(said) === JSON.stringify([ASK, undefined, ASK, undefined]) && /#m=anjo-z5$/.test(shares[2].url) && /&add=Nina%20Okafor\.BOS$/.test(shares[3].url) && copies.filter(secret).length === 3,
         `A1 app.html: no share-sheet payload carries the token, an edit key, #k=, #ks= or &t= (${shares.length} shared: the trip and list links, PIA-137's nudge with its #m= hint and the join request), nor a price, a note or anyone's answer in the words PIA-172 sends with a trip's link (its name, days and what is asked, exactly; the list and the join request stay a bare link; the organizer and devices links went to the clipboard only)`, { shares, copies: copies.length });
     }
+  }
+  // ── PIA-176: the organizer hears by email ──────────────────────────────────
+  // The real room, spend meter and routes; Resend is answered here, its requests kept. Every address is made up.
+  {
+    const TM = require(path.resolve(ROOT, 'scripts', 'trip-model.js')), ME = 'organizer@example.com', day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    const mails = [], fetch0 = globalThis.fetch, warn0 = console.warn, warned = []; let resend = 'ok', hold = null;
+    globalThis.fetch = async (url, init) => { if (String(url) !== 'https://api.resend.com/emails') return fetch0(url, init); mails.push(JSON.parse(init.body)); if (hold) await hold; if (resend === 'down') throw new Error('offline'); return new Response(resend === 'no' ? '{"message":"refused"}' : '{"id":"e"}', { status: resend === 'no' ? 403 : 200 }); };
+    console.warn = (m) => warned.push(String(m));
+    const settle = () => new Promise((r) => setTimeout(r, 12));
+    const PARTY = { title: '🎉 New Year', destination: { city: 'Peoria', airport: 'PIA' }, dates: { departure: day(30), return: day(34) }, notes: 'SECRET-NOTE', members: [
+      { code: 'ash', label: '💪 Ashwin', airport: 'LAX', headcount: 1 }, { code: 'anj', label: '🗽 Anjo', airport: 'LGA', headcount: 1 }, { code: 'leo', label: '🦁 Leo', airport: 'DEN', headcount: 1 }, { code: 'mom', label: '🌽 Mom & Dad', airport: 'PIA', headcount: 2 }] };
+    const trip = async (o) => {
+      o = o || {}; const env = baseEnv(Object.assign({ ORGANIZER_EMAIL: ' ' + ME + ' ' }, o.env)); if (!o.kv) { env.IDEA_ROOM = makeRooms(mod.IdeaRoom, env); env.SPEND_METER = makeRooms(mod.SpendMeter, env); }
+      const made = await json(await post(env, '/idea', { idea: Object.assign({}, PARTY, o.idea) })), id = made.id, K = { 'X-Idea-Key': made.edit_key };
+      const t = { env, id, K, key: made.edit_key, own: async (h) => json(await get(env, '/idea?id=' + id, h || Object.assign({}, K, T))),
+        say: async (m, st, h, note) => { const r = await post(env, '/idea/respond?id=' + id, { member: m, status: st, note: note || '' }, h); await settle(); return r; },
+        book: async (m, on, h) => { const r = await post(env, '/idea/booked?id=' + id, { member: m, booked: on }, h); await settle(); return r; }, kv: () => JSON.parse(env.IDEAS.map.get('idea:' + id)) };
+      if (o.own !== false) await t.own(); return t;
+    };
+    const n = () => mails.length, subj = (k) => mails.slice(k).map((m) => m.subject);
+
+    const a = await trip(); let k = n(); await a.say('ash', 'in', a.K); await a.say('anj', 'in', null, 'SECRET-SEAT'); const mid = n() - k; const last = await a.say('leo', 'maybe');
+    const m1 = mails[n() - 1], lines = m1 && m1.text.split('\n'), md = (x) => +x.slice(5, 7) + '/' + +x.slice(8, 10);
+    check(mid === 0 && n() - k === 1 && last.status === 200 && eq(m1.to, [ME]) && m1.subject === '✈️ PIALAX · 🎉 New Year: everyone answered' && lines[0] === '🎉 New Year, ' + md(day(30)) + '–' + md(day(34)) &&
+      lines.includes('💪 Ashwin: in') && lines.includes('🦁 Leo: maybe') && lines.includes('🌽 Mom & Dad: hosting') && lines.includes('Next: lock the dates.') && lines.includes('https://shwinster101.github.io/PIALAX/?idea=' + a.id),
+      'PIA-176 the last answer mails the organizer once: who said what, what is next and the group link; a host is not waited for', { mid, mails: mails.slice(k) });
+    const all = JSON.stringify(mails); check(!/SECRET/.test(all) && !all.includes(a.key) && !all.includes(TOKEN) && !/\$|fare|price/i.test(all), 'PIA-176 a mail never holds a note, a price, the edit key or the token');
+    k = n(); await a.say('anj', 'out'); await a.say('anj', 'in'); await a.say('anj', 'out'); const flap = subj(k); await a.say('leo', 'out', a.K); const byOrg = n() - k;
+    check(eq(flap, ['✈️ PIALAX · 🎉 New Year: 🗽 Anjo is out']) && byOrg === 1, 'PIA-176 someone who was coming and is now out mails once an hour at most; an answer the organizer enters mails nothing', { flap, byOrg });
+    await a.say('leo', 'in', a.K); await post(a.env, '/idea/update?id=' + a.id, { edit_key: a.key, decision: { stage: 'proposed' } }); k = n(); await a.book('ash', true, a.K); await a.book('leo', true); const bk = subj(k); await a.book('leo', false); await a.book('leo', true);
+    check(eq(bk, ['✈️ PIALAX · 🎉 New Year: everyone booked']) && n() - k === 1 && /🗽 Anjo: out/.test(mails[n() - 1].text) && /🦁 Leo: in, booked/.test(mails[n() - 1].text) && /Everyone is set\./.test(mails[n() - 1].text), 'PIA-176 the last booking mails once: someone out and the hosts have nothing to book; a 🎫 off and on again is not news', { bk, n: n() - k });
+
+    // whose trips
+    const quiet = []; const none = async (name, o, own) => { const t = await trip(Object.assign({ own: false }, o)); if (own) await t.own(own(t)); const q = n(); for (const c of ['ash', 'anj', 'leo']) await t.say(c, 'in'); if (n() !== q) quiet.push(name); return t; };
+    await none('no one with the token opened it'); await none('the edit key alone', {}, (t) => t.K); await none('the token alone (a guest link on the organizer\'s phone)', {}, () => T);
+    await none('another key', {}, () => Object.assign({ 'X-Idea-Key': 'x'.repeat(43) }, T)); await none('a wrong token', {}, (t) => Object.assign({}, t.K, { 'X-Pialax-Token': TOKEN.replace(/.$/, 'X') }));
+    const both = (t) => Object.assign({}, t.K, T); await none('no address set', { env: { ORGANIZER_EMAIL: undefined } }, both); await none('not an address', { env: { ORGANIZER_EMAIL: 'a@b, c@d.com' } }, both); await none('no Resend key', { env: { RESEND_API_KEY: '' } }, both);
+    await none('a trip that is over', { idea: { dates: { departure: '2026-01-02', return: '2026-01-05' } } }, both);
+    check(quiet.length === 0, 'PIA-176 only a trip that a phone with its edit key AND the organizer token has read mails, only with both secrets set, and never once it is over (9 ways not to)', quiet);
+    const b = await trip({ own: false }), u0 = b.kv().updated_at, v1 = await b.own(), v2 = await b.own(b.K), g1 = await json(await get(b.env, '/idea?id=' + b.id));
+    check(v1.mail === true && v2.mail === true && !('mail' in g1) && b.kv().notify === true && b.kv().updated_at === u0 && [v1, v2, g1].every((v) => !('notify' in v.doc) && !('mailed' in v.doc) && !JSON.stringify(v).includes(ME)),
+      'PIA-176 turning it on moves no clock the family sees; a guest is told nothing about it, and no reply holds the address or the marks', { u0, now: b.kv().updated_at });
+
+    // an answer never waits for a mail, and never fails because of one
+    let free; hold = new Promise((r) => { free = r; }); const c = await trip(); await c.say('ash', 'in', c.K); await c.say('anj', 'in'); k = n(); const t0 = Date.now(), r3 = await post(c.env, '/idea/respond?id=' + c.id, { member: 'leo', status: 'in' }); const took = Date.now() - t0; await settle(); const sentWhileHeld = n() - k; const next = await c.book('leo', true); hold = null; free(); await settle();
+    check(r3.status === 200 && next.status === 200 && sentWhileHeld === 1 && c.kv().responses.leo.booked === true, 'PIA-176 the reply, and the trip\'s next write, do not wait for the mail', { took });
+    const fails = []; for (const how of ['no', 'down']) { resend = how; const f = await trip(); await f.say('ash', 'in', f.K); await f.say('anj', 'in'); const r = await f.say('leo', 'in'); if (r.status !== 200 || f.kv().responses.leo.status !== 'in') fails.push(how); } resend = 'ok';
+    check(fails.length === 0 && warned.length >= 2 && !JSON.stringify(warned).includes(ME), 'PIA-176 a refused or failed mail leaves the answer saved and is logged without the address', { fails, warned });
+    const cap = await trip({ env: { EMAIL_DAILY_CAP: '1' } }); await cap.say('ash', 'in', cap.K); await cap.say('anj', 'in'); k = n(); await cap.say('leo', 'in'); await cap.say('anj', 'out'); const over = await cap.say('ash', 'out');
+    check(n() - k === 1 && over.status === 200, 'PIA-176 the daily email cap holds, and answers go on without it', n() - k);
+    const kv = await trip({ kv: true }); await kv.say('ash', 'in', kv.K); await kv.say('anj', 'in'); k = n(); await kv.say('leo', 'in'); check(n() - k === 1, 'PIA-176 the same without the room (the KV-only path)');
+
+    // one rule: what the Worker calls answered and booked is what the app calls it, on 3,000 random trips
+    const src = fs.readFileSync(path.join(ROOT, 'worker.js'), 'utf8'), cut = (from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+    const tally = new Function(cut('const IDEA_STATUSES', '\n') + '\n' + cut('const IDEA_HUBS', 'function validateResponse') + cut('const NEARBY_GROUPS', 'const mailTo') + cut('const ideaDest', '// Who has') + cut('function tripTally', '// What this write') + 'return tripTally;')();
+    let seed = 7; const rnd = (m) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % m; }, APS = ['PIA', 'ORD', 'LGA', 'JFK', 'EWR', 'LAX', 'BUR', 'SNA', 'DEN', 'MIA', ''], off = [], seen = { answered: 0, booked: 0, hosts: 0 };
+    for (let q = 0; q < 3000; q++) {
+      const members = Array.from({ length: 1 + rnd(5) }, (_, i) => ({ code: 'm' + i, label: '💪 P' + i, airport: APS[rnd(APS.length)], headcount: 1 })), responses = {};
+      members.forEach((m) => { const st = ['in', 'maybe', 'out', 'in', 'in', ''][rnd(6)]; if (st) responses[m.code] = { member: m.code, status: st, booked: rnd(3) > 0, note: '' }; });
+      const doc = { id: 'x'.repeat(22), idea: { title: '🎉 T', destination: { airport: APS[rnd(APS.length)] }, dates: { departure: '2027-01-02', return: '2027-01-05' }, members }, responses, decision: { stage: 'proposed' } };
+      const m = TM.tripModel(doc, { today: '2026-12-25', now: 0 }), w = tally(doc), guests = m.members.filter((x) => !x.host);
+      const app = { answered: guests.length > 0 && !m.waitingAny, booked: m.travelers.length > 0 && m.travelers.every((x) => x.booked), hosts: m.hosts.map((x) => x.code) };
+      const wk = { answered: w.answered, booked: w.booked, hosts: w.rows.filter((x) => x.host).map((x) => x.code) };
+      if (app.answered) seen.answered++; if (app.booked) seen.booked++; if (app.hosts.length) seen.hosts++;
+      if (!eq(app, wk)) off.push({ app, wk, dest: doc.idea.destination.airport, members, responses });
+    }
+    check(off.length === 0 && seen.answered > 300 && seen.booked > 300 && seen.hosts > 300, 'PIA-176 "everyone answered", "everyone booked" and who hosts mean the same in the Worker and in the app, on 3,000 random trips', { off: off.slice(0, 2), seen });
+    globalThis.fetch = fetch0; console.warn = warn0;
   }
   // ── PIA-140: app.html's spend path against the real Worker ─────────────────
   async function appSpendChecks() {
@@ -541,8 +613,8 @@ function makeRooms(IdeaRoom, env, gate) {
       const sent = a.paid().filter((r) => r.path === '/search'), fa = a.api.readFares(), qs = quota(a);
       const ideaReqs = a.log.filter((r) => r.path.indexOf('/idea') === 0);
       check(idle === 0 && keys.length === 3 && sent.length === 3 && sent.every((r, i) => r.headers['X-Pialax-Token'] === TOKEN && r.url === W + '/search?' + TM.searchQuery(keys[i]) && r.url.indexOf(TOKEN) < 0 && !r.body) &&
-        ideaReqs.length > 0 && ideaReqs.every((r) => !r.headers['X-Pialax-Token'] && JSON.stringify(r).indexOf(TOKEN) < 0) && serpCalls() - u0 === 3,
-        'A1 app.html: nothing searches by itself (open, poll, focus, render: 0); the organizer\'s one tap sends one GET /search per leg (3, the model\'s own queries), the token only in its X-Pialax-Token header, never in a URL or body, never on /idea', { idle, sent: sent.map((r) => r.url) });
+        ideaReqs.length > 1 && ideaReqs.filter((r) => JSON.stringify(r).indexOf(TOKEN) >= 0).length === 1 && ideaReqs.every((r, i) => JSON.stringify(r).indexOf(TOKEN) < 0 || (r.headers['X-Pialax-Token'] === TOKEN && !!r.headers['X-Idea-Key'] && r.url === W + '/idea?id=' + ID && !r.body)) && serpCalls() - u0 === 3,
+        'A1 app.html: nothing searches by itself (open, poll, focus, render: 0); the organizer\'s one tap sends one GET /search per leg (3, the model\'s own queries), the token only in its X-Pialax-Token header, never in a URL or body, on /idea only on one read of this phone\'s own trip (PIA-176)', { idle, sent: sent.map((r) => r.url) });
       check(q && q.used === 3 && q.exceeded === false && a.api.spentRead() === 3 && keys.every((k) => fa[k] && fa[k].p === 199 && fa[k].f === CLOCK) && a.paid().filter((r) => r.path === '/account').length === 1 && qs.used === 7,
         'A3 app.html: three MISSes move v1\'s month counter (pialax_serpapi_quota.used 3) and this session\'s count by 3, keep each fare with its fetch time; /account is read once after the run (SerpAPI\'s own count, 7, then stands)', { q, qs, spent: a.api.spentRead() });
       // another phone, two hours later, the same three searches: all Worker cache HITs

@@ -43,7 +43,7 @@ const EXTRACT_TIMEOUT_MS = 20000;
 const MAX_BODY_BYTES = 16384;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     // ── CORS preflight ──
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
@@ -59,7 +59,7 @@ export default {
       // PIA-071..073: shared trip ideas (create · RSVP · organizer update)
       {
         const p = pathname.replace(/\/+$/, '');
-        if (p === '/idea' || p === '/idea/respond' || p === '/idea/update' || p === '/idea/booked') return handleIdea(request, env, p);
+        if (p === '/idea' || p === '/idea/respond' || p === '/idea/update' || p === '/idea/booked') return handleIdea(request, env, p, ctx);
       }
       // PIA-063: real fare alerts — send one AlertEvent now (client-drained outbox)
       if (pathname === '/alert' || pathname === '/alert/') {
@@ -1091,6 +1091,7 @@ function applyDecision(doc, raw) {
 function ideaPublic(doc) {
   const out = Object.assign({}, doc);
   delete out.edit_hash;
+  delete out.notify; delete out.mailed;   // PIA-176: the organizer's email marks are nobody's business but the Worker's
   return out;
 }
 // PIA-104: family members don't get prices — only a request carrying the
@@ -1110,7 +1111,7 @@ function ideaGuestView(doc) {
 }
 async function ideaView(request, doc, serialized) {
   const organizer = await ideaIsOrganizer(request, doc);
-  return { doc: organizer ? ideaPublic(doc) : ideaGuestView(doc), organizer, preview: true, can_book: true, can_legs: true, serialized: !!serialized };
+  return { doc: organizer ? ideaPublic(doc) : ideaGuestView(doc), organizer, preview: true, can_book: true, can_legs: true, serialized: !!serialized, ...(organizer ? { mail: !!doc.notify } : {}) };
 }
 function ideaLog(doc, event, by) {
   doc.log = (doc.log || []).concat([{ at: new Date().toISOString(), event, by: by || null }]).slice(-IDEA_MAX_LOG);
@@ -1167,7 +1168,72 @@ async function handleIdeaPreview(request, env, id) {
   return new Response(html, { status, headers: Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, headers) });
 }
 
-async function handleIdea(request, env, pathname) {
+// ── PIA-176: the organizer hears by email ──────────────────────────────────
+// PIALAX notified nobody: a trip waited until its organizer opened the app. Now the write that finishes a stage mails them:
+// the last answer, someone who was coming and is now out, the last booking. One recipient only, the ORGANIZER_EMAIL secret
+// (with RESEND_API_KEY; without both, nothing here runs), so no address is ever in a trip, a request or a reply.
+//
+// Which trips: anyone can create one, so a trip mails only after a phone holding BOTH its edit key and the organizer token has
+// read it (ideaOwn: GET /idea with X-Idea-Key and X-Pialax-Token marks it, once). Whatever the organizer does themselves
+// (their edit key is on the request) mails nothing. An answer never waits for the mail and never fails because of it; the
+// email spend cap (EMAIL_DAILY_CAP) holds, and one person's in / out / in / out, or a 🎫 on and off, mails once an hour.
+// The mail: the trip's name, its days, each person's answer and the group link. Never a price, a note or a key.
+const MAIL_GAP_MS = 3600 * 1000;
+const NEARBY_GROUPS = [['LAX', 'BUR', 'LGB', 'SNA', 'ONT'], ['LGA', 'JFK', 'EWR']];   // = trip-model.js NEARBY_GROUPS
+const mailTo = (env) => (typeof env.ORGANIZER_EMAIL === 'string' ? env.ORGANIZER_EMAIL.trim() : '');
+const mailReady = (env) => !!env.RESEND_API_KEY && ALERT_EMAIL_RE.test(mailTo(env));
+const ideaDest = (idea) => (idea.recommendation && idea.recommendation.airport) || (idea.destination && idea.destination.airport) || '';
+// Who has answered and who has booked, by the app's own rule (tripModel): someone who lives where the trip goes hosts it, so
+// nobody waits for their answer or a flight; someone out has nothing to book.
+function tripTally(doc) {
+  const idea = doc.idea || {}, R = doc.responses || {}, dest = ideaDest(idea);
+  const local = ideaHubAirports(dest).concat(NEARBY_GROUPS.find((g) => g.indexOf(dest) >= 0) || []);
+  const rows = (idea.members || []).map((m) => {
+    const r = R[m.code], status = r && Object.prototype.hasOwnProperty.call(IDEA_STATUSES, r.status) ? r.status : '';
+    return { code: m.code, label: String(m.label || m.code).replace(/\s+/g, ' ').trim(), host: !!dest && !!m.airport && local.indexOf(m.airport) >= 0,
+      status, booked: !!(r && r.booked) && (status === 'in' || status === 'maybe') };
+  });
+  const guests = rows.filter((x) => !x.host), flying = guests.filter((x) => x.status !== 'out');
+  return { rows, answered: guests.length > 0 && guests.every((x) => x.status), booked: flying.length > 0 && flying.every((x) => x.booked) };
+}
+// What this write finished, as one mail (or null), marked on the doc before it is stored: at most one mail each.
+function tripNews(was, doc, member, left) {
+  const now = tripTally(doc), idea = doc.idea || {}, r = idea.recommendation || {}, d = idea.dates || {}, at = Date.now();
+  const s = r.departure || d.departure || '', e = r.return || d.return || '';
+  if (e && e < new Date(at - 86400000).toISOString().slice(0, 10)) return null;   // over everywhere on Earth
+  const sent = doc.mailed || {}, due = (k) => !(at - Date.parse(sent[k] || '') < MAIL_GAP_MS), keys = [], news = [];
+  if (left && due('out:' + member)) { keys.push('out:' + member); news.push((now.rows.find((x) => x.code === member) || {}).label + ' is out'); }
+  if (!was.answered && now.answered) { keys.push('answered'); news.push('everyone answered'); }
+  if (!was.booked && now.booked && due('booked')) { keys.push('booked'); news.push('everyone booked'); }
+  if (!news.length) return null;
+  doc.mailed = Object.assign({}, sent);
+  keys.forEach((k) => { doc.mailed[k] = new Date(at).toISOString(); });
+  const md = (iso) => +iso.slice(5, 7) + '/' + +iso.slice(8, 10), title = String(idea.title || 'Family trip').replace(/\s+/g, ' ').trim();
+  const locked = !!doc.decision && doc.decision.stage === 'chosen';
+  const next = now.booked ? 'Everyone is set.' : !now.answered ? '' : !s || !e ? 'Next: pick the dates.' : !locked ? 'Next: lock the dates.' : 'Next: book the flights.';
+  const said = { in: 'in', maybe: 'maybe', out: 'out', '': 'no answer yet' };
+  return {
+    subject: title + ': ' + news.join(', '),
+    text: title + (s && e ? ', ' + md(s) + '–' + md(e) : '') + '\n\n' +
+      now.rows.map((x) => x.label + ': ' + (x.host && x.status !== 'out' ? 'hosting' : said[x.status]) + (x.booked ? ', booked' : '')).join('\n') +
+      (next ? '\n\n' + next : '') + '\n' + DASH_URL + '?idea=' + doc.id,
+  };
+}
+async function sendTripMail(env, request, news) {
+  try {
+    if (await spendGate(request, env, 'email')) { console.warn('[mail] daily email cap reached'); return; }
+    await sendViaResend(env, mailTo(env), '✈️ PIALAX · ' + news.subject, news.text);   // (a refusal is logged there)
+  } catch (e) { console.warn('[mail] not sent: ' + e.message); }
+}
+// The organizer's own phone reading its own trip (both credentials) turns that trip's mail on, once. The record's own clock
+// (updated_at) does not move: nothing the family sees has changed.
+async function ideaOwn(request, doc, own, write) {
+  if (!own || doc.notify || !(await ideaIsOrganizer(request, doc))) return;
+  doc.notify = true;
+  await write(doc);
+}
+
+async function handleIdea(request, env, pathname, ctx) {
   if (!env.IDEAS) return jsonError('Shared trip ideas not configured on this Worker (no IDEAS KV binding)', 501, request, 'no_kv');
   const id = new URL(request.url).searchParams.get('id') || '';
 
@@ -1175,6 +1241,7 @@ async function handleIdea(request, env, pathname) {
     if (!IDEA_ID_RE.test(id)) return jsonError('Missing or malformed id', 400, request, 'bad_id');
     if (env.IDEA_ROOM) return ideaRoomCall(request, env, id, 'GET', null);
     const doc = await ideaRead(env, id);
+    if (doc) await ideaOwn(request, doc, mailReady(env) && tokenOk(request, env), (d) => env.IDEAS.put('idea:' + d.id, JSON.stringify(d), { expirationTtl: IDEA_TTL_SECONDS }));
     return doc ? ideaOk(request, await ideaView(request, doc, false)) : jsonError('Trip idea not found', 404, request, 'not_found');
   }
 
@@ -1203,7 +1270,7 @@ async function handleIdea(request, env, pathname) {
 
   if (!IDEA_ID_RE.test(id)) return jsonError('Missing or malformed id', 400, request, 'bad_id');
   if (env.IDEA_ROOM) return ideaRoomCall(request, env, id, pathname, body);
-  return ideaMutate(request, env, pathname, body, ideaKvStore(env, id), false);
+  return ideaMutate(request, env, pathname, body, ideaKvStore(env, id), false, ctx);
 }
 
 // ── PIA-116: one Durable Object per trip serializes every write ─────────────
@@ -1219,7 +1286,7 @@ function ideaRoomStub(env, id) { return env.IDEA_ROOM.get(env.IDEA_ROOM.idFromNa
 async function ideaRoomCall(request, env, id, op, body) {
   const headers = {};
   IDEA_FWD_HEADERS.forEach((h) => { const v = request.headers.get(h); if (v) headers[h] = v; });
-  return ideaRoomStub(env, id).fetch('https://idea-room/op', { method: 'POST', headers, body: JSON.stringify({ op, id, body }) });
+  return ideaRoomStub(env, id).fetch('https://idea-room/op', { method: 'POST', headers, body: JSON.stringify({ op, id, body, own: op === 'GET' && mailReady(env) && tokenOk(request, env) }) });   // (PIA-176: the token itself stays out of the room)
 }
 function ideaKvStore(env, id) {
   return { read: () => ideaRead(env, id), write: (doc) => ideaWrite(env, doc) };
@@ -1248,8 +1315,8 @@ export class IdeaRoom {
         }
         return doc || null;
       },
-      write: async (doc) => {
-        doc.updated_at = new Date().toISOString();
+      write: async (doc, quiet) => {
+        if (!quiet) doc.updated_at = new Date().toISOString();
         await storage.put('doc', doc);
         if (typeof storage.setAlarm === 'function') await storage.setAlarm(Date.now() + IDEA_TTL_SECONDS * 1000);
         await this.env.IDEAS.put('idea:' + doc.id, JSON.stringify(doc), { expirationTtl: IDEA_TTL_SECONDS });
@@ -1271,21 +1338,32 @@ export class IdeaRoom {
     const store = this.store(id);
     if (msg.op === 'GET') {
       const doc = await store.read();
+      if (doc) await ideaOwn(request, doc, msg.own === true, (d) => store.write(d, true));
       return doc ? ideaOk(request, await ideaView(request, doc, true)) : jsonError('Trip idea not found', 404, request, 'not_found');
     }
-    return ideaMutate(request, this.env, msg.op, msg.body || {}, store, true);
+    return ideaMutate(request, this.env, msg.op, msg.body || {}, store, true, this.state);
   }
   async alarm() { await this.state.storage.deleteAll(); }   // the trip's KV doc expired too
 }
 
-async function ideaMutate(request, env, pathname, body, store, serialized) {
+async function ideaMutate(request, env, pathname, body, store, serialized, ctx) {
   const doc = await store.read();
   if (!doc) return jsonError('Trip idea not found', 404, request, 'not_found');
+  // PIA-176: stored first, mailed after, and the reply waits for neither the mail nor its failure
+  const mails = !!doc.notify && mailReady(env) && !(await ideaIsOrganizer(request, doc)), was = mails ? tripTally(doc) : null;
+  const storeAndTell = async (member, left) => {
+    let news = null;
+    try { news = mails ? tripNews(was, doc, member, left) : null; } catch (e) { console.warn('[mail] ' + e.message); }
+    await store.write(doc);
+    if (!news) return;
+    const sending = sendTripMail(env, request, news);
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(sending);
+  };
   if (pathname === '/idea/respond') {
     if (doc.decision && (doc.decision.stage === 'booked' || doc.decision.stage === 'dropped')) {
       return jsonError('This trip idea is closed', 409, request, 'closed');
     }
-    const dest = (doc.idea.recommendation && doc.idea.recommendation.airport) || (doc.idea.destination && doc.idea.destination.airport) || '';
+    const dest = ideaDest(doc.idea);
     const resp = validateResponse(body, doc.idea.members, dest);
     if (!resp) return jsonError('Invalid response', 400, request, 'bad_body');
     // PIA-106: changing an answer keeps "booked" — unless they're now out.
@@ -1296,7 +1374,7 @@ async function ideaMutate(request, env, pathname, body, store, serialized) {
     if (prev && prev.booked && resp.status !== 'out') { resp.booked = true; resp.booked_at = prev.booked_at || null; }
     doc.responses[resp.member] = resp;
     ideaLog(doc, 'rsvp:' + resp.status, resp.member);
-    await store.write(doc);
+    await storeAndTell(resp.member, !!prev && prev.status !== 'out' && resp.status === 'out');
     return ideaOk(request, await ideaView(request, doc, serialized));
   }
 
@@ -1311,7 +1389,7 @@ async function ideaMutate(request, env, pathname, body, store, serialized) {
     if (!r || (r.status !== 'in' && r.status !== 'maybe')) return jsonError('Answer in or maybe first', 400, request, 'answer_first');
     r.booked = body.booked; r.booked_at = body.booked ? new Date().toISOString() : null;
     ideaLog(doc, (body.booked ? 'booked:' : 'unbooked:') + member.code, member.code);
-    await store.write(doc);
+    await storeAndTell(member.code, false);
     return ideaOk(request, await ideaView(request, doc, serialized));
   }
 

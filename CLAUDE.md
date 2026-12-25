@@ -119,6 +119,15 @@ kept only in memory; whatever a later ticket keeps only in memory belongs there.
 build in 10 minutes, so never a loop. The organizer's own next write of their answer, the
 same In tapped again included, adds 🧭 to a trip that names no organizer yet (`withLead`).
 
+The organizer hears by email (PIA-176, in `worker.js`; needs `wrangler deploy` and the secrets
+`RESEND_API_KEY` and `ORGANIZER_EMAIL`: [EMAIL_SETUP.md](EMAIL_SETUP.md), off without them):
+everyone answered, someone in or maybe is now out, everyone booked (`tripNews`; `tripTally` must
+mean what `tripModel` means, a test compares them). Only trips a phone with the edit key AND the
+token has read: `mailAsks` sends the token on that one GET until the reply says `mail: true`, the
+only `/idea` request that carries it. The Worker's marks (`notify`, `mailed`) never leave it. The
+organizer's own writes mail nothing; an answer never waits for a mail or fails with it; the email
+cap holds. Never a price, note, key or address in a mail, a trip, a reply or a log.
+
 Shared storage keys retain v1 formats: `pialax_idea_keys_v1`,
 `pialax_idea_me_v1`, `pialax_idea_seen_v1`, `pialax_proxy_token`,
 `pialax_proxy_url`, price cache and quota keys. Never delete or replace an edit

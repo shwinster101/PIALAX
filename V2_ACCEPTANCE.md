@@ -246,5 +246,6 @@ that the pending checks below have passed.
 - PIA-173 on real phones (pending, never auto-passed): ⚙ #173; one person makes a trip for themselves without asking what "Just me" means and books it; then someone joins from the shared link and both see the four stops.
 - PIA-174 on real phones (pending, never auto-passed): ⚙ #174; after a trip ends, the list shows its crew and the next holidays, and Plan again opens setup with them.
 - PIA-175 on real phones (pending, never auto-passed): after one last reload by hand to ⚙ #175, leave the tab open; after the next release, switch away and back in Safari: ⚙ shows the new number, on the same trip, with nothing lost.
+- PIA-176 on the live Worker (pending, never auto-passed): EMAIL_SETUP.md done; `verify-mail.sh` and `verify-live.sh` pass; the test email arrives; after ⚙ #176 opens once on the organizer's phone, a real trip's last answer sends one email.
 
 No pre-cutover human check is represented as an automated pass.
