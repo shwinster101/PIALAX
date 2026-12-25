@@ -2129,8 +2129,8 @@ async function main() {
     check(r.pill && r.pillPop === 'P-dates' && r.face && r.facePop === 'P-person' && r.refocus === 'anjo-k4' && r.stage && r.stagePop === 'P-stage' && r.swap && r.swapPop === 'P-face' &&
       r.tk && r.tkPosts === 1 && r.leoBooked && r.arm && r.armed && r.other && r.disarmed && r.armPosts === 1 &&
       r.mine && r.cell && r.cellFocus === '1PIA' && r.leave === '' && r.orig && r.selAll && r.cut.v === 'SAN' && r.cut.warn && r.refused && r.origin === 'BUR' &&
-      r.note && r.notePop === 'P-note' && r.save && r.noteSaved === 'Landing late Monday' && r.toast.indexOf('📝✓') >= 0 && r.chip && r.answer && r.status === 'maybe',
-      'PIA-137 + PIA-154 real taps reach every control: the date pill, a board face (P-person; ⌄ gives focus back to that face), ⋯ More, ⇄ in my sheet, the 🎫 Booked for Leo in his sheet (one write), Anjo\'s armed with ✓ and put back as her sheet closes, my 🛫 PIA cell (focus stays on it), where I fly from (all selected; a city is cut and refused, BUR saves), my note from my sheet saved with ✓ (📝✓), and Maybe from my answer chip', r);
+      r.note && r.notePop === 'P-note' && r.save && r.noteSaved === '🧭 Landing late Monday' && r.toast.indexOf('📝✓') >= 0 && r.chip && r.answer && r.status === 'maybe',
+      'PIA-137 + PIA-154 real taps reach every control: the date pill, a board face (P-person; ⌄ gives focus back to that face), ⋯ More, ⇄ in my sheet, the 🎫 Booked for Leo in his sheet (one write), Anjo\'s armed with ✓ and put back as her sheet closes, my 🛫 PIA cell (focus stays on it), where I fly from (all selected; a city is cut and refused, BUR saves), my note from my sheet saved with ✓ (📝✓; with 🧭, PIA-175: this trip named no organizer yet), and Maybe from my answer chip', r);
     await ctx.close();
   }
   {

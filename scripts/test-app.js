@@ -27,6 +27,7 @@ const ORIGIN = 'https://shwinster101.github.io';
 const W = 'https://pialax-proxy.ashwinyedavalli.workers.dev';
 const G = 'https://pialax.pages.dev';   // PIA-164: what a link shared with the family starts with (the model's SHORT_URL)
 const MAP_DATA = 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json';
+const BUILD_TXT = 'https://shwinster101.github.io/PIALAX/build.txt';   // PIA-175: main's build number, the app's one other request
 const MAP_SCRIPTS = ['https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js'];
 const BASE = ORIGIN + '/PIALAX/app.html';
 
@@ -92,7 +93,9 @@ const EXPECT = ['S', 'DOCS', 'STAT', 'FAIL', 'PEND', 'WSEQ', 'KEYBAD', 'ST', 're
   // PIA-160
   'typeScale', 'runCtx', 'readHold', 'lblHold', 'toast', 'explain', 'endPress', 'lp', 'peopleBoard', 'primaryHTML',
   // PIA-161
-  'datesText'];
+  'datesText',
+  // PIA-175
+  'updBack', 'updQuiet', 'UPD', 'UPD_URL', 'UPD_HOME', 'UPD_GAP_MS', 'UPD_HOLD_MS', 'SOON', 'OWED', 'LS_MEM', 'withLead'];
 
 // one fresh app per scenario: {api, ls, loc, hist, fetches, timers}
 function loadApp(o) {
@@ -271,12 +274,12 @@ function norm(doc) {
   const csp = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/g) || []);
   const cspv = csp.length === 1 ? /content="([^"]+)"/.exec(csp[0])[1] : '';
   const dir = (n) => { const m = new RegExp('(?:^|;)\\s*' + n + ' ([^;]+)').exec(cspv); return m ? m[1].trim() : null; };
-  check(csp.length === 1 && dir('default-src') === "'none'" && dir('connect-src') === W + ' ' + MAP_DATA && dir('script-src') === "'unsafe-inline' " + MAP_SCRIPTS.join(' ') && dir('img-src') === 'data:' && !/unsafe-eval|\*/.test(cspv),
-    'PIA-143 CSP: only the Worker, exact pinned map-data URL and SRI script paths; data images, no eval or wildcards', cspv);
+  check(csp.length === 1 && dir('default-src') === "'none'" && dir('connect-src') === W + ' ' + MAP_DATA + ' ' + BUILD_TXT && dir('script-src') === "'unsafe-inline' " + MAP_SCRIPTS.join(' ') && dir('img-src') === 'data:' && !/unsafe-eval|\*/.test(cspv),
+    'PIA-143 CSP: only the Worker, exact pinned map-data URL, build.txt (PIA-175) and SRI script paths; data images, no eval or wildcards', cspv);
   {
     const { api } = loadApp();
-    check(Array.isArray(api.WORKER_OK) && eq(api.WORKER_OK.slice().sort(), String(dir('connect-src') || '').split(/\s+/).filter((u) => u !== MAP_DATA).sort()),
-      'Worker origins match CSP network peers except the exact pinned map-data path', [api.WORKER_OK, dir('connect-src')]);
+    check(Array.isArray(api.WORKER_OK) && eq(api.WORKER_OK.slice().sort(), String(dir('connect-src') || '').split(/\s+/).filter((u) => u !== MAP_DATA && u !== BUILD_TXT).sort()),
+      'Worker origins match CSP network peers except the exact pinned map-data path and build.txt', [api.WORKER_OK, dir('connect-src')]);
   }
   {
     const rs = html.slice(html.indexOf('function renderSheet('), html.indexOf('function setInert('));
@@ -302,11 +305,11 @@ function norm(doc) {
     // PIA-140: fetch is called in exactly two places: api (the free /idea routes, never the token) and paid (GET /search and
     // /account only, the token in the X-Pialax-Token header only); no /extract or /alert route at all
     const fnBody = (name) => { const i = appPart.indexOf('function ' + name + '('), j = appPart.indexOf('\nfunction ', i + 10); return i >= 0 ? appPart.slice(i, j) : ''; };
-    const apiB = fnBody('api'), paidB = fnBody('paid'), mapB = fnBody('loadMap'), rest = appPart.replace(apiB, '').replace(paidB, '').replace(mapB, '');
-    check((appPart.match(/\bfetch\(/g) || []).length === 3 && /fetch\(MAP_URL,/.test(mapB) && /credentials: 'omit'/.test(mapB) && !/Token|token|workerBase|paid\(/.test(mapB) && /\bfetch\(/.test(apiB) && /\bfetch\(/.test(paidB) && !/['"`]\/(extract|alert)/.test(html) &&
+    const apiB = fnBody('api'), paidB = fnBody('paid'), mapB = fnBody('loadMap'), updB = fnBody('updBack'), rest = appPart.replace(apiB, '').replace(paidB, '').replace(mapB, '').replace(updB, '');
+    check((appPart.match(/\bfetch\(/g) || []).length === 4 && /fetch\(UPD_URL, \{ cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' \}\)/.test(updB) && !/Token|token|workerBase|paid\(|editKey/.test(updB) && /fetch\(MAP_URL,/.test(mapB) && /credentials: 'omit'/.test(mapB) && !/Token|token|workerBase|paid\(/.test(mapB) && /\bfetch\(/.test(apiB) && /\bfetch\(/.test(paidB) && !/['"`]\/(extract|alert)/.test(html) &&
       /path !== '\/search' && path !== '\/account'/.test(paidB) && (appPart.match(/X-Pialax-Token/g) || []).length === 1 && /X-Pialax-Token/.test(paidB) && !/X-Pialax-Token|pialax-token/i.test(apiB) &&
       !/['"`]\/search['"`]/.test(rest.replace(/paid\('\/search'/g, '')) && (rest.match(/paid\('\/(search|account)'/g) || []).length === 2,
-      'PIA-143 map requests have no token; paid fetch remains gated in two places: api (the free /idea routes, no token) and paid (only GET /search and /account, the token in its header only); no /extract or /alert route; paid is called from the one search run and the /account sync only');
+      'PIA-143 map requests and (PIA-175) the build number\'s have no token; paid fetch remains gated in two places: api (the free /idea routes, no token) and paid (only GET /search and /account, the token in its header only); no /extract or /alert route; paid is called from the one search run and the /account sync only');
   }
 
   // ═══ AC7 router (pure) ═══
@@ -4784,9 +4787,9 @@ function norm(doc) {
     const t = await boot136({ ls: lsOf([]) });
     act(t, 'settings'); const gear = sheet(t);
     const tag = '<span class="tn bld" role="img" aria-label="Build ' + newest + '" data-lbl="Build">#' + newest + '</span>';
-    check(decl.length === 1 && t.api.BUILD === newest && +meta === newest && /<meta name="pialax-version" content="2\.0\.0">\n<meta name="pialax-build" content="\d+">/.test(src) &&
+    check(decl.length === 1 && t.api.BUILD === newest && +meta === newest && fs.readFileSync(path.join(ROOT, 'build.txt'), 'utf8') === newest + '\n' && /<meta name="pialax-version" content="2\.0\.0">\n<meta name="pialax-build" content="\d+">/.test(src) &&
       t.api.S.sheet && t.api.S.sheet.type === 'organizer' && gear.indexOf('<div class="ttlg">⚙ ' + tag + '</div>') >= 0 && shown(tag).length === 0 && (src.match(/>#' \+ BUILD \+ '</g) || []).length === 1,
-      'PIA-152 AC3 ⚙ shows the build as a number only (#' + newest + ', no word) from the one BUILD constant, which is the newest ticket\'s number (scripts/messages/PIA-' + newest + '.msg: the next ticket must bump it) and agrees with <meta name="pialax-build"> beside pialax-version', { BUILD: t.api.BUILD, newest, meta, decl, gear: gear.slice(0, 300) });
+      'PIA-152 AC3 ⚙ shows the build as a number only (#' + newest + ', no word) from the one BUILD constant, which is the newest ticket\'s number (scripts/messages/PIA-' + newest + '.msg: the next ticket must bump it) and agrees with <meta name="pialax-build"> beside pialax-version and with build.txt', { BUILD: t.api.BUILD, newest, meta, decl, gear: gear.slice(0, 300) });
     const how = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8') + fs.readFileSync(path.join(ROOT, 'RELEASE_V2.md'), 'utf8');
     check((how.match(/⚙ #NNN/g) || []).length >= 2 && /pialax-build/.test(how), 'PIA-152 AC3 CLAUDE.md and RELEASE_V2.md say how to check a phone\'s build (⚙ #NNN) against main');
   }
@@ -5536,6 +5539,83 @@ function norm(doc) {
     const g2 = await boot136({ ls: g.ls }); act(g2, 'open', { id }); act(o, 'open', { id }); await o.api.refresh(id); await tick();
     check(stepOf(screen(g2)).k === 'tell' && eq(stepOf(screen(g2)).acts, ['tell']) && stepOf(screen(o)).k === 'lock' && !/data-act="tell"/.test(screen(o)),
       'PIA-172 new dates make Tell come back; the organizer\'s own card is Lock dates, never Tell', [stepOf(screen(g2)).acts, stepOf(screen(o)).k]);
+  }
+  {
+    // PIA-175: an open tab keeps itself up to date. build.txt is answered by hand (n: main's number); location.reload is counted
+    const page175 = async (o) => {
+      const st = { n: '175', asked: [], reloads: 0, wait: null, at: '' };
+      const t = await boot136(Object.assign({ url: 'https://shwinster101.github.io/PIALAX/app.html', fetch: async (u, op) => {
+        if (String(u) !== BUILD_TXT) return srv.fetch(u, op);
+        st.asked.push(op || {}); if (st.wait) await st.wait; if (st.n === 'offline') throw new TypeError('Failed to fetch');
+        return { ok: st.n !== '404', status: 200, text: async () => st.n };
+      } }, o || {}));
+      t.loc.reload = () => { st.reloads++; };
+      const back = async () => { t.doc.visibilityState = 'hidden'; await t.api.updBack(); t.doc.visibilityState = 'visible'; return t.api.updBack(); };
+      return { t, st, back, again: async () => { t.api.UPD.at = 0; t.ss.removeItem('pialax_upd_v2'); return back(); } };
+    };
+    const B = loadApp().api.BUILD, up = String(B + 1) + '\n', id = seedAs(fx('idea-diwali.json')), base = () => lsOf([id], { pialax_idea_me_v1: { [id]: 'anjo-z5' } });
+    const p = await page175({ ls: base() });
+    p.st.n = B + '\n'; await p.back(); const same = [p.st.asked.length, p.st.reloads];
+    await p.back(); const gap = p.st.asked.length;
+    p.st.n = up; p.t.api.UPD.at = 0; await p.back(); const newer = p.st.reloads; await p.back(); p.t.api.UPD.at = 0; await p.back(); const once = p.st.reloads;
+    p.t.ss.removeItem('pialax_upd_v2'); p.st.n = (B - 1) + '\n'; p.t.api.UPD.at = 0; await p.back(); const older = p.st.reloads;
+    check(eq(same, [1, 0]) && gap === 1 && newer === 1 && once === 1 && older === 2,
+      'PIA-175 back on the tab, build.txt is read (at most once every UPD_GAP_MS): the same number does nothing, another (later, or earlier after a rollback) reloads once, and a page that comes back unchanged is not reloaded again and again', { same, gap, newer, once, older });
+    const op = p.st.asked[0];
+    check(p.st.asked.every((x) => !x.headers && !x.body && (x.method || 'GET') === 'GET') && op.cache === 'no-store' && op.credentials === 'omit' && op.referrerPolicy === 'no-referrer' && p.t.api.UPD_URL === BUILD_TXT,
+      'PIA-175 the request is a bare GET: no key, token, trip, cookie or referrer', op);
+    const bad = []; for (const n of ['offline', '404', '', '<html>176</html>', '176 177', '-176']) { p.st.n = n; await p.again(); if (p.st.reloads !== 2) bad.push(n); }
+    check(bad.length === 0, 'PIA-175 no answer, or anything but a number, changes nothing', bad);
+    const far = await boot136({ ls: base(), url: 'http://127.0.0.1:8080/app.html', fetch: srv.fetch }); await far.api.updBack();
+    check(far.api.updBack() === null && !far.fetches.some((f) => f.url === BUILD_TXT), 'PIA-175 only the app at its own address checks');
+
+    // never under someone's hands: each reason holds it back, and without that reason the same page reloads
+    p.st.n = up;
+    const A = p.t.api, S = A.S, why = {
+      sheet: [() => A.openSheet('key', {}), () => A.closeSheet()],
+      write: [() => { A.PEND[id] = 1; }, () => { A.PEND[id] = 0; }],
+      search: [() => { S.spendBusy = 'x'; }, () => { S.spendBusy = null; }],
+      account: [() => { S.acctBusy = {}; }, () => { S.acctBusy = null; }],
+      bookingAway: [() => { S.ret = { id, code: '', away: true, at: 0 }; }, () => { S.ret = null; }],
+      bookingBack: [() => { S.invite = { id, code: '', at: 0 }; }, () => { S.invite = null; }],
+      undo: [() => { S.undo = () => 1; }, () => { S.undo = null; }],
+      linkOpening: [() => { S.linkTrip = id; }, () => { S.linkTrip = ''; }],
+      quickTaps: [() => { A.SOON.x = {}; }, () => { delete A.SOON.x; }],
+      owedAnswer: [() => { A.OWED[id] = {}; }, () => { delete A.OWED[id]; }],
+      noStorage: [() => { A.LS_MEM.x = '1'; }, () => { delete A.LS_MEM.x; }],
+      noteDraft: [() => { S.drafts.pnote = { a: 'half a note' }; }, () => { S.drafts.pnote = {}; }],
+      typing: [() => { p.t.doc.activeElement = { tagName: 'INPUT' }; }, () => { p.t.doc.activeElement = null; }]
+    };
+    const wrong = [];
+    for (const k of Object.keys(why)) {
+      const n0 = p.st.reloads; why[k][0](); await p.again(); if (p.st.reloads !== n0) wrong.push(k + ' did not hold it');
+      why[k][1](); await p.again(); if (p.st.reloads !== n0 + 1) wrong.push(k + ' over, still held');
+    }
+    check(wrong.length === 0, 'PIA-175 it waits for the next return while a sheet is open, a write, a search or quick taps are out, a Book tap is away or just back, ↩ shows, a link is opening, a draft or the list is only in memory, or a field is focused (' + Object.keys(why).length + ' reasons, each alone)', wrong);
+    const d1 = deferred(), n1 = p.st.reloads; p.st.wait = d1.p; const w1 = p.again(); await tick(); A.UPD.touched = true; d1.res(); await w1; p.st.wait = null; const tapped = p.st.reloads - n1;
+    await p.back(); const next = p.st.reloads - n1;
+    check(tapped === 0 && next === 1, 'PIA-175 a tap while the number is on its way holds it; the next return, even within UPD_GAP_MS, reloads without asking again', { tapped, next });
+    // a creation is a request no trip counts yet
+    const d2 = deferred(), n2 = p.st.reloads; srv.hold = d2.p; const mk = A.createTrip({ emoji: '🎿', name: 'Ski', dest: { airport: 'DEN' }, dates: null, members: [{ name: 'Anjo', face: '🗽', airport: 'LGA', heads: 1 }] }, { me: 0 }); await tick();
+    await p.again(); const during = p.st.reloads - n2; srv.hold = null; d2.res(); const m2 = await mk; await until(() => (srv.read(m2.id).responses[m2.code] || {}).status === 'in'); await tick(); await p.again();
+    check(during === 0 && m2.ok && p.st.reloads - n2 === 1, 'PIA-175 never while a trip is being created, or its first answer is on its way', { during, after: p.st.reloads - n2 });
+    p.t.ss.setItem = () => { throw new Error('full'); }; const n3 = p.st.reloads; await p.again();
+    check(p.st.reloads === n3, 'PIA-175 a try it could not remember is not made (it could loop)');
+  }
+  {
+    // PIA-175: a trip older than #172 learns who organizes it from the organizer's own next write, the same In tapped again included
+    const old = async () => { const o = await boot136({ ls: lsOf([]) }), m = await o.api.createTrip({ emoji: '🎉', name: 'New Year', dest: { airport: 'MIA' }, dates: { departure: '2026-12-30', return: '2027-01-03' }, members: [{ name: 'Ashwin', face: '💪', airport: 'LAX', heads: 1 }, { name: 'Anjo', face: '🗽', airport: 'LGA', heads: 1 }] }, { me: 0 });
+      await until(() => (srv.read(m.id).responses[m.code] || {}).status === 'in'); const d = srv.read(m.id), an = d.idea.members[1].code; d.responses[m.code].note = 'Aisle'; d.responses[an] = Object.assign({}, d.responses[m.code], { member: an, note: '' }); srv.write(d);
+      await o.api.refresh(m.id); await tick(); act(o, 'open', { id: m.id }); return { o, id: m.id, me: m.code, an, note: (c) => srv.read(m.id).responses[c].note }; };
+    const x = await old(), g = async () => { const t = await boot136({ ls: lsOf([x.id], { pialax_idea_me_v1: { [x.id]: x.an } }) }); act(t, 'open', { id: x.id }); return t; };
+    const t0 = await g(), said0 = /aria-label="(Tell [^"]+)"/.exec(screen(t0)), q0 = nPosts(t0), qo = nPosts(x.o);
+    act(t0, 'answer', { id: x.id, v: 'in', code: x.an }); await tick(); const gq = nPosts(t0) - q0;
+    act(x.o, 'answer', { id: x.id, v: 'in', code: x.me }); await until(() => x.note(x.me) === '🧭 Aisle'); await tick(); const q1 = nPosts(x.o) - qo;
+    act(x.o, 'answer', { id: x.id, v: 'in', code: x.me }); await tick(); const q2 = nPosts(x.o) - qo, t1 = await g(), said1 = /aria-label="(Tell [^"]+)"/.exec(screen(t1));
+    check(said0 && said0[1] === 'Tell the group' && gq === 0 && q1 === 1 && q2 === 1 && x.note(x.an) === '' && said1 && said1[1] === 'Tell Ashwin',
+      'PIA-175 the organizer taps the In they already have: it is sent once, with 🧭 and their note as it was, and a guest\'s button turns from "Tell the group" to "Tell Ashwin"; a guest\'s same answer still sends nothing', { said0: said0 && said0[1], gq, q1, q2, note: x.note(x.me), said1: said1 && said1[1] });
+    const y = await old(); await y.o.api.respond(y.id, y.me, { note: 'Window' }, { by: 'self' }); await y.o.api.respond(y.id, y.an, { note: 'Late' }, { by: 'proxy' });
+    check(y.note(y.me) === '🧭 Window' && !/🧭/.test(y.note(y.an)), 'PIA-175 any other change to their own answer says so too; what they write for someone else never does', [y.note(y.me), y.note(y.an)]);
   }
   {
     // PIA-173: a trip of one, from the first screen to the airport, on the phone that makes it
@@ -6448,8 +6528,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 174,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #174 (PIA-174)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 175,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #175 (PIA-175)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══
