@@ -806,6 +806,9 @@ function tripModel(doc, ctx) {
     hosts: members.filter(function (x) { return x.host; }),
     nudgeTargets: members.filter(function (x) { return x.nudge; }),
     // PIA-172: whoever organizes the trip, by their own answer's 🧭 ('' while no answer says so: a trip older than #172)
+    // PIA-173: a trip of one: the only person on it is this phone's, who travels and organizes it. Derived, never stored: someone
+    // added or joining makes it a group's again. Nobody to ask and nothing to lock (tripPath, primaryAction, nextStep)
+    solo: org && !legacy && members.length === 1 && !!me && !me.host && me.status !== 'out',
     lead: (members.filter(function (x) { return x.lead; })[0] || {}).code || '',
     me: me, iHost: !!(me && me.host), org: org, prices: prices, shelf: shelf, hidden: !!ctx.hidden,
     daysTo: plan ? diffD(today, plan.s) : null, bookBy: bookBy, bookByLeft: bookBy ? diffD(today, bookBy) : null,
@@ -2516,10 +2519,10 @@ function newAnswers(model, seenAt) {
   var s = typeof seenAt === 'string' ? seenAt : '';
   return model.members.filter(function (x) { return x.code !== model.me.code && !!x.resp && !!x.ansAt && x.ansAt > s; }).map(function (x) { return x.code; });
 }
-/* a trip still waiting on my own answer (a host's default In is not an answer yet) */
+/* a trip still waiting on my own answer (a host's default In is not an answer yet; PIA-173: a trip of one asks nobody) */
 function awaitsMe(model) {
   var me = model && model.me;
-  return !!(me && !model.shelf && !model.closed && (me.status === 'waiting' || me.status === 'host-default'));
+  return !!(me && !model.shelf && !model.closed && !model.solo && (me.status === 'waiting' || me.status === 'host-default'));
 }
 /* the book-by cue: the days to go, in red, only when it matters (the organizer, or a traveler who answered and has
    not booked) and the book-by day (departure − 21) has passed with travelers unbooked; else null */
@@ -2854,7 +2857,9 @@ function lockable(model, today) {
    removed one has no rides); 3: booked me, after 'times'; 5: everyone else ('rides' never for a traveler: their family ride needs no
    action from them). Book, Landing time, Track, Share and Lock dates keep their precedence. PIA-159 hhmm (the phone's local clock,
    'HH:MM'): 'drive' while a run I drive is not over yet (nextDrive: overnight too, until its back time); with no hhmm, PIA-157's
-   rule (a run whose day is today or ahead). */
+   rule (a run whose day is today or ahead).
+   PIA-173, a trip of one (model.solo), after 1: 'book' as soon as it has a place and days still ahead (no 🔒 first, no answer to
+   wait for), 'track' on the travel days, else 'none' (nobody waits on a landing time: nextStep offers it as a quiet line). */
 function primaryAction(model, today, hhmm) {
   var me = model.me, R = null, rd = function () { return R || (R = rides(model, today) || { runs: [], open: 0 }); };
   var drive = function () { return !!me && (HHMM_RE.test(String(hhmm || '')) ? !!nextDrive(rd(), me.code, today, hhmm) : drivesOf(rd(), me.code).length > 0); };
@@ -2863,6 +2868,7 @@ function primaryAction(model, today, hhmm) {
   };
   var rideStep = function () { return drive() ? 'drive' : ask() ? 'rides' : 'none'; };
   if (model.decision === 'dropped' || model.closed) return me && travelWindow(model, me.code, today) ? 'track' : drive() ? 'drive' : 'none';
+  if (model.solo) return me.booked ? (travelWindow(model, me.code, today) ? 'track' : 'none') : model.dest && me.d1 && !me.bad && me.d1 >= today ? 'book' : 'none';
   if (model.org && !model.locked) {
     var waiting = model.members.some(function (x) { return !x.host && x.status === 'waiting'; });
     if (model.legacy) return waiting ? 'share' : 'none';
@@ -2927,21 +2933,23 @@ function whoSet(model, today) {
      lock  answered in or maybe, the dates not 🔒
      book  the dates 🔒, not booked (someone who has not answered yet too: waitsOn's rule)
      go    booked, or the trip paid
-   A host stands nowhere (the key's 🏠 Hosting row has them), nor does someone out. → {now, stops: [{k, st, who}]}, or null for a
+   A host stands nowhere (the key's 🏠 Hosting row has them), nor does someone out.
+   PIA-173: a trip of one has three, Plan → Book → Go: plan (no place, or no days still ahead), book, go. → {now, stops: [{k, st, who}]}, or null for a
    removed trip or one that is over */
-var PATH_STOPS = ['ask', 'lock', 'book', 'go'];
+var PATH_STOPS = ['ask', 'lock', 'book', 'go'], SOLO_STOPS = ['plan', 'book', 'go'];
 function tripOver(model, today) { return model.past || (!!model.departureOnly && isIso(today) && model.departureOnly < today); }
-function pathStop(model, x) {
+function pathStop(model, x, today) {
   if (!x || x.host || x.status === 'out') return '';
   if (model.closed || x.booked) return 'go';
+  if (model.solo) return model.dest && x.d1 && !x.bad && x.d1 >= today ? 'book' : 'plan';
   return model.locked ? 'book' : x.status === 'waiting' ? 'ask' : 'lock';
 }
 function tripPath(model, today) {
   if (model.decision === 'dropped' || tripOver(model, today)) return null;
-  var at = {}; PATH_STOPS.forEach(function (k) { at[k] = []; });
-  model.members.forEach(function (x) { var k = pathStop(model, x); if (k) at[k].push(x.code); });
-  var now = model.closed ? 'go' : model.locked ? (at.book.length ? 'book' : 'go') : at.ask.length ? 'ask' : 'lock', i = PATH_STOPS.indexOf(now);
-  return { now: now, stops: PATH_STOPS.map(function (k, j) { return { k: k, st: j < i ? 'done' : j === i ? 'now' : 'next', who: at[k] }; }) };
+  var at = {}, stops = model.solo ? SOLO_STOPS : PATH_STOPS; stops.forEach(function (k) { at[k] = []; });
+  model.members.forEach(function (x) { var k = pathStop(model, x, today); if (k) at[k].push(x.code); });
+  var now = model.solo ? pathStop(model, model.me, today) : model.closed ? 'go' : model.locked ? (at.book.length ? 'book' : 'go') : at.ask.length ? 'ask' : 'lock', i = stops.indexOf(now);
+  return { now: now, stops: stops.map(function (k, j) { return { k: k, st: j < i ? 'done' : j === i ? 'now' : 'next', who: at[k] }; }) };
 }
 /* PIA-169: the one next step of this phone on the trip page, for every role at every stage. It is primaryAction (its actions and
    their order) with the places filled where that has nothing to tap:
@@ -2956,11 +2964,14 @@ function tripPath(model, today) {
      out       I am out                                                over   paid, removed or past with nothing left to do
    who: whom the trip still waits on, never me (before the 🔒 who has not answered, even once someone has booked early; after it who
    has not booked). alt, a quiet second line: 'flights' (a traveler who answered can look at Google
-   Flights before the 🔒: earlyBook) or 'remind' (the organizer, with a step of his own while others wait), else '' */
+   Flights before the 🔒: earlyBook) or 'remind' (the organizer, with a step of his own while others wait), else ''.
+   PIA-173, a trip of one: dates → place → book → track / set, never answer, share, lock or wait; its landing time is alt 'times' */
 function nextStep(model, today, hhmm) {
   var me = model.me, pa = primaryAction(model, today, hhmm), org = !!model.org, out = function (k, o) { o = o || {}; return { k: k, who: o.who || [], alt: o.alt || '', also: o.also || '' }; };
   if (model.closed || model.decision === 'dropped' || tripOver(model, today)) return out(pa === 'track' || pa === 'drive' ? pa : 'over');
-  var wait = model.members.filter(function (x) { return (model.locked ? waitsOn(model, x) : pathStop(model, x) === 'ask') && !(me && x.code === me.code); }).map(function (x) { return x.code; });
+  var wait = model.members.filter(function (x) { return (model.locked ? waitsOn(model, x) : pathStop(model, x, today) === 'ask') && !(me && x.code === me.code); }).map(function (x) { return x.code; });
+  if (model.solo) return pa !== 'none' ? out(pa) : me.booked ? out('set', { alt: timesBy(model, me.code) === 'self' && !me.arrTime ? 'times' : '' })
+    : !model.locked && (!model.plan || model.plan.s < today) ? out('dates') : !model.dest ? out('place') : out('mydays');
   if (awaitsMe(model)) return out('answer', { who: wait, also: pa === 'drive' || pa === 'rides' || pa === 'track' ? pa : '' });
   if (!me && !org) return out('face');
   var look = me && me.answered && earlyBook(model, me.code, today) && !me.booked ? 'flights' : '';

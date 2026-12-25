@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="pialax-version" content="2.0.0">
-<meta name="pialax-build" content="172">
+<meta name="pialax-build" content="173">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
@@ -336,7 +336,7 @@ button.pill { cursor: pointer; text-align: center; color: inherit; }
 /* primary split */
 .split { display: flex; gap: 8px; }
 /* PIA-169: the path (Ask → Lock → Book → Go: a stop's dot, its word and the faces standing there) and the one next-step card */
-.path { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.path { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; } /* 4 stops; PIA-173: 3 for a trip of one */
 .pst { position: relative; min-width: 0; display: grid; justify-items: center; align-content: start; gap: 4px; }
 .pst .pd { position: relative; z-index: 1; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--edge); background: var(--bg); display: grid; place-items: center; font-size: var(--fs-1); font-weight: 700; line-height: 1; color: var(--on-status); }
 .pst.done .pd { background: var(--in); border-color: var(--in); }
@@ -2070,6 +2070,9 @@ function tripModel(doc, ctx) {
     hosts: members.filter(function (x) { return x.host; }),
     nudgeTargets: members.filter(function (x) { return x.nudge; }),
     // PIA-172: whoever organizes the trip, by their own answer's 🧭 ('' while no answer says so: a trip older than #172)
+    // PIA-173: a trip of one: the only person on it is this phone's, who travels and organizes it. Derived, never stored: someone
+    // added or joining makes it a group's again. Nobody to ask and nothing to lock (tripPath, primaryAction, nextStep)
+    solo: org && !legacy && members.length === 1 && !!me && !me.host && me.status !== 'out',
     lead: (members.filter(function (x) { return x.lead; })[0] || {}).code || '',
     me: me, iHost: !!(me && me.host), org: org, prices: prices, shelf: shelf, hidden: !!ctx.hidden,
     daysTo: plan ? diffD(today, plan.s) : null, bookBy: bookBy, bookByLeft: bookBy ? diffD(today, bookBy) : null,
@@ -3780,10 +3783,10 @@ function newAnswers(model, seenAt) {
   var s = typeof seenAt === 'string' ? seenAt : '';
   return model.members.filter(function (x) { return x.code !== model.me.code && !!x.resp && !!x.ansAt && x.ansAt > s; }).map(function (x) { return x.code; });
 }
-/* a trip still waiting on my own answer (a host's default In is not an answer yet) */
+/* a trip still waiting on my own answer (a host's default In is not an answer yet; PIA-173: a trip of one asks nobody) */
 function awaitsMe(model) {
   var me = model && model.me;
-  return !!(me && !model.shelf && !model.closed && (me.status === 'waiting' || me.status === 'host-default'));
+  return !!(me && !model.shelf && !model.closed && !model.solo && (me.status === 'waiting' || me.status === 'host-default'));
 }
 /* the book-by cue: the days to go, in red, only when it matters (the organizer, or a traveler who answered and has
    not booked) and the book-by day (departure − 21) has passed with travelers unbooked; else null */
@@ -4118,7 +4121,9 @@ function lockable(model, today) {
    removed one has no rides); 3: booked me, after 'times'; 5: everyone else ('rides' never for a traveler: their family ride needs no
    action from them). Book, Landing time, Track, Share and Lock dates keep their precedence. PIA-159 hhmm (the phone's local clock,
    'HH:MM'): 'drive' while a run I drive is not over yet (nextDrive: overnight too, until its back time); with no hhmm, PIA-157's
-   rule (a run whose day is today or ahead). */
+   rule (a run whose day is today or ahead).
+   PIA-173, a trip of one (model.solo), after 1: 'book' as soon as it has a place and days still ahead (no 🔒 first, no answer to
+   wait for), 'track' on the travel days, else 'none' (nobody waits on a landing time: nextStep offers it as a quiet line). */
 function primaryAction(model, today, hhmm) {
   var me = model.me, R = null, rd = function () { return R || (R = rides(model, today) || { runs: [], open: 0 }); };
   var drive = function () { return !!me && (HHMM_RE.test(String(hhmm || '')) ? !!nextDrive(rd(), me.code, today, hhmm) : drivesOf(rd(), me.code).length > 0); };
@@ -4127,6 +4132,7 @@ function primaryAction(model, today, hhmm) {
   };
   var rideStep = function () { return drive() ? 'drive' : ask() ? 'rides' : 'none'; };
   if (model.decision === 'dropped' || model.closed) return me && travelWindow(model, me.code, today) ? 'track' : drive() ? 'drive' : 'none';
+  if (model.solo) return me.booked ? (travelWindow(model, me.code, today) ? 'track' : 'none') : model.dest && me.d1 && !me.bad && me.d1 >= today ? 'book' : 'none';
   if (model.org && !model.locked) {
     var waiting = model.members.some(function (x) { return !x.host && x.status === 'waiting'; });
     if (model.legacy) return waiting ? 'share' : 'none';
@@ -4191,21 +4197,23 @@ function whoSet(model, today) {
      lock  answered in or maybe, the dates not 🔒
      book  the dates 🔒, not booked (someone who has not answered yet too: waitsOn's rule)
      go    booked, or the trip paid
-   A host stands nowhere (the key's 🏠 Hosting row has them), nor does someone out. → {now, stops: [{k, st, who}]}, or null for a
+   A host stands nowhere (the key's 🏠 Hosting row has them), nor does someone out.
+   PIA-173: a trip of one has three, Plan → Book → Go: plan (no place, or no days still ahead), book, go. → {now, stops: [{k, st, who}]}, or null for a
    removed trip or one that is over */
-var PATH_STOPS = ['ask', 'lock', 'book', 'go'];
+var PATH_STOPS = ['ask', 'lock', 'book', 'go'], SOLO_STOPS = ['plan', 'book', 'go'];
 function tripOver(model, today) { return model.past || (!!model.departureOnly && isIso(today) && model.departureOnly < today); }
-function pathStop(model, x) {
+function pathStop(model, x, today) {
   if (!x || x.host || x.status === 'out') return '';
   if (model.closed || x.booked) return 'go';
+  if (model.solo) return model.dest && x.d1 && !x.bad && x.d1 >= today ? 'book' : 'plan';
   return model.locked ? 'book' : x.status === 'waiting' ? 'ask' : 'lock';
 }
 function tripPath(model, today) {
   if (model.decision === 'dropped' || tripOver(model, today)) return null;
-  var at = {}; PATH_STOPS.forEach(function (k) { at[k] = []; });
-  model.members.forEach(function (x) { var k = pathStop(model, x); if (k) at[k].push(x.code); });
-  var now = model.closed ? 'go' : model.locked ? (at.book.length ? 'book' : 'go') : at.ask.length ? 'ask' : 'lock', i = PATH_STOPS.indexOf(now);
-  return { now: now, stops: PATH_STOPS.map(function (k, j) { return { k: k, st: j < i ? 'done' : j === i ? 'now' : 'next', who: at[k] }; }) };
+  var at = {}, stops = model.solo ? SOLO_STOPS : PATH_STOPS; stops.forEach(function (k) { at[k] = []; });
+  model.members.forEach(function (x) { var k = pathStop(model, x, today); if (k) at[k].push(x.code); });
+  var now = model.solo ? pathStop(model, model.me, today) : model.closed ? 'go' : model.locked ? (at.book.length ? 'book' : 'go') : at.ask.length ? 'ask' : 'lock', i = stops.indexOf(now);
+  return { now: now, stops: stops.map(function (k, j) { return { k: k, st: j < i ? 'done' : j === i ? 'now' : 'next', who: at[k] }; }) };
 }
 /* PIA-169: the one next step of this phone on the trip page, for every role at every stage. It is primaryAction (its actions and
    their order) with the places filled where that has nothing to tap:
@@ -4220,11 +4228,14 @@ function tripPath(model, today) {
      out       I am out                                                over   paid, removed or past with nothing left to do
    who: whom the trip still waits on, never me (before the 🔒 who has not answered, even once someone has booked early; after it who
    has not booked). alt, a quiet second line: 'flights' (a traveler who answered can look at Google
-   Flights before the 🔒: earlyBook) or 'remind' (the organizer, with a step of his own while others wait), else '' */
+   Flights before the 🔒: earlyBook) or 'remind' (the organizer, with a step of his own while others wait), else ''.
+   PIA-173, a trip of one: dates → place → book → track / set, never answer, share, lock or wait; its landing time is alt 'times' */
 function nextStep(model, today, hhmm) {
   var me = model.me, pa = primaryAction(model, today, hhmm), org = !!model.org, out = function (k, o) { o = o || {}; return { k: k, who: o.who || [], alt: o.alt || '', also: o.also || '' }; };
   if (model.closed || model.decision === 'dropped' || tripOver(model, today)) return out(pa === 'track' || pa === 'drive' ? pa : 'over');
-  var wait = model.members.filter(function (x) { return (model.locked ? waitsOn(model, x) : pathStop(model, x) === 'ask') && !(me && x.code === me.code); }).map(function (x) { return x.code; });
+  var wait = model.members.filter(function (x) { return (model.locked ? waitsOn(model, x) : pathStop(model, x, today) === 'ask') && !(me && x.code === me.code); }).map(function (x) { return x.code; });
+  if (model.solo) return pa !== 'none' ? out(pa) : me.booked ? out('set', { alt: timesBy(model, me.code) === 'self' && !me.arrTime ? 'times' : '' })
+    : !model.locked && (!model.plan || model.plan.s < today) ? out('dates') : !model.dest ? out('place') : out('mydays');
   if (awaitsMe(model)) return out('answer', { who: wait, also: pa === 'drive' || pa === 'rides' || pa === 'track' ? pa : '' });
   if (!me && !org) return out('face');
   var look = me && me.answered && earlyBook(model, me.code, today) && !me.booked ? 'flights' : '';
@@ -4867,7 +4878,7 @@ function endPrices(model, code, end, fares, now, today) {
 /* PIA-152: the build this file is, as one number: the newest ticket (scripts/messages/PIA-<n>.msg). ⚙ shows it as #<n> (free
    under the word rule), so a phone's build can be checked against main's; <meta name="pialax-build"> says the same. Every
    ticket bumps it: test-app fails while it is not the newest ticket's number, or the meta disagrees. */
-var BUILD = 172;
+var BUILD = 173;
 var APP_LIST_MAX = 50;                        // ids one list or devices link may import
 var POLL_MS = 60000;                          // background GET /idea while the page is visible
 var FOCUS_GAP_MS = 5000;                      // a focus refresh at most this often
@@ -5837,7 +5848,7 @@ function orgPhone() { return hasToken() || keyIds().length > 0; }
 function shareModels() { return activeModels(); }
 /* the list-share control's count: every trip in my list (off the shelf) that no list share of mine has carried yet,
    whoever organizes it */
-function unsharedIds() { var wl = sharedWl(); return shareModels().filter(function (m) { return wl.indexOf(m.id) < 0; }).map(function (m) { return m.id; }); }
+function unsharedIds() { var wl = sharedWl(); return shareModels().filter(function (m) { return !m.solo && wl.indexOf(m.id) < 0; }).map(function (m) { return m.id; }); }
 /* new answers since my last look, per trip (faces marked ●) */
 function freshCodes(m) { return newAnswers(m, seenFor(m.id)); }
 /* the Trips tab's numeral: active trips still waiting on my answer, or with answers I have not seen */
@@ -5956,7 +5967,7 @@ function G(e) { return '<span class="g">' + e + '</span>'; }
 function stageIdx(st) { for (var i = 0; i < STAGES.length; i++) if (STAGES[i][0] === st) return i; return -1; }
 /* PIA-137: the stage by its name (More's stage line, a screen reader; PIA-154: no stage glyph on a card or the trip page; PIA-155:
    a dropped trip reads Removed, the word its 🗑 says) */
-function stageName(m) { return m.stage === 'dropped' ? 'Removed' : STAGES[Math.max(0, stageIdx(m.stage))][1]; }
+function stageName(m) { return m.stage === 'dropped' ? 'Removed' : m.solo && m.stage === 'asking' ? 'Planning' : STAGES[Math.max(0, stageIdx(m.stage))][1]; }
 /* PIA-154: ⋯ More, the trip's rare actions (P-stage: pin, archive, share, calendar, note, edit, drop), on a card and in the trip's nav */
 function moreBtn(m, card) {
   return '<button class="ib more' + (card ? ' z' : '') + '" data-act="stage" data-id="' + m.id + '"' + (card ? ' data-v="card"' : '') + ' aria-label="More" data-k="more">⋯</button>';
@@ -6407,7 +6418,7 @@ function cardHTML(it, o) {
     '<div class="card-a">' + postcard(m) + '<h3 class="card-t" data-free><button class="card-open" data-act="open" data-id="' + m.id + '"' + (m.title ? '' : ' aria-label="Trip"') + '>' + (esc(m.title) || '…') + '</button></h3>' +
     (stale ? staleMark() : slotHTML(m)) + restore + '</div>' + (o.dim ? '' : cardStatus(m)) +
     '<div class="card-b">' + cardPill(m) + totalBtn(m) + '</div>' +   // PIA-140: the total opens P-total
-    '<div class="card-c">' + faceStack(m, 4) + '<span class="heads" data-k="heads">' + m.headsIn + '/' + m.heads + '</span>' + fresh +
+    '<div class="card-c">' + faceStack(m, 4) + (m.solo ? '' : '<span class="heads" data-k="heads">' + m.headsIn + '/' + m.heads + '</span>') + fresh +
     migCardBtn(m) + moreBtn(m, true) +   // PIA-154: ⋯ More (P-stage: pin, archive, share, calendar, note, edit, drop); only ↩ is the organizer's
     (x.pin ? '<span data-k="star" aria-hidden="true">⭐</span>' : '') + '</div></article>';
 }
@@ -6475,7 +6486,7 @@ function planCard() {
    gone once done and all of them with Skip. Only a phone that starts its first trip has it: no trip in its list, no edit key and no
    token (so never the family's). uiRead().coach is the line to show next, 'done' at the end. The words are marked data-coach. */
 var COACH = ['who', 'dates', 'share', 'lock', 'book'];
-var COACH_LINE = { who: 'Add everyone and their city', dates: 'Tap first day, then last', days: 'Good dates? Tap Create', share: 'Everyone answers from one link', lock: 'Then everyone can book', book: 'Booked? Tick the box' };
+var COACH_LINE = { who: 'Your city, then others', dates: 'Tap first day, then last', days: 'Good dates? Tap Create', share: 'Everyone answers from one link', lock: 'Then everyone can book', book: 'Booked? Tick the box' };
 var COACH_MAX = 6;
 function coachAt() { var c = uiRead().coach; return COACH.indexOf(c) >= 0 ? c : ''; }
 function coachStart() { if (uiRead().coach === undefined && !listIds().length && !orgPhone()) uiSet({ coach: COACH[0] }); }
@@ -6634,7 +6645,7 @@ function hushed() { return !!(S && S.hush); }
    once he shared this plan in this visit its dot rests (S.sharedNow), even while someone still has to answer: the button he just
    pressed does not ask him again; a plan that moves, or a new visit, brings it back */
 function sharePulse(m) {
-  if (!m.org || m.decision === 'dropped') return false;
+  if (!m.org || m.decision === 'dropped' || m.solo) return false;
   if (S && S.sharedNow && S.sharedNow[m.id] === m.planHash) return false;
   return m.waitingAny || readMap(ST.shared)[m.id] !== m.planHash;
 }
@@ -6660,7 +6671,7 @@ function whoChip(m) {
     return shut + '<button class="ib whoami" data-act="face" data-id="' + m.id + '" aria-label="' + (asked ? 'Asked to join' : 'Pick yourself') + '" data-k="' + (asked ? 'asked' : 'whoami') + '">' + (asked ? '🙋＋⏳' : '👋 ?') + '</button>';
   }
   if (shut) return shut;
-  if (!ANS_WORD[me.status] || ansOpen(m)) return '';
+  if (!ANS_WORD[me.status] || ansOpen(m) || (m.solo && me.status === 'in')) return '';   // (PIA-173: a trip of one asked nobody)
   var chip = '<span class="ag" aria-hidden="true">' + MK[me.status] + '</span>' + ANS_WORD[me.status];
   if (m.past) return '<button class="achip ro ' + me.status + '" data-act="achip" data-id="' + m.id + '" aria-disabled="true" data-why="1" aria-label="' + ANS_WORD[me.status] + ', Trip over" data-lbl="Trip over">' + chip + '</button>';
   return '<button class="achip ' + me.status + '" data-act="achip" data-id="' + m.id + '" aria-expanded="false" aria-label="' + esc('My answer: ' + ANS_WORD[me.status] + ', change') + '" data-lbl="Change answer">' + chip + '<i class="chev" aria-hidden="true"></i></button>';
@@ -6672,8 +6683,8 @@ function ansOpen(m) { return !!m.me && !m.closed && !m.past && (awaitsMe(m) || S
    dashed while proposed, solid with 🔒 once locked (PIA-154: no 📌 here, no −1 / +1 beside it: P-dates moves the plan), and at the
    row's right end who this phone is (whoChip). PIA-161: with a plan, the 🔒 is datesText's tail, one group with the nights */
 function dateRow(m) {
-  var pill = '<button class="pill' + (m.locked ? ' set' : '') + '" data-act="dates" data-id="' + m.id + '" aria-label="' + esc(datesAria(m, { grp: true })) + '" data-lbl="Dates"><span class="inner">' +
-    datesText(m, true, true, false, m.locked && m.plan ? ' <span data-k="lock">🔒</span>' : '') + (m.locked && !m.plan ? ' <span data-k="lock">🔒</span>' : '') + '</span></button>';
+  var pill = '<button class="pill' + (m.locked ? ' set' : '') + '" data-act="dates" data-id="' + m.id + '" aria-label="' + esc(datesAria(m, { grp: !m.solo })) + '" data-lbl="Dates"><span class="inner">' +
+    datesText(m, true, !m.solo, false, m.locked && m.plan ? ' <span data-k="lock">🔒</span>' : '') + (m.locked && !m.plan ? ' <span data-k="lock">🔒</span>' : '') + '</span></button>';
   return '<div class="daterow">' + pill + whoChip(m) + '</div>';
 }
 /* my own days under the plan, with my face (PIA-153: the group's plan above is 👪), a reversed pair never drawn as a range (⚠).
@@ -6787,7 +6798,7 @@ function peopleBoard(m) {
   var r = m.range;
   var cw = +(document.documentElement && document.documentElement.clientWidth), W0 = Math.min(cw > 0 ? cw : 360, 430);
   var h = '<div class="pb" id="board-' + m.id + '">';
-  var lead = '<span class="lead"><span class="hin tn" role="img" aria-label="' + esc(m.headsIn + ' of ' + m.heads + ' in') + '" data-lbl="Heads in" data-k="heads">' + m.headsIn + '/' + m.heads + '</span></span>';
+  var lead = m.solo ? '<span class="lead"></span>' : '<span class="lead"><span class="hin tn" role="img" aria-label="' + esc(m.headsIn + ' of ' + m.heads + ' in') + '" data-lbl="Heads in" data-k="heads">' + m.headsIn + '/' + m.heads + '</span></span>';
   if (r) {
     // (PIA-160: the track beside the name column, RT.col; every day's numeral while a day is at least 1.5 numerals' size wide, else
     // every other day while two days are, every third while three are, else every seventh: two drawn numerals are then at least 1.5
@@ -7123,7 +7134,7 @@ function tripHead(m) {
 /* PIA-169: the path on screen (the model's tripPath): each stop's dot (✓ done, a ring where the trip is now), its word and the plain
    faces standing there, as many as its quarter holds and then +N. The board under it carries the taps; a screen reader hears each
    stop with who stands there. A face that moved a stop since the last draw slides from where it was (pathSlide) */
-var PATH_WORD = { ask: 'Ask', lock: 'Lock', book: 'Book', go: 'Go' }, PATH_FACES = 3;
+var PATH_WORD = { ask: 'Ask', lock: 'Lock', book: 'Book', go: 'Go', plan: 'Plan' }, PATH_FACES = 3;
 function pathHTML(m) {
   var p = tripPath(m, RT.today); if (!p) return '';
   return '<ol class="path" data-id="' + m.id + '" aria-label="Trip steps">' + p.stops.map(function (s) {
@@ -7170,7 +7181,7 @@ function stepSaid(m, ns) {
   if (k === 'wait') return [wait, me && me.booked ? 'You’re set.' : me && me.traveler ? 'You’re in.' : ''];
   if (k === 'tell') return [!toldLead(m) ? (m.members.every(function (x) { return x.status === 'in' || x.status === 'host-default'; }) ? 'Everyone’s in' : 'Everyone answered') :
     leadOf(m) ? 'Waiting on ' + faceLabel(leadOf(m)) : m.plan ? 'Dates aren’t locked yet' : 'No dates yet'];
-  return [{ face: 'Which one are you?', lock: m.members.length > 1 ? 'Everyone answered' : 'Dates look good?', dates: m.plan ? 'Pick new dates' : 'Pick the dates', place: 'Where to?', book: 'Dates are set',
+  return [{ face: 'Which one are you?', lock: m.members.length > 1 ? 'Everyone answered' : 'Dates look good?', dates: m.plan ? 'Pick new dates' : 'Pick the dates', place: 'Where to?', book: m.solo ? 'Ready to book' : 'Dates are set',
     times: 'When do you land?', track: 'Follow your flight', rides: 'Who’s driving?', drive: 'Your next drive', mydays: 'Check your days', set: 'You’re all set' }[k] || ''];
 }
 function remindBtn(m, who, cls, word) {
@@ -7193,7 +7204,10 @@ function tellBtn(m, used) {
   return '<div class="split prim"><button class="btn pri share" data-act="tell" data-id="' + m.id + '" aria-label="' + esc(word) + '" data-lbl="' + esc(word) + '"><span data-k="share">' + SHARE + '</span> <span data-step>' + esc(word) + '</span></button></div>';
 }
 /* PIA-170: the guide's line for this card, on the phone that organizes the trip */
-function coachOf(m, k) { return m.org && (k === 'share' || k === 'lock' || k === 'book') ? coachHTML(k) : ''; }
+function coachOf(m, k) {
+  if (m.solo && k === 'book' && (coachAt() === 'share' || coachAt() === 'lock')) return coachHTML(coachAt(), 'book');   // (PIA-173: a trip of one skips share and lock)
+  return m.org && (k === 'share' || k === 'lock' || k === 'book') ? coachHTML(k) : '';
+}
 function stepBtn(m, act, g, k, word, code) {
   return '<div class="split prim"><button class="btn pri" data-act="' + act + '" data-id="' + m.id + '"' + (code ? ' data-code="' + esc(code) + '"' : '') + ' aria-label="' + word + '"><span data-k="' + k + '" aria-hidden="true">' + g + '</span> <span data-step>' + word + '</span></button></div>';
 }
@@ -7202,7 +7216,7 @@ function stepCard(m, ns) {
   if (!asking && !said[0]) return '';
   // one person still silent, after the trip was shared: a reminder to them, by name while the words allow it
   var one = ns.who.length === 1 ? faceLabel(memberIn(m, ns.who[0])) : '', nag = m.org && ns.who.length > 0 && (k === 'wait' || (k === 'share' && !!one && readMap(ST.shared)[m.id] === m.planHash));   // (dates moved since: Share again)
-  var alt = ns.alt === 'flights' && h && h.gf ? 'See flights' : '', used = 1 + PATH_STOPS.length + wordsOf(said[0]) + wordsOf(alt);
+  var alt = ns.alt === 'flights' && h && h.gf ? 'See flights' : '', used = 1 + (m.solo ? SOLO_STOPS : PATH_STOPS).length + wordsOf(said[0]) + wordsOf(alt);
   var rem = 'Remind' + (one && used + 1 + wordsOf(one) <= STEP_MAX ? ' ' + one : ''); if (nag || ns.alt === 'remind') used += wordsOf(rem);
   var lead = said[1] && used + wordsOf(said[1]) <= STEP_MAX ? said[1] + ' ' : '', act = '', quiet = '';
   if (asking || k === 'answer') act = answerRow(m, m.me, { ask: true }) + (ns.also && !asking ? primaryHTML(m, ns.also) : '');
@@ -7210,6 +7224,7 @@ function stepCard(m, ns) {
     act = nag ? '<div class="split prim">' + remindBtn(m, ns.who, 'btn pri share', rem) + '</div>' : k === 'face' ? stepBtn(m, 'face', '👋', 'whoami', 'Pick yourself') : k === 'dates' ? stepBtn(m, 'dates', '🗓', 'dates', 'Dates') :
       k === 'mydays' ? stepBtn(m, 'dates', '🗓', 'dates', 'Dates', m.me.code) : k === 'place' ? stepBtn(m, 'etitle', '📍', 'dest', 'Place') : k === 'tell' ? (toldLead(m) ? '' : tellBtn(m, used)) : ['share', 'lock', 'book', 'times', 'track', 'rides', 'drive'].indexOf(k) >= 0 ? primaryHTML(m, k) : '';
     quiet = alt ? '<a class="stq" ' + handoffAttrs(h.gf) + ' data-ret="' + m.id + '" data-code="' + esc(m.me.code) + '" aria-label="See flights on Google Flights" data-lbl="Google Flights" data-k="gf"><span data-step>' + alt + '</span> <span aria-hidden="true">↗</span></a>' :
+      ns.alt === 'times' ? '<button class="stq" data-act="mytimes" data-id="' + m.id + '" aria-label="Landing time"><span data-k="arrive" aria-hidden="true">🛬</span> <span data-step>Landing time</span></button>' :   // (PIA-173)
       ns.alt === 'remind' ? remindBtn(m, ns.who, 'stq', rem) : '';
   }
   return '<section class="step" data-stepk="' + (asking ? 'answer' : k) + '" aria-labelledby="step-' + m.id + '"><p class="sth" id="step-' + m.id + '" data-step>' + (k === 'set' && !asking ? '' : '<span class="stn">Next</span> ') + esc(lead + said[0]) + '</p>' + act + coachOf(m, asking ? '' : k) + quiet + '</section>';
@@ -8063,7 +8078,7 @@ SHEETS.watch = function (sh) {
   var f = m.paid == null && !m.closed && !m.past && m.travelers.some(function (x) { return !x.booked; }) ? m.fare : null, w = watchLink(m);   // (the number every phone sees)
   var h = shHd('<span class="temo" aria-hidden="true" data-pic>' + m.emoji + '</span>' + (f ? '<span class="sum" role="img" aria-label="' + esc('Group total ' + money(f.t) + fareSaid(f)) + '" data-lbl="Group total"><span class="tot" data-k="total">' + money(f.t) + '</span></span>' : ''),
     { right: '<button class="ib" data-act="skey" aria-label="Key" data-k="key">ⓘ</button>' });
-  if (f) h += '<p class="wfor">Everyone’s flights ' + deltaTag(f.delta) + ' ' + ageTag(f) + '</p>' + (f.h.length > 1 ? trendSVG(f.h, 'trend', 320, 88, 5) + '<ul class="checks">' + f.h.slice().reverse().map(function (x) { return '<li><span class="tn">' + md(x.d) + '</span><b>' + money(x.t) + '</b></li>'; }).join('') + '</ul>' : '');
+  if (f) h += '<p class="wfor">' + (m.solo ? 'Your' : 'Everyone’s') + ' flights ' + deltaTag(f.delta) + ' ' + ageTag(f) + '</p>' + (f.h.length > 1 ? trendSVG(f.h, 'trend', 320, 88, 5) + '<ul class="checks">' + f.h.slice().reverse().map(function (x) { return '<li><span class="tn">' + md(x.d) + '</span><b>' + money(x.t) + '</b></li>'; }).join('') + '</ul>' : '');
   if (w) h += '<p class="wtip">Google can email you price changes. Turn on “Track prices” there.</p><a class="btn pri wide" ' + handoffAttrs(w) + ' aria-label="Watch fares on Google Flights" data-k="gf">Watch fares <span aria-hidden="true">↗</span></a>';
   return h;
 };
@@ -8553,6 +8568,8 @@ function settleCity(o, k) {
   var ms = cityMatches(T); if (ms.length !== 1) return !o[k + 'T'];
   o[k] = ms[0]; o[k + 'T'] = ''; return true;
 }
+/* PIA-173: what is typed for the place is one airport the app knows (a code, or a city with one airport) */
+function cityOne(D) { if (!D.destT) return D.dest.length === 3 && airportInfo(D.dest).known; return cityMatches(D.destT).length === 1; }
 /* step 1's words before its airport chips: the name (free past 12 words), what is typed for the place, Next or Save */
 function whatRoom(D) { var n = wordsIn(D.name); return POPUP_MAX - (n > TITLE_WORDS ? 0 : n || 2) - (wordsIn(D.destT || D.dest) || 1) - 1; }
 function destSug(D) {
@@ -8585,9 +8602,18 @@ function whatHTML(sh, D) {
     (locked ? '<span class="lockd" data-k="lock">🔒</span>' : '<span id="dest-warn" class="w" data-k="unknown"' + (unknown ? '' : ' hidden') + '>📍⚠</span>') +
     '<span class="sug" id="dest-sug">' + (locked ? '' : destSug(D)) + '</span></div>';
   if (!D.edit && capChip(D)) h += '<div class="rowc">' + capChip(D) + '</div>';
-  var ok = !!D.name.trim();
+  var ok = D.edit ? !!D.name.trim() : nextReady(D);
   h += D.edit ? primaryBtn(D, 'esave1', 'Save', ok) : '<button class="btn pri wide stick' + (ok ? '' : ' dis') + '" data-act="nnext" data-why="1" aria-label="Next"' + (ok ? '' : ' aria-disabled="true"') + '>Next <span aria-hidden="true">▶</span></button>';
   return h;
+}
+/* PIA-173: with only my own row on step 2, its button says going alone is fine */
+function nextWord(D) { return D.step === 2 && D.rows.length === 1 && D.rows[0].me ? (D.rows[0].n > 1 ? 'Just us' : 'Just me') : 'Next'; }
+/* PIA-173: a trip with no name typed is called by the city picked for it ("Denver"), so Next works at once. A name someone types stays
+   theirs; one that came from a city follows the city and goes with it. D.auto: the name the city gave */
+function cityName(D) {
+  if (D.edit || (D.name.trim() && D.name !== D.auto)) return;
+  var a = D.dest.length === 3 ? airportInfo(D.dest) : null, c = a && a.known ? a.city : ''; if (c === D.name) return;
+  D.name = D.auto = c; if (!D.scenePicked) D.scene = guessScene(c);
 }
 /* step 2 (P-new-who; P-edit 👥): who is invited and which one is me. Faces are unique in the trip (🙂 a face cycles to
    the next free one); a member who has answered is removed only on a second tap (the Worker drops their answers) */
@@ -8611,7 +8637,7 @@ function whoHTML(sh, D) {
   // the count is shown, and Save waits until someone is removed
   if (over) h += '<div class="counter" id="who-cap" role="img" aria-label="Too many people"><span class="w" data-k="warn">⚠</span> <span class="tn">' + D.rows.length + '/' + IDEA_MAX_MEMBERS + '</span></div>';
   var named = D.rows.some(function (r) { return r.name.trim(); }), hasMe = D.rows.some(function (r) { return r.me && r.name.trim(); });
-  h += D.edit ? primaryBtn(D, 'esave2', 'Save', named && !over, over) : '<button class="btn pri wide stick' + (hasMe ? '' : ' dis') + '" data-act="nnext" data-why="1" aria-label="Next"' + (hasMe ? '' : ' aria-disabled="true"') + '>Next <span aria-hidden="true">▶</span></button>';
+  h += D.edit ? primaryBtn(D, 'esave2', 'Save', named && !over, over) : '<button class="btn pri wide stick' + (hasMe ? '' : ' dis') + '" data-act="nnext" data-why="1" aria-label="' + nextWord(D) + '"' + (hasMe ? '' : ' aria-disabled="true"') + '>' + nextWord(D) + ' <span aria-hidden="true">▶</span></button>';
   return h;
 }
 /* step 3 (P-new-when): plan dates (with an optional 📌 event day) or a rough ⟦window⟧ with 🌙 nights, on the one
@@ -10527,7 +10553,7 @@ function joinAnswered(id) {
   openSheet('new', { edit: true, id: id, join: true }, { local: { d: editDraft2(m, j) }, focus: 'mem-name' });
 }
 /* ▶ looks ready exactly when it will go on (a name on step 1; a named 🙋 on step 2), as the person types */
-function nextReady(D) { return D.step === 1 ? !!D.name.trim() : D.rows.some(function (r) { return r.me && r.name.trim(); }); }
+function nextReady(D) { return D.step === 1 ? !!D.name.trim() || cityOne(D) : D.rows.some(function (r) { return r.me && r.name.trim(); }); }
 function syncNext(D) {
   var nb = $('#sheet [data-act="nnext"]'); if (!nb || !D || D.edit) return;
   var ok = nextReady(D); nb.classList.toggle('dis', !ok);
@@ -10579,6 +10605,7 @@ function onTyped(t) {
     var sb = $('#sheet [data-act="esave1"]'); if (sb && !D.busy) sb.disabled = !nv.trim();
   } else if (t.id === 'new-dest' && L.d) {
     typedCity(t, L.d, 'dest'); var cv = L.d.dest;
+    if (!L.d.edit) { if (L.d.auto && L.d.name === L.d.auto) { cityName(L.d); var ti = $('#new-title'); if (ti) ti.value = L.d.name; patchScene(L.d); } syncNext(L.d); }   // (PIA-173)
     var w = $('#dest-warn'); if (w) w.hidden = !(cv.length === 3 && !airportInfo(cv).known);
     var ds = $('#dest-sug'); if (ds) ds.innerHTML = destSug(L.d);
   } else if ((t.id === 'mem-name' || t.id === 'mem-ap') && L.d) {
@@ -11028,16 +11055,17 @@ var ACTS = {
   /* PIA-170: an airport picked for the city typed */
   ncity: function (el) {
     var D = S.sheet.local.d, c = normIata(el.dataset.v), r = D.ed != null ? D.rows[D.ed] : null; if (!c) return;
-    if (el.dataset.f === 'dest') { D.dest = c; D.destT = ''; } else if (r) { r.ap = c; r.apT = ''; }
+    if (el.dataset.f === 'dest') { D.dest = c; D.destT = ''; cityName(D); } else if (r) { r.ap = c; r.apT = ''; }
     renderSheet(false);
   },
   nmore: function (el) { var D = S.sheet.local.d, i = +el.dataset.v; if (!D.rows[i]) return; D.more = D.more === i ? null : i; renderSheet(false); },
   /* PIA-136: P-new-what → P-new-who → P-new-when */
   nscene: function (el) { var D = S.sheet.local.d, e = SCENES[+el.dataset.v]; if (!e) return; D.scene = e; D.scenePicked = true; renderSheet(false); },
-  nrecent: function (el) { var D = S.sheet.local.d; D.dest = normIata(el.dataset.v); D.destT = ''; renderSheet(false); },
+  nrecent: function (el) { var D = S.sheet.local.d; D.dest = normIata(el.dataset.v); D.destT = ''; cityName(D); renderSheet(false); },
   nnext: function () {
     var sh = S.sheet, D = sh.local.d;
     if (D.step === 1) {
+      if (settleCity(D, 'dest')) cityName(D);   // (PIA-173: "Denver" typed for the place names the trip too)
       if (!D.name.trim()) { pulseFld('new-title'); return; }
       if (!settleCity(D, 'dest') || (D.dest && D.dest.length !== 3)) { pulseFld('new-dest'); return; }   // a code cut short, or a city with an airport still to pick, is never dropped silently
       D.step = 2; seedMe(D); sh.focus = D.ed === 0 ? (D.rows[0].name ? 'mem-ap' : 'mem-name') : null; renderSheet(true); if (sh.focus) focusId(sh.focus); return;

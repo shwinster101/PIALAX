@@ -345,7 +345,7 @@ const LBL3_MAX = 5;
 const STEP_MAX = 12;
 // PIA-170: a first trip's one line (data-coach): at most 6 words, one line on a screen or a sheet, only these lines, counted apart
 const COACH_MAX = 6;
-const COACH_OK = ['Add everyone and their city Skip', 'Tap first day, then last Skip', 'Good dates? Tap Create Skip', 'Everyone answers from one link Skip', 'Then everyone can book Skip', 'Booked? Tick the box Skip', 'Tap your face'];
+const COACH_OK = ['Your city, then others Skip', 'Tap first day, then last Skip', 'Good dates? Tap Create Skip', 'Everyone answers from one link Skip', 'Then everyone can book Skip', 'Booked? Tick the box Skip', 'Tap your face'];
 // PIA-171: a Watchlist card's one status line and its price's age (data-stat): at most 6 words a card, inside a card of the list only
 const STAT_MAX = 6;
 const STEP_IN = '#screen .path .pw, #screen .step .sth, #screen .step .btn, #screen .step .stq';
@@ -512,7 +512,7 @@ async function main() {
     if (r.s.length) {
       const off = await page.evaluate((inn) => [...document.querySelectorAll('[data-step]')].filter((e) => !e.closest(inn) || !!e.closest('[data-lbl3]')).map((e) => e.textContent), STEP_IN);
       if (off.length) bad('step words outside the trip page\'s path and card: ' + label, off);
-      if (!r.s.join(' ').startsWith('Ask Lock Book Go')) bad('the step words do not start with the path: ' + label, r.s.join(' '));
+      if (!/^(Ask Lock|Plan) Book Go( |$)/.test(r.s.join(' '))) bad('the step words do not start with the path: ' + label, r.s.join(' '));
       stepScreens++;
     }
     if (r.m.length > LBL3_MAX) bad('screen over ' + LBL3_MAX + ' marked label words: ' + label + ' (' + r.m.length + ')', r.m.join(' '));
@@ -3729,7 +3729,7 @@ async function main() {
       JSON.stringify(mem) === JSON.stringify(['Ash LAX ×1', 'Mom & Dad ORD ×2', 'Sam JFK ×1', 'Leo BOS ×1']) && dates.departure === '2026-12-30' && dates.return === '2027-01-03' && chips.chicago === "ORD O'Hare,MDW Midway" && chips.nyc === 'JFK,LGA LaGuardia,EWR Newark' && chips.boston === 'BOS Boston',
       'PIA-170 a new organizer goes from the first screen to a 4-person New Year\'s trip in 9 taps (tile, Next, ＋ and an airport pick where a city has several, Next, Create), typing cities: the days, both parents and every airport are right, and nothing draws over Create', { tiles, f1, f2, made, got, over: over.length, mem, dates, chips });
     await page.click('#screen .step [data-act="tshare"]'); await settle(page, 200); tips.push(await tip());
-    check(JSON.stringify(tips) === JSON.stringify(['Add everyone and their citySkip', 'Good dates? Tap CreateSkip', 'Everyone answers from one linkSkip', '']), 'PIA-170 the guide says one line at a time beside its control (who, dates, share), and none while the trip waits on someone', tips);
+    check(JSON.stringify(tips) === JSON.stringify(['Your city, then othersSkip', 'Good dates? Tap CreateSkip', 'Everyone answers from one linkSkip', '']), 'PIA-170 the guide says one line at a time beside its control (who, dates, share), and none while the trip waits on someone', tips);
     // Skip, from the sheet: no more tips on this phone
     const k = await phone('fresh'); await k.page.click('#screen .plan [data-act="new"]'); await ktype(k.page, 'A trip'); await k.page.click('#sheet [data-act="nnext"]'); await settle(k.page, 80);
     const t0 = await k.page.$$eval('#sheet [data-coach]', (e) => e.length); await k.page.click('#sheet [data-act="coachskip"]'); await settle(k.page, 80);
@@ -3741,6 +3741,35 @@ async function main() {
     await k.ctx.close(); await ctx.close();
   });
   const ktype = (page, t) => page.keyboard.type(t, { delay: 0 });
+  defSection('b', 'PIA-173 a trip of one with real taps through the real Worker: the first screen to Book in 6 taps and 3 typed fields, Plan → Book → Go; someone joins and it is a group\'s trip again', async () => {
+    const { ctx, page, net } = await phone('fresh', { worker: true, share: true });
+    let taps = 0, typed = 0; const tap = async (sel) => { await page.click(sel); taps++; await settle(page, 80); }, ty = async (t) => { typed++; await page.keyboard.type(t, { delay: 0 }); await settle(page, 60); };
+    const next = () => page.$eval('#sheet [data-act="nnext"]', (e) => e.textContent.replace(/\s+/g, ' ').trim() + (e.getAttribute('aria-disabled') === 'true' ? ' off' : ''));
+    const card = () => page.evaluate(() => ({ path: [...document.querySelectorAll('#screen .path .pw')].map((e) => e.textContent.trim()).join(' '), say: ((document.querySelector('#screen .step .sth') || {}).textContent || '').trim(), acts: [...new Set([...document.querySelectorAll('#screen .step [data-act]')].map((e) => e.dataset.act))].join(' '), text: document.querySelector('#screen').textContent }));
+    const q = { next: [] };
+    await tap('#screen .plan [data-act="new"]'); q.next.push(await next()); await page.focus('#new-dest'); await ty('denver'); q.next.push(await next());
+    await measurePopup(page, 'PIA-173 › P-new-what (a city, no name)');
+    await tap('#sheet [data-act="nnext"]'); await page.focus('#mem-name'); await ty('Ash'); q.next.push(await next()); await page.focus('#mem-ap'); await ty('boston');
+    await measurePopup(page, 'PIA-173 › P-new-who (just me)');
+    await tap('#sheet [data-act="nnext"]'); await measurePopup(page, 'PIA-173 › P-new-when');
+    await tap('#sheet [data-act="nday"][data-v="2026-11-13"]'); await tap('#sheet [data-act="nday"][data-v="2026-11-16"]');
+    await tap('#sheet [data-act="ncreate"]'); await settle(page, 300);
+    q.taps = taps; q.typed = typed; q.book = await card(); await measureScreen(page, 'PIA-173 › a trip of one, ready to book'); await labelCheck(page, 'PIA-173 › a trip of one', 'first', 'screen');
+    const id = await page.evaluate(() => JSON.parse(localStorage.getItem('pialax_watchlist_v2'))[0].id), doc = () => JSON.parse(net.kv.map.get('idea:' + id));
+    await page.click('#screen [data-act="stage"]'); await settle(page, 80); await measurePopup(page, 'PIA-173 › ⋯ on a trip of one'); q.more = await page.$eval('#sheet', (e) => /Planning/.test(e.textContent) && !/Asking/.test(e.textContent)); await closeSheet(page);
+    check(JSON.stringify(q.next) === JSON.stringify(['Next ▶ off', 'Next ▶', 'Just me ▶']) && q.taps === 6 && q.typed === 3 && q.book.path === 'Plan Book Go' && q.book.say === 'Next Ready to book' && /\bmybook\b/.test(q.book.acts) && /Book ↗/.test(q.book.text) && !/1\/1(?!\d)|👪|Lock|Share/.test(q.book.text) && q.more && /Denver/.test(doc().idea.title),
+      'PIA-173 one person goes from the first screen to Book in 6 taps and 3 typed fields (one more where a city has several airports): a city names the trip and wakes Next, "Just me", then Plan → Book → Go with no 1/1, 👪, Lock or Share; ⋯ says "Planning"', q);
+    await page.click('#screen .step [data-act="mybook"]'); await settle(page, 300); if (await popupId(page)) await closeSheet(page);
+    q.set = await card(); await measureScreen(page, 'PIA-173 › a trip of one, booked');
+    await page.click('#screen [data-act="back"]'); await settle(page, 80); await measureScreen(page, 'PIA-173 › the list with a trip of one'); q.nag = await page.$eval('#screen', (e) => /not shared/.test(e.textContent));
+    // someone else is added on another phone's say-so: the record gains a member, as the organizer's ✎ would write it
+    const d = doc(); d.idea.members.push({ code: 'sam-q7', label: '🐼 Sam', airport: 'JFK', headcount: 1 }); net.kv.map.set('idea:' + id, JSON.stringify(d));
+    await page.reload(); await settle(page, 300); await page.click('#screen [data-act="open"]'); await settle(page, 200); q.group = await card(); await measureScreen(page, 'PIA-173 › someone joined');
+    const mine = Object.values(doc().responses || {})[0] || {};
+    check(q.set.say === 'You’re all set' && /times|landing|when/i.test(q.set.acts + ' ' + q.set.text) && !q.nag && q.group.path === 'Ask Lock Book Go' && /Share|Waiting on Sam|Lock/i.test(q.group.say + q.group.acts + q.group.text) && mine.booked === true && mine.status === 'in',
+      'PIA-173 booked, a trip of one is all set with its landing time a quiet line, and the list does not nag that it is not shared; the moment someone is on it the four stops are back, the booking and the In as they were', { set: q.set, group: q.group, mine });
+    await ctx.close();
+  });
   defSection('serp', 'PIA-171 the watchlist with real taps through the real Worker: a check on two days leaves the group\'s total in the trip; a guest sees it with its age, change and line, watches their own flight on Google, and never searches', async () => {
     const SERP = fx('serp-flights.json'), offline = globalThis.fetch, serp = []; let price = 230;
     globalThis.fetch = async (u) => {

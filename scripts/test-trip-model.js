@@ -2489,6 +2489,26 @@ function makeServer(worker) {
     check(full === long, 'a note that needs all 280 characters keeps every one: 🧭 gives way, the answer still goes', full.length);
   }
 
+  section('PIA-173 a trip of one (model.solo): Plan → Book → Go, derived from who is on it, never asked to share, lock or wait');
+  {
+    const T = '2026-10-17', bad = [], seen = {}; let n = 0; const no = (why, o) => { if (bad.length < 6) bad.push([why, o]); };
+    ['MIA', 'LAX', ''].forEach((dest) => [['2026-12-30', '2027-01-03'], ['2026-10-17', '2026-10-20'], ['2026-10-15', '2026-10-20'], ['2026-09-01', '2026-09-05'], ['', '']].forEach(([dep, ret]) => ['proposed', 'chosen', 'booked', 'dropped'].forEach((stage) =>
+      ['', 'in', 'maybe', 'out'].forEach((a) => [0, 1].forEach((bk) => [true, false].forEach((org) => ['ash-a1', ''].forEach((me) => {
+        const doc = { id: 'S'.repeat(22), created_at: '2026-10-01T00:00:00Z', idea: { title: '🌆 Solo', destination: { city: '', airport: dest }, dates: { departure: dep, return: ret }, members: [{ code: 'ash-a1', label: '🦊 Ash', airport: 'LAX', headcount: 1 }], notes: '', recommendation: null },
+          responses: a ? { 'ash-a1': R(a, '', '', '', { booked: !!bk && a !== 'out' }) } : {}, decision: { stage, chosen: stage === 'chosen' || stage === 'booked' ? { airport: dest, city: '', departure: dep, return: ret } : null } };
+        const m = M.tripModel(doc, { today: T, now: Date.parse(T), me, hasEditKey: org }), s = M.nextStep(m, T, '10:00'), p = M.tripPath(m, T), at = { dest, dep, stage, a, bk, org, me, k: s.k }; n++;
+        const want = org && !!me && dest !== 'LAX' && a !== 'out' && !m.legacy; if (m.solo !== want) no('solo is wrong', at);
+        if (!m.solo) return; seen[s.k] = (seen[s.k] || 0) + 1;
+        if (['dates', 'place', 'book', 'track', 'set', 'over', 'mydays'].indexOf(s.k) < 0 || s.who.length || s.alt === 'remind' || s.alt === 'flights') no('a group\'s step', at);
+        if (M.primaryAction(m, T, '10:00') === 'share' || M.primaryAction(m, T, '10:00') === 'lock' || M.awaitsMe(m)) no('asked to share, lock or answer', at);
+        if (!p) { if (!(m.decision === 'dropped' || m.past)) no('no path', at); return; }
+        if (p.stops.map((x) => x.k).join() !== 'plan,book,go' || p.stops.filter((x) => x.st === 'now').length !== 1 || !eq([].concat(...p.stops.map((x) => x.who)), ['ash-a1'])) no('the path', at);
+        if (s.k !== 'over' && p.now !== ({ dates: 'plan', place: 'plan', mydays: 'plan', book: 'book', track: 'go', set: 'go' })[s.k]) no('the path and the card disagree', Object.assign({ now: p.now }, at));
+      })))))));
+    check(bad.length === 0 && n === 1920 && ['dates', 'place', 'book', 'track', 'set', 'over'].every((k) => seen[k] > 0),
+      n + ' one-person pages: a trip of one is its organizer\'s own phone, travelling (not at home there, not Out); each has a step of its own (dates, place, book, track, all set), standing where the path says; never share, lock, answer or a wait', { bad, seen });
+  }
+
   // ═══ PIA-157 ═════════════════════════════════════════════════════════════
   section('PIA-157 rides: the note grammar, runs and ⏰ from records the real Worker wrote, claims in the driver\'s own answer, 🚌 / 🚙, the primary, 💵\'s wait, the calendar file and the ask');
   {

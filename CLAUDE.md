@@ -102,6 +102,10 @@ Pass it on (PIA-172): a trip's link is shared with `passText`'s words (its name,
 days, what is asked), never a price, note, key or token; once everyone answered, a guest's
 one step is "Tell <organizer>" (🧭; "Tell the group" until known), with the group link, and
 `pialax_ui_v1.told` keeps that this phone has.
+A trip of one (PIA-173, `model.solo`: its only member is this phone's, travels and organizes
+it) is derived too: Plan → Book → Go, Book before any 🔒, never share, lock, answer or wait;
+its landing time is a quiet line. Someone joining brings the full path back. Create names a
+trip after its city until a name is typed.
 
 Shared storage keys retain v1 formats: `pialax_idea_keys_v1`,
 `pialax_idea_me_v1`, `pialax_idea_seen_v1`, `pialax_proxy_token`,
@@ -166,7 +170,8 @@ PIA-170 added the first screen's question and tiles, "City" for "Airport" and "Y
 45 states re-baselined, and 4 long-press labels now behind the face button dropped;
 PIA-171 added "Watchlist" for "Ideas", a card's status line, a price's age and "Watch
 fares", 165 states re-baselined, and the "Add token" label dropped; PIA-172 added "Everyone’s in"
-and "Tell" with a name or "the group", 17 states re-baselined.
+and "Tell" with a name or "the group", 17 states re-baselined;
+PIA-173 added "Just me" ("Just us"), "Plan", "Ready to book" and "Planning", 6 states re-baselined.
 
 Preserve strict CSP, exact d3/topojson paths and their frozen SRI hashes, exact
 world-atlas@2.0.2 URL and runtime SHA-256, no external fonts/styles/images, and
