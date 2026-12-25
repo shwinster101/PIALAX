@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="pialax-version" content="2.0.0">
-<meta name="pialax-build" content="168">
+<meta name="pialax-build" content="169">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
@@ -61,7 +61,7 @@ html { font-size: 106.25%; }
   --fs-5: clamp(22px, 1.294rem, calc(22px * var(--cap)));
   --fs-6: clamp(28px, 1.647rem, calc(28px * var(--cap)));
 }
-html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 64px); scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 64px + 72px); }
+html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 64px); scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 64px + 8px); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0E1014; --surface: #171A20; --sunk: #21252D; --ink: #ECEEF2; --ink2: #A8AFBB; --ink3: #969EAB; --line: #2C313A; --backdrop: #07080A;
@@ -335,7 +335,25 @@ button.pill { cursor: pointer; text-align: center; color: inherit; }
 
 /* primary split */
 .split { display: flex; gap: 8px; }
-.split.prim { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 25; background: var(--bg); padding: 8px 0; margin: -8px 0; box-shadow: 0 -10px 10px -10px var(--shade); }
+/* PIA-169: the path (Ask → Lock → Book → Go: a stop's dot, its word and the faces standing there) and the one next-step card */
+.path { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.pst { position: relative; min-width: 0; display: grid; justify-items: center; align-content: start; gap: 4px; }
+.pst .pd { position: relative; z-index: 1; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--edge); background: var(--bg); display: grid; place-items: center; font-size: var(--fs-1); font-weight: 700; line-height: 1; color: var(--on-status); }
+.pst.done .pd { background: var(--in); border-color: var(--in); }
+.pst.now .pd { border: 6px solid var(--ink); }
+.pst + .pst::before { content: ""; position: absolute; top: 9px; left: -50%; width: 100%; height: 2px; background: var(--edge); }
+.pst.done + .pst::before { background: var(--in); }
+.pst .pw { font-size: var(--fs-2); font-weight: 600; color: var(--ink2); line-height: 1.2; }
+.pst.now .pw { font-weight: 700; color: var(--ink); }
+.pst .pfs { display: flex; justify-content: center; min-height: 28px; }
+.pst .pfs .av + .av { margin-left: -10px; }
+.pst .pfs .av.mv { outline: 2px solid var(--ink); outline-offset: 1px; }
+.pst .pfs .more { align-self: center; margin-left: 2px; font-size: var(--fs-1); font-weight: 700; color: var(--ink2); }
+.step { display: grid; gap: 8px; padding: 12px; border-radius: var(--r-3); background: var(--surface); border: 1px solid var(--line); }
+.step .sth { margin: 0; font-size: var(--fs-3b); font-weight: 700; text-align: center; text-wrap: balance; }
+.step .stn { display: block; font-size: var(--fs-1); font-weight: 600; color: var(--ink2); }
+.step .stq { min-height: 44px; justify-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: var(--r-2); font-size: var(--fs-3); font-weight: 600; color: var(--ink); }
+.step .stq .shr { width: 20px; height: 20px; }
 .split > :first-child { flex: 1; }
 .split.bk { flex-wrap: wrap; }
 .split.bk > .btn.tkb { flex: 1 0 auto; }
@@ -1008,7 +1026,6 @@ textarea.linkfld { resize: none; word-break: break-all; line-height: 1.35; }
 .achip.ro > [aria-hidden="true"], .achip.ro > [data-k] { opacity: .55; }
 .achip.closed { font-size: 22px; border-color: transparent; background: transparent; }
 .daterow .ib.whoami { flex: none; min-height: 52px; }
-.ansq { margin: 0 0 -4px; font-size: var(--fs-3b); font-weight: 700; text-align: center; }
 /* the board: names on every row, mine tinted (my colour at ~12% over the surface, either theme); the heads in at its lead */
 .pb-row.own { background: color-mix(in srgb, var(--pc) 12%, var(--surface)); border-radius: var(--r-3); }
 .board .rowh.self, .board .cell.self { background: color-mix(in srgb, var(--pc) 12%, var(--surface)); }   /* Trips › Family: my row, the same tint */
@@ -1033,9 +1050,9 @@ textarea.linkfld { resize: none; word-break: break-all; line-height: 1.35; }
 @media (prefers-reduced-motion: reduce) { .btn.tkb.arm { animation: none; } }
 /* PIA-156: a booking toggle is a checkbox (☐ / ☑ beside the same words): the box at full ink, on or off */
 .btn.tkb .tkg[data-k="tkoff"], .btn.tkb .tkg[data-k="tkon"] { filter: none; opacity: 1; font-size: 1.15em; line-height: 1; }
-/* PIA-156: who is set, the quiet key under the board (after the price row and 💵 Paid): up to three 44px rows under a hairline, a
-   glyph and one word in the board's name column (secondary ink), then 28px faces (44px high targets at a 36px pitch), +N, and the
-   organizer's Remind at the row's end */
+/* PIA-156: the quiet key under the board (after the price row and 💵 Paid): up to two 44px rows under a hairline (🚗 Rides, 🏠 Hosting;
+   who has not answered or booked stands on the path, PIA-169), a glyph and one word in the board's name column (secondary ink), then
+   28px faces (44px high targets at a 36px pitch), +N, and the organizer's Ask at the Rides row's end */
 .wk { display: grid; gap: 0; border-top: 1px solid var(--line); padding-top: 4px; margin-top: -4px; }
 .wkr { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .wkl { min-width: var(--col-name); flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-2); font-weight: 600; color: var(--ink2); white-space: nowrap; }
@@ -2821,8 +2838,8 @@ function calendarAdd(model, ctx) {
    • calendar: calendarAdd, on this phone's own face only (or on a phone with no face).
    • share: the guest /i/<id> link; nudge: the same with #m=<code>, only for someone else who is ◌ waiting or
      ? maybe (P-person's 📣 rule): never a host, never someone who is in or out.
-   • remind (PIA-156): the same personal link for someone else the trip still waits on (waitsOn: the key's ⏳ Waiting
-     row, a traveler not booked yet once the dates are 🔒), for the organizer's Remind beside that row. Wider than nudge
+   • remind (PIA-156): the same personal link for someone else the trip still waits on (waitsOn: a traveler
+     not booked yet once the dates are 🔒), for the organizer's Remind (the trip page's card, PIA-169; 🚗 Rides). Wider than nudge
      on purpose (a traveler In but not booked has a remind and no nudge): P-person keeps nudge's Share rule and its word
      budget; both are guestLink's one link, and the app's one 'nudge' act sends either.
    A dropped trip (🗑) offers no Google Flights link, Explore, calendar event or nudge, only share (and Flighty for
@@ -3974,7 +3991,7 @@ function lockable(model, today) {
       'share'. A v1 trip not updated yet gives 'share' while someone waits, else 'none' (the nav's ⤒ carries its next step);
    3. me, booked: 'track' in my travel window; else 'times' while my landing time is mine to record and missing; else 'none';
    4. me travelling, answered, the dates locked, not booked, my days ahead: 'book';
-   5. else 'none': a host, a guest before 🔒, a guest who has not answered (the answer row is the call), someone out, nobody.
+   5. else 'none': a host, a guest before 🔒, a guest who has not answered (the card asks it), someone out, nobody.
    PIA-157 adds the rides (rides()), after every step above keeps its own: 'drive' (I drive a run still ahead: its ⏰) before 'rides'
    (runs still ahead with no driver, and I am the organizer or a host who can drive one). 1: a paid trip still shows 'drive' (a
    removed one has no rides); 3: booked me, after 'times'; 5: everyone else ('rides' never for a traveler: their family ride needs no
@@ -4019,7 +4036,7 @@ function earlyBook(model, code, today) {
   var x = model.members.filter(function (m) { return m.code === code; })[0] || null;
   return !!x && x.traveler && !model.closed && !model.locked && !model.past && !!x.d1 && !x.bad && x.d1 >= today;
 }
-/* PIA-156: whom an open trip still waits on (the trip page's key, its ⏳ Waiting row). While the dates are not 🔒 and nobody
+/* PIA-156: whom an open trip still waits on (the trip page's card, its Remind). While the dates are not 🔒 and nobody
    has booked: a member who has not answered (never a host: a host's unconfirmed default is Hosting). Once the dates are 🔒 or
    anyone has booked: a traveler not booked yet (in, maybe, or not answered yet: still to answer and to book). Someone out, a
    host and a booked traveler never wait; nobody waits on a paid or removed trip. */
@@ -4045,6 +4062,62 @@ function whoSet(model, today) {
     { k: 'hosting', codes: pick(function (x) { return x.host && x.status !== 'out'; }) }
   ];
   return { booking: booking, rows: rows.filter(function (r) { return r.codes.length > 0; }) };
+}
+
+/* PIA-169: the trip's path, four stops everyone can see: Ask → Lock → Book → Go. A stop is 'done', 'now' or 'next', and the
+   travelers stand at the one they still have to do (who: member codes, in the trip's order):
+     ask   not answered yet, the dates not 🔒
+     lock  answered in or maybe, the dates not 🔒
+     book  the dates 🔒, not booked (someone who has not answered yet too: waitsOn's rule)
+     go    booked, or the trip paid
+   A host stands nowhere (the key's 🏠 Hosting row has them), nor does someone out. → {now, stops: [{k, st, who}]}, or null for a
+   removed trip or one that is over */
+var PATH_STOPS = ['ask', 'lock', 'book', 'go'];
+function tripOver(model, today) { return model.past || (!!model.departureOnly && isIso(today) && model.departureOnly < today); }
+function pathStop(model, x) {
+  if (!x || x.host || x.status === 'out') return '';
+  if (model.closed || x.booked) return 'go';
+  return model.locked ? 'book' : x.status === 'waiting' ? 'ask' : 'lock';
+}
+function tripPath(model, today) {
+  if (model.decision === 'dropped' || tripOver(model, today)) return null;
+  var at = {}; PATH_STOPS.forEach(function (k) { at[k] = []; });
+  model.members.forEach(function (x) { var k = pathStop(model, x); if (k) at[k].push(x.code); });
+  var now = model.closed ? 'go' : model.locked ? (at.book.length ? 'book' : 'go') : at.ask.length ? 'ask' : 'lock', i = PATH_STOPS.indexOf(now);
+  return { now: now, stops: PATH_STOPS.map(function (k, j) { return { k: k, st: j < i ? 'done' : j === i ? 'now' : 'next', who: at[k] }; }) };
+}
+/* PIA-169: the one next step of this phone on the trip page, for every role at every stage. It is primaryAction (its actions and
+   their order) with the places filled where that has nothing to tap:
+     answer    my answer is awaited (awaitsMe): it comes first; also: 'drive' | 'rides' | 'track' when that waits too
+     face      this phone is nobody here yet
+     share     the organizer, someone else has not answered (who)      lock   everyone answered: 🔒
+     dates     the organizer: no plan yet, or one that has begun       place  the organizer: a plan with no destination
+     book times track rides drive   primaryAction's own
+     mydays    the dates are 🔒 and I am neither booked nor able to book: my own days are gone, missing or reversed
+     wait      nothing for me to do: who it waits on                   open   everyone answered: it waits on the 🔒
+     set       nobody waits                                            update a v1 trip nobody waits on (the nav's ⤒)
+     out       I am out                                                over   paid, removed or past with nothing left to do
+   who: whom the trip still waits on, never me (before the 🔒 who has not answered, even once someone has booked early; after it who
+   has not booked). alt, a quiet second line: 'flights' (a traveler who answered can look at Google
+   Flights before the 🔒: earlyBook) or 'remind' (the organizer, with a step of his own while others wait), else '' */
+function nextStep(model, today, hhmm) {
+  var me = model.me, pa = primaryAction(model, today, hhmm), org = !!model.org, out = function (k, o) { o = o || {}; return { k: k, who: o.who || [], alt: o.alt || '', also: o.also || '' }; };
+  if (model.closed || model.decision === 'dropped' || tripOver(model, today)) return out(pa === 'track' || pa === 'drive' ? pa : 'over');
+  var wait = model.members.filter(function (x) { return (model.locked ? waitsOn(model, x) : pathStop(model, x) === 'ask') && !(me && x.code === me.code); }).map(function (x) { return x.code; });
+  if (awaitsMe(model)) return out('answer', { who: wait, also: pa === 'drive' || pa === 'rides' || pa === 'track' ? pa : '' });
+  if (!me && !org) return out('face');
+  var look = me && me.answered && earlyBook(model, me.code, today) && !me.booked ? 'flights' : '';
+  if (org && !model.locked) {
+    if (pa === 'lock') return out('lock', { alt: look });
+    if (wait.length) return out('share', { who: wait, alt: look });
+    if (model.legacy) return out('update');
+    return !model.plan || model.plan.s < today ? out('dates') : !model.dest ? out('place') : out('share');
+  }
+  if (pa !== 'none') return out(pa, { who: wait, alt: org && wait.length ? 'remind' : '' });
+  if (me && me.status === 'out' && !org) return out('out');
+  if (me && me.traveler && model.locked && !me.booked) return out('mydays', { who: wait });
+  if (wait.length) return out('wait', { who: wait, alt: look });
+  return model.locked ? out('set') : out('open', { alt: look });
 }
 
 /* ---- dates: the one picker (PIA-138) ----
@@ -4673,7 +4746,7 @@ function endPrices(model, code, end, fares, now, today) {
 /* PIA-152: the build this file is, as one number: the newest ticket (scripts/messages/PIA-<n>.msg). ⚙ shows it as #<n> (free
    under the word rule), so a phone's build can be checked against main's; <meta name="pialax-build"> says the same. Every
    ticket bumps it: test-app fails while it is not the newest ticket's number, or the meta disagrees. */
-var BUILD = 168;
+var BUILD = 169;
 var APP_LIST_MAX = 50;                        // ids one list or devices link may import
 var POLL_MS = 60000;                          // background GET /idea while the page is visible
 var FOCUS_GAP_MS = 5000;                      // a focus refresh at most this often
@@ -5367,6 +5440,8 @@ function createTrip(draft, o) {
     var mine = typeof o.me === 'number' ? req.body.idea.members[o.me] || null : null;
     if (mine) { setMe(j.id, mine.code); saveProfile(mine.label); }
     listAdd([j.id]); setDoc(j.id, j.doc); changed();
+    // PIA-169: whoever makes a trip is coming: their In goes right after it (their chip changes it; should it not land, the card asks)
+    if (mine) respond(j.id, mine.code, { status: 'in' }, { by: 'self' });
     return { ok: true, id: j.id, code: mine ? mine.code : '' };
   });
 }
@@ -5708,7 +5783,7 @@ var LEGEND = {
   // checkbox, ☐ until it is booked, ☑ once it is ("☐ I booked", "☑ Booked"; ☑ with U+FE0E, drawn as text like ☐); the key's ⏳
   // Waiting row, as its long press says it (no answer yet before 🔒, not booked yet after), and its Remind. PIA-159: ☀ / 🌃 retire
   // (the [AM | PM] segment says the half); ① a joined drive's stops in order
-  tkoff: ['☐', 'Not booked'], tkon: [TK_ON, 'Booked'], waitans: ['⏳', 'No answer yet'], waitbook: ['⏳', 'Not booked yet'], remind: [SHARE, 'Remind'],
+  tkoff: ['☐', 'Not booked'], tkon: [TK_ON, 'Booked'], waitbook: ['⏳', 'Not booked yet'], remind: [SHARE, 'Remind'], stepdone: ['✓', 'Step done'],
   runwait: ['<span data-dur>0:35</span>', 'Time apart'], stopn: ['①', 'Stops in order'],
   closes: ['⚠🔒', 'Closes answers'],
   // PIA-154: More (the trip's rare actions), a booked traveler with no landing time yet (the organizer's board). PIA-155: More's
@@ -6435,11 +6510,9 @@ function answerRow(m, x, o) {
     return '<button class="ans ' + v + (arm ? ' arm' : '') + (why ? ' ro' : '') + '" data-act="answer" data-v="' + v + '" data-id="' + m.id + '" data-code="' + esc(code) + '"' + (o.proxy ? ' data-proxy="1"' : '') +
       ' aria-pressed="' + (st === v) + '"' + (why ? ' aria-disabled="true" data-why="1" aria-label="' + word + ', ' + why + '" data-lbl="' + wlbl + '"' : arm ? ' aria-label="Confirm Out"' : '') + ' data-k="' + v + '">' + MK[v] + word + (arm ? '<span class="cfm" aria-hidden="true">✈↩</span>' : '') + '</button>';
   };
-  // PIA-154 o.ask (the trip page, while my answer is awaited): the question names the group on its own line, one of the screen's
-  // marked label words: "Coming?", or "Hosting?" for a host
-  var q = o.ask ? '<p class="ansq" id="ansq-' + m.id + '" data-lbl3>' + (x && x.host ? 'Hosting?' : 'Coming?') + '</p>' : '';
+  // PIA-169 o.ask (the trip page's next-step card): the card's own question names the group ("Are you coming?")
   // while the answer is on its way the pressed one breathes (aria-busy); a failed one goes back and P-error says so
-  return q + '<div class="answers' + (!o.proxy && S.pulseAns === m.id ? ' nudge' : '') + '" role="group"' + (q ? ' aria-labelledby="ansq-' + m.id + '"' : ' aria-label="Answer"') + (busy ? ' aria-busy="true"' : '') + '>' + b('in', 'In') + b('maybe', 'Maybe') + b('out', 'Out') + '</div>';
+  return '<div class="answers' + (!o.proxy && S.pulseAns === m.id ? ' nudge' : '') + '" role="group"' + (o.ask ? ' aria-labelledby="step-' + m.id + '"' : ' aria-label="Answer"') + (busy ? ' aria-busy="true"' : '') + '>' + b('in', 'In') + b('maybe', 'Maybe') + b('out', 'Out') + '</div>';
 }
 /* one person's bar on a day track r: filled while in, dashed while maybe, dotted over the plan while waiting, a hatched
    band for a host, nothing once out. Squared ends are their own days; red where they fall off the plan (their face carries the
@@ -6542,22 +6615,10 @@ function peopleBoard(m) {
   });
   return h + '</div>';
 }
-/* PIA-156: who is set, a quiet key under the board (the model's whoSet, the board's legend in words): at most three 44px rows,
-   ⏳ Waiting, ✈ Booked and 🏠 Hosting, each a glyph and one marked word in the board's name column, then the faces of that group
-   (28px; each opens their sheet, the board's own 'person' act; as many as the row holds, at most 6, then +N), secondary ink under a
-   hairline, no card. renderTrip draws it after the rows already under the board (the price row, 💵 Paid) and above the primary, so
-   on a short phone nothing that was on the first screen moves, and ⏳ Waiting (with Remind) is its first row. Each row is a group
-   named in a full sentence ("Not booked yet: Anjo"); a long press on its word says what it means. On the organizer's phone the
-   Waiting row ends in the share symbol, Remind: one person waiting besides me → their own link (the 'nudge' act; handoffs'
-   remind; named "Remind Anjo"), more → the trip's guest link ('tshare'), except while the primary already is that Share. Guests
-   get none, and no link ever carries a key. budget: the marked label words the screen has left for it (5, less the ask's and the
-   primary's): a row past it keeps its glyph and drops its word (its name and long press still say it). */
-var WHO_ROW = {
-  booked: { g: '✈', k: 'booked', w: 'Booked' },
-  waiting: { g: '⏳', k: 'waitans', w: 'Waiting' },   // (once booking: waitbook; ⓘ says which: "No answer yet" / "Not booked yet")
-  hosting: { g: '🏠', k: 'host', w: 'Hosting' }
-};
-function whoSaid(k, booking) { return k === 'booked' ? 'Booked' : k === 'hosting' ? 'Hosting' : booking ? 'Not booked yet' : 'No answer yet'; }
+/* PIA-156: a quiet key under the board: 🚗 Rides (PIA-157) and 🏠 Hosting, 44px rows in secondary ink under a hairline, no card.
+   (PIA-169: who is waiting, who has booked and the organizer's Remind are on the path and its card.) Each row is a group named in
+   full ("Hosting: Mom & Dad"). budget: the marked label words the screen has left for it (5, less the card's): a row past it keeps
+   its glyph and drops its word (its name and long press still say it). */
 function andList(a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join(''); }
 /* ---- PIA-157: rides on screen, read from the model's rides() (the one source of runs, ⏰ and who drives) on each render ---- */
 function ridesOf(m) { try { return m ? rides(m, RT.today) : null; } catch (e) { return null; } }
@@ -6682,34 +6743,23 @@ function whoKey(m, prim, budget) {
   var ws = whoSet(m, RT.today), RD = ridesOf(m), rr = ridesShown(m, RD); if (!ws.rows.length && !rr) return '';
   var cw = +(document.documentElement && document.documentElement.clientWidth), W0 = Math.min(cw > 0 ? cw : 360, 430);
   var h = '<div class="wk" id="wk-' + m.id + '">';
-  // PIA-157: 🚗 Rides comes after ⏳ Waiting and before ✈ Booked / 🏠 Hosting (alone on a paid trip, where whoSet has no rows); the
-  // marked words go by row order while the screen's budget lasts, and the Rides row takes none while the primary says "Rides"
-  var rows = ws.rows.slice(), words = 0;
-  if (rr) rows.splice(rows[0] && rows[0].k === 'waiting' ? 1 : 0, 0, { k: 'rides' });
-  rows.forEach(function (row) {
-    if (row.k === 'rides') { var w = prim !== 'rides' && words < budget; if (w) words++; h += rideRow(m, RD, prim, w, W0); return; }
-    var i = words; if (words < budget) words++; else i = budget;
-    var R = WHO_ROW[row.k], said = whoSaid(row.k, ws.booking);
-    var people = row.codes.map(function (c) { return memberIn(m, c); }).filter(Boolean);
-    var rem = '';
-    if (row.k === 'waiting' && m.org) {
-      var others = people.filter(function (x) { return !(m.me && x.code === m.me.code); }), rn = others.length === 1 ? esc('Remind ' + faceLabel(others[0])) : 'Remind';
-      if (others.length === 1) rem = '<button class="ib wkrem" data-act="nudge" data-v="remind" data-id="' + m.id + '" data-code="' + esc(others[0].code) + '" aria-label="' + rn + '" data-lbl="' + rn + '"><span data-k="remind">' + SHARE + '</span></button>';
-      else if (others.length > 1 && prim !== 'share') rem = '<button class="ib wkrem" data-act="tshare" data-v="remind" data-id="' + m.id + '" aria-label="Remind" data-lbl="Remind"><span data-k="remind">' + SHARE + '</span></button>';
-    }
-    // the faces the row holds beside its word column (RT.col, 80px at the default) and its gap, and Remind: 44px targets 36px apart (the
+  // (Rides alone on a paid trip, where whoSet has no rows; the marked words go by row order while the screen's budget lasts, and the
+  // Rides row takes none while the card says "Rides")
+  var hosts = ws.rows.filter(function (r) { return r.k === 'hosting'; })[0], people = hosts ? hosts.codes.map(function (c) { return memberIn(m, c); }).filter(Boolean) : [], word = false;
+  if (!rr && !people.length) return '';
+  if (rr) { word = prim !== 'rides' && budget > 0; h += rideRow(m, RD, prim, word, W0); }
+  if (people.length) {
+    // the faces the row holds beside its word column (RT.col, 80px at the default) and its gap: 44px targets 36px apart (the
     // 28px faces never overlap; only their outer padding does), at most 6, and +N for the rest
-    var room = W0 - 32 - (((RT && RT.col) || 80) + 8) - (rem ? 52 : 0), fits = function (more) { return Math.max(1, Math.min(6, Math.floor((room - 8 - (more ? 34 : 0)) / 36))); };
+    var room = W0 - 32 - (((RT && RT.col) || 80) + 8), fits = function (more) { return Math.max(1, Math.min(6, Math.floor((room - 8 - (more ? 34 : 0)) / 36))); };
     var n = people.length <= fits(false) ? people.length : fits(true), more = people.length - n;
     // (data-v key: a redraw gives the focus back to this face, not to the same person's face on the board)
     var faces = people.slice(0, n).map(function (x) {
       return '<button class="facebtn" data-act="person" data-id="' + m.id + '" data-code="' + esc(x.code) + '" data-v="key" aria-label="' + esc(personAria(x)) + '" data-lbl="' + esc(faceLabel(x)) + '">' + avatar(x, 28) + '</button>';
     }).join('') + (more ? '<span class="wkn tn" role="img" aria-label="' + more + ' more" data-lbl="' + more + ' more">+' + more + '</span>' : '');
-    var word = i < budget ? ' <span data-lbl3>' + R.w + '</span>' : '';
-    h += '<div class="wkr" role="group" aria-label="' + esc(said + ': ' + andList(people.map(faceLabel))) + '">' +
-      '<span class="wkl" aria-hidden="true" data-lbl="' + said + '"><span class="wg" data-k="' + (row.k === 'waiting' && ws.booking ? 'waitbook' : R.k) + '">' + R.g + '</span>' + word + '</span>' +
-      '<span class="wkf">' + faces + '</span>' + rem + '</div>';
-  });
+    h += '<div class="wkr" role="group" aria-label="' + esc('Hosting: ' + andList(people.map(faceLabel))) + '">' +
+      '<span class="wkl" aria-hidden="true" data-lbl="Hosting"><span class="wg" data-k="host">🏠</span>' + (budget - (word ? 1 : 0) > 0 ? ' <span data-lbl3>Hosting</span>' : '') + '</span><span class="wkf">' + faces + '</span></div>';
+  }
   return h + '</div>';
 }
 /* PIA-151: what a screen reader hears for a traveler's bar: whose flight, its days, and once booked when they land and leave */
@@ -6793,7 +6843,7 @@ function clockHTML(t) { var s = h12(t); if (!s) return ''; var i = s.lastIndexOf
 function clockAt(x, refDay) { return x ? (x.day && x.day !== refDay ? '<span class="dw">' + DOW3[dowOf(x.day)] + '</span> ' : '') + clockHTML(x.t) : ''; }
 /* an airport code beside a time (PIA-159: the board, P-person, P-rides, the primary) */
 function apHTML(ap) { return ap ? '<b class="ap">' + esc(ap) + '</b>' : ''; }
-/* PIA-154: the one filled primary (the model's primaryAction), each with its words: Share; 🔒 Lock dates; [✈ Book ↗ | 🎫 I booked];
+/* PIA-154: the one filled primary (the model's primaryAction; PIA-169: inside the next-step card), each with its words: Share; 🔒 Lock dates; [✈ Book ↗ | 🎫 I booked];
    🛬 Landing time; ✈ Track ↗. The label words beside a glyph (Lock dates, I booked, Landing time, Track) are this screen's
    marked words (data-lbl3); Share and Book are ordinary ones. 'none' draws no bar. */
 function primaryHTML(m, k) {
@@ -6864,21 +6914,96 @@ function tripHead(m) {
     (m.caption ? '<button class="ib nt" data-act="cap" data-id="' + m.id + '" aria-label="Note" data-k="note">📝</button>' : '') + '</h2>' +
     '<button class="chip dchip" data-act="tomap" data-id="' + m.id + '" aria-label="Map" data-k="dest"><span aria-hidden="true">📍</span>' + esc(m.dest || '?') + '</button></div></div>';
 }
+/* PIA-169: the path on screen (the model's tripPath): each stop's dot (✓ done, a ring where the trip is now), its word and the plain
+   faces standing there, as many as its quarter holds and then +N. The board under it carries the taps; a screen reader hears each
+   stop with who stands there. A face that moved a stop since the last draw slides from where it was (pathSlide) */
+var PATH_WORD = { ask: 'Ask', lock: 'Lock', book: 'Book', go: 'Go' }, PATH_FACES = 3;
+function pathHTML(m) {
+  var p = tripPath(m, RT.today); if (!p) return '';
+  return '<ol class="path" data-id="' + m.id + '" aria-label="Trip steps">' + p.stops.map(function (s) {
+    var who = s.who.map(function (c) { return memberIn(m, c); }).filter(Boolean), n = who.length > PATH_FACES ? PATH_FACES - 1 : who.length;
+    var said = PATH_WORD[s.k] + (s.st === 'done' ? ', done' : s.st === 'now' ? ', now' : '') + (who.length ? ': ' + andList(who.map(faceLabel)) : '');
+    return '<li class="pst ' + s.st + '" data-stop="' + s.k + '"' + (s.st === 'now' ? ' aria-current="step"' : '') + ' aria-label="' + esc(said) + '"><span class="pd" aria-hidden="true"' + (s.st === 'done' ? ' data-k="stepdone">✓' : '>') + '</span>' +
+      '<span class="pw" data-step aria-hidden="true">' + PATH_WORD[s.k] + '</span><span class="pfs" aria-hidden="true">' + who.slice(0, n).map(function (x) { return avatar(x, 28, { plain: true }).replace('<span class="av', '<span data-code="' + esc(x.code) + '" class="av'); }).join('') +
+      (who.length > n ? '<span class="more tn">+' + (who.length - n) + '</span>' : '') + '</span></li>';
+  }).join('') + '</ol>';
+}
+/* where each face stood before a draw, and after it: one that moved to another stop slides there in .4s (with reduced motion it
+   wears a still ring for 4s instead). An answer draws the page twice, at the tap and when the Worker confirms it, so a move is
+   remembered (S.pathMv) and the next draw goes on with it rather than cutting it short */
+var PATH_MS = 400, PATH_RING_MS = 4000;
+function pathSpots() {
+  var p = $('#screen .path'), o = { id: p ? p.getAttribute('data-id') : '', at: {} };
+  if (p && p.querySelectorAll) $$('.pfs [data-code]', p).forEach(function (el) { var r = el.getBoundingClientRect(); o.at[el.getAttribute('data-code')] = { x: r.left, k: el.closest('.pst').getAttribute('data-stop') }; });
+  return o;
+}
+function pathSlide(was) {
+  var now = pathSpots(), t = window.performance && window.performance.now ? window.performance.now() : nowMs(), mv = S.pathMv && S.pathMv.id === now.id ? S.pathMv : null;
+  if (!now.id) { S.pathMv = null; return; }
+  if (!mv) mv = S.pathMv = { id: now.id, at: {} };
+  if (was && was.id === now.id) Object.keys(now.at).forEach(function (c) { var a = was.at[c]; if (a && a.k !== now.at[c].k) mv.at[c] = { x: a.x, t: t }; });
+  var still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  $$('#screen .path .pfs [data-code]').forEach(function (el) {
+    var c = el.getAttribute('data-code'), m = mv.at[c]; if (!m) return;
+    if (still || !el.animate) { if (t - m.t < PATH_RING_MS) el.classList.add('mv'); else delete mv.at[c]; return; }
+    if (t - m.t >= PATH_MS) { delete mv.at[c]; return; }
+    el.animate([{ transform: 'translateX(' + Math.round(m.x - now.at[c].x) + 'px)' }, { transform: 'none' }], { duration: PATH_MS, easing: 'ease-out' }).currentTime = t - m.t;
+  });
+}
+/* PIA-169: the one next step (the model's nextStep) as a card right under the path: one sentence, one button, and at most one quiet
+   line (See flights ↗ before the 🔒, or the organizer's Remind beside a step of his own). It is the page's only call: the answer row
+   and the primary live in it. Its words and the path's are marked data-step, at most STEP_MAX a screen, counted apart from the 14: a
+   lead ("You’re in.") and then a name on a button give way first */
+var STEP_MAX = 12;
+function wordsOf(s) { return String(s).split(/\s+/).filter(function (w) { return /\p{L}/u.test(w); }).length; }
+function stepWho(m, codes) { return codes.length === 1 ? faceLabel(memberIn(m, codes[0])) : String(codes.length); }
+function stepSaid(m, ns) {
+  var me = m.me, k = ns.k, wait = ns.who.length ? 'Waiting on ' + stepWho(m, ns.who) : '';
+  if (k === 'answer') return [me.host ? 'Are you hosting?' : 'Are you coming?'];
+  if (k === 'share') return [wait && readMap(ST.shared)[m.id] ? wait : 'Ask who’s coming'];
+  if (k === 'wait') return [wait, me && me.booked ? 'You’re set.' : me && me.traveler ? 'You’re in.' : ''];
+  if (k === 'open') return [m.plan ? 'Dates aren’t locked yet' : 'No dates yet', me && me.traveler ? 'You’re in.' : ''];
+  return [{ face: 'Which one are you?', lock: m.members.length > 1 ? 'Everyone answered' : 'Dates look good?', dates: m.plan ? 'Pick new dates' : 'Pick the dates', place: 'Where to?', book: 'Dates are set',
+    times: 'When do you land?', track: 'Follow your flight', rides: 'Who’s driving?', drive: 'Your next drive', mydays: 'Check your days', set: 'You’re all set' }[k] || ''];
+}
+function remindBtn(m, who, cls, word) {
+  var one = who.length === 1 ? memberIn(m, who[0]) : null, aria = esc('Remind' + (one ? ' ' + faceLabel(one) : ''));
+  return '<button class="' + cls + '" data-act="' + (one ? 'nudge' : 'tshare') + '" data-v="remind" data-id="' + m.id + '"' + (one ? ' data-code="' + esc(one.code) + '"' : '') + ' aria-label="' + aria + '" data-lbl="' + aria + '"><span data-k="remind">' + SHARE + '</span> <span data-step>' + esc(word) + '</span></button>';
+}
+function stepBtn(m, act, g, k, word, code) {
+  return '<div class="split prim"><button class="btn pri" data-act="' + act + '" data-id="' + m.id + '"' + (code ? ' data-code="' + esc(code) + '"' : '') + ' aria-label="' + word + '"><span data-k="' + k + '" aria-hidden="true">' + g + '</span> <span data-step>' + word + '</span></button></div>';
+}
+function stepCard(m, ns) {
+  var k = ns.k, asking = ansOpen(m) && k !== 'answer', h = handoffs(m, '', RT.hctx), said = asking ? [m.me.host ? 'Are you hosting?' : 'Are you coming?'] : stepSaid(m, ns);
+  if (!asking && !said[0]) return '';
+  // one person still silent, after the trip was shared: a reminder to them, by name while the words allow it
+  var one = ns.who.length === 1 ? faceLabel(memberIn(m, ns.who[0])) : '', nag = m.org && ns.who.length > 0 && (k === 'wait' || (k === 'share' && !!one && readMap(ST.shared)[m.id] === m.planHash));   // (dates moved since: Share again)
+  var alt = ns.alt === 'flights' && h && h.gf ? 'See flights' : '', used = 1 + PATH_STOPS.length + wordsOf(said[0]) + wordsOf(alt);
+  var rem = 'Remind' + (one && used + 1 + wordsOf(one) <= STEP_MAX ? ' ' + one : ''); if (nag || ns.alt === 'remind') used += wordsOf(rem);
+  var lead = said[1] && used + wordsOf(said[1]) <= STEP_MAX ? said[1] + ' ' : '', act = '', quiet = '';
+  if (asking || k === 'answer') act = answerRow(m, m.me, { ask: true }) + (ns.also && !asking ? primaryHTML(m, ns.also) : '');
+  else {
+    act = nag ? '<div class="split prim">' + remindBtn(m, ns.who, 'btn pri share', rem) + '</div>' : k === 'face' ? stepBtn(m, 'face', '👋', 'whoami', 'Pick yourself') : k === 'dates' ? stepBtn(m, 'dates', '🗓', 'dates', 'Dates') :
+      k === 'mydays' ? stepBtn(m, 'dates', '🗓', 'dates', 'Dates', m.me.code) : k === 'place' ? stepBtn(m, 'etitle', '📍', 'dest', 'Place') : ['share', 'lock', 'book', 'times', 'track', 'rides', 'drive'].indexOf(k) >= 0 ? primaryHTML(m, k) : '';
+    quiet = alt ? '<a class="stq" ' + handoffAttrs(h.gf) + ' data-ret="' + m.id + '" data-code="' + esc(m.me.code) + '" aria-label="See flights on Google Flights" data-lbl="Google Flights" data-k="gf"><span data-step>' + alt + '</span> <span aria-hidden="true">↗</span></a>' :
+      ns.alt === 'remind' ? remindBtn(m, ns.who, 'stq', rem) : '';
+  }
+  return '<section class="step" data-stepk="' + (asking ? 'answer' : k) + '" aria-labelledby="step-' + m.id + '"><p class="sth" id="step-' + m.id + '" data-step>' + (k === 'set' && !asking ? '' : '<span class="stn">Next</span> ') + esc(lead + said[0]) + '</p>' + act + quiet + '</section>';
+}
 function renderTrip(id) {
   var m = modelOf(id), x = listEntry(id) || { id: id, t: '', e: '' };
-  var prim = m ? primaryAction(m, RT.today, RT.hhmm) : 'none';
+  var ns = m ? nextStep(m, RT.today, RT.hhmm) : null, prim = ns ? (ns.k === 'answer' ? ns.also || 'none' : ns.k) : 'none';
   // PIA-153: one pulse at a time: ⤒'s, then (on a later draw) ⓘ's and the share's. PIA-154: ⓘ's first-run pulse also waits while my
-  // answer is awaited (the answer row is the call); the share's dot does not (it is no pulse)
+  // answer is awaited (the card asks it); the share's dot does not (it is no pulse)
   S.hush = !!(m && migInvite(m) && migPulse(m));
   // PIA-154: the nav: ‹, 📶⚠, ⤒ while needed, the organizer's share, ⓘ and ⋯ More (✎, 📅 and ⚙ live in More and ⓘ)
   var nav = '<div class="nav"><button class="ib" data-act="back" aria-label="Back" data-k="back">‹</button>' + offBtn() + '<span class="sp"></span>' + (m ? editBtn(m) + tripShareBtn(m, prim) : '') + keyBtn(!!m && awaitsMe(m)) + (m ? moreBtn(m) : '') + '</div>';
   if (!m) return { id: 'trip-loading', html: nav + '<div class="thead">' + postcard(stubModel(x), 'th') + '<div class="thd"><h2 class="ttl" data-free>' + esc(x.t) + '</h2></div></div><div class="rowc">' + staleMark() + '</div>' };
-  // PIA-156: the key under the board, after the rows already there (the price row, 💵 Paid: on a short phone with a sticky primary
-  // they keep their place on the first screen) and above the primary, with the marked label words the screen has left (5, less
-  // "Coming?" / "Hosting?" over the answer row and the primary's own: Lock dates, I booked, Landing time, Track)
-  // (PIA-157: + "🚗 Rides", one marked word; "🚗 11/20 ⏰12:05" has none)
-  var ask = ansOpen(m) && awaitsMe(m), budget = 5 - (ask ? 1 : 0) - ({ lock: 2, book: 2, times: 2, track: 1, rides: 1 }[prim] || 0);
-  var html = nav + tripHead(m) + dateRow(m) + mineLine(m) + (ansOpen(m) ? answerRow(m, m.me, { ask: ask }) : '') + peopleBoard(m) + totalRow(m) + paidDoor(m) + whoKey(m, prim, budget) + primaryHTML(m, prim);
+  // PIA-169: the path and the one next step come first, right under the dates; then the board, the price row, 💵 Paid and the quiet key
+  // (🚗 Rides, 🏠 Hosting), with the marked label words the screen has left (5, less the card's own: Lock dates, I booked, Landing
+  // time, Track, Rides)
+  var budget = 5 - ({ lock: 2, book: 2, times: 2, track: 1, rides: 1 }[prim] || 0);
+  var html = nav + tripHead(m) + dateRow(m) + mineLine(m) + pathHTML(m) + stepCard(m, ns) + peopleBoard(m) + totalRow(m) + paidDoor(m) + whoKey(m, prim, budget);
   return { id: m.org ? 'trip-organizer' : m.iHost ? 'trip-portal-host' : 'trip-portal', html: html };
 }
 /* Map and Calendar (PIA-143 / PIA-144) show the selected trip, the one Trips opened last */
@@ -7098,6 +7223,7 @@ function render(keep, bg) {
   var y = window.scrollY || 0, scr = $('#screen');
   // PIA-138: the screen control that had the focus (a −1 / +1 tapped again and again, by keyboard too) keeps it through a redraw
   var fa = document.activeElement, fsig = fa && fa !== scr && scr.contains && scr.contains(fa) ? ctlSig(fa) : null;
+  var spots = pathSpots();   // (PIA-169: where the path's faces stood)
   scr.innerHTML = out.html; scr.setAttribute('data-screen', out.id);
   $('#tabbar').innerHTML = renderTabbar();
   fitNames(scr, screenWords, SCREEN_MAX);
@@ -7106,6 +7232,7 @@ function render(keep, bg) {
   if (out.id === 'trips-ideas') S.fly = null;   // the arrivals flew in once
   if (/^trip-(?:organizer|portal)/.test(out.id)) S.pulseAns = null;   // PIA-137: it pulses once, as drawn
   if (keep) window.scrollTo(0, y);
+  pathSlide(spots);
   if (fsig && !S.sheet) refocusScreen(fsig);
   centerChips();
   famTop(scr);
@@ -7203,7 +7330,7 @@ function countWords(root, o) {
       if ((node.tagName === 'INPUT' && node.type !== 'password' && node.type !== 'hidden') || node.tagName === 'TEXTAREA') { if (isShown(node)) n += tok(node.value || node.placeholder || ''); }
       continue;
     }
-    var p = node.parentElement; if (!p || p.closest('[data-free]') || (skip && p.closest('[data-lbl3]')) || /SCRIPT|STYLE|TEXTAREA/.test(p.tagName) || !isShown(p)) continue;
+    var p = node.parentElement; if (!p || p.closest('[data-free]') || (skip && p.closest('[data-lbl3], [data-step]')) || /SCRIPT|STYLE|TEXTAREA/.test(p.tagName) || !isShown(p)) continue;
     n += tok(node.nodeValue);
   }
   return n;
@@ -10329,21 +10456,21 @@ function toast(text, undo, share) {
 function readHold(s) { var n = String(s || '').split(/\s+/).filter(Boolean).length; return Math.min(6000, Math.max(2000, 1000 + 300 * n)); }
 /* PIA-160: how long a long-press or "why" label stays after the finger lifts: 1s and 0.25s a piece, 1.5s to 5s */
 function lblHold(s) { var n = String(s || '').split(/\s+/).filter(Boolean).length; return Math.min(5000, Math.max(1500, 1000 + 250 * n)); }
-/* PIA-159: a bottom toast never covers the trip page's primary or the tab bar: it sits at least 8px above whichever is higher, never
-   lower than its own 150px (and the safe area); placed again on scroll and resize while it shows (one passive listener, idle while
-   it is hidden); where that would take it past the top row, it shows at the top instead */
+/* PIA-159: a bottom toast never covers the trip page's next-step card (PIA-169; its primary before) or the tab bar: it sits at least
+   8px above the tab bar, at its own 150px (and the safe area) where nothing is there; where the card is, it drops to just above the
+   tab bar, else it goes over the card; placed again on scroll and resize while it shows (one passive listener, idle while it is
+   hidden); where that would take it past the top row, it shows at the top instead */
 function placeToast() {
   var t = $('#toast'); if (!t || t.hidden || !S || S.sheet) return;
   t.style.bottom = ''; t.classList.remove('top');
-  var vh = window.innerHeight || 0, cs = getComputedStyle(t), base = parseFloat(cs.bottom) || 0, lim = vh;
-  [$('#tabbar'), tripShowing() ? $('#screen .split.prim') : null].forEach(function (el) {
-    if (!el || !isShown(el)) return;
-    var r = el.getBoundingClientRect(); if (r.height > 0 && r.top < lim && r.bottom > 0) lim = r.top;
-  });
-  var want = Math.max(base, vh - lim + 8);
-  if (want <= base + 0.5) return;
+  var vh = window.innerHeight || 0, base = parseFloat(getComputedStyle(t).bottom) || 0, h = t.offsetHeight;
+  var box = function (el) { var r = el && isShown(el) ? el.getBoundingClientRect() : null; return r && r.height > 0 && r.bottom > 0 && r.top < vh ? r : null; };
+  var tab = box($('#tabbar')), low = tab ? vh - tab.top + 8 : 0, want = Math.max(base, low), c = tripShowing() ? box($('#screen .step') || $('#screen .split.prim')) : null;
+  var hits = function (b) { return !!c && c.bottom > vh - b - h - 8 && c.top < vh - b + 8; };
+  if (hits(want)) want = !hits(low) ? low : Math.max(want, vh - c.top + 8);
+  if (Math.abs(want - base) <= 0.5) return;
   var nav = $('#screen .nav'), top = nav && isShown(nav) ? Math.max(0, nav.getBoundingClientRect().bottom) : 0;
-  if (vh - want - t.offsetHeight < top) { t.classList.add('top'); return; }
+  if (vh - want - h < top) { t.classList.add('top'); return; }
   t.style.bottom = want + 'px';
 }
 function hideToast() { var t = $('#toast'); clearTimeout(toastTimer); if (t) t.hidden = true; if (S) { S.undo = null; S.toastShare = null; } }
@@ -10362,7 +10489,7 @@ function pulseFld(fid) { var f = document.getElementById(fid); if (!f) return; v
 var lp = { t: null, x: 0, y: 0, fired: false, hide: null, unfire: null };
 var CTL_SEL = 'button[aria-label],a[aria-label],[role="img"][aria-label],[data-lbl]';
 function labelOf(el) { var k = el.getAttribute('data-k'); return el.getAttribute('data-lbl') || el.getAttribute('aria-label') || (k && hasOwn(LEGEND, k) ? LEGEND[k][1] : ''); }
-/* PIA-137: a glyph is found by position, but only in the layer the finger is on: the sticky primary bar, the nav or a top
+/* PIA-137: a glyph is found by position, but only in the layer the finger is on: the card's button, the nav or a top
    row cover the board scrolling under them, so a press there never names a glyph underneath */
 function layerOf(el) { return el && el.closest ? el.closest('.split.prim, .nav, .toprow, #fam-board .hd, #fam-board .corner') : null; }   // PIA-142: + the board's sticky heads
 function glyphAt(scope, x, y) {
@@ -10644,7 +10771,7 @@ var ACTS = {
   /* P-edit and its parts (the organizer's phone) */
   // (PIA-154: from More, ‹ goes back to it)
   edit: function (el) { if (modelOf(el.dataset.id)) openSheet('edit', { id: el.dataset.id }, { back: !!(S.sheet && S.sheet.type === 'stage') }); },
-  etitle: function (el) { var m = modelOf(el.dataset.id); if (m) openSheet('new', { edit: true, id: m.id }, { back: true, local: { d: editDraft1(m) }, focus: 'new-title' }); },
+  etitle: function (el) { var m = modelOf(el.dataset.id); if (m) openSheet('new', { edit: true, id: m.id }, { back: !!S.sheet, local: { d: editDraft1(m) }, focus: 'new-title' }); },
   epeople: function (el) { var m = modelOf(el.dataset.id); if (m) openSheet('new', { edit: true, id: m.id }, { back: true, local: { d: editDraft2(m) } }); },
   esave1: function () {
     var sh = S.sheet, D = sh.local.d, m = modelOf(sh.p.id); if (!m || D.busy) return null;

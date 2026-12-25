@@ -154,6 +154,7 @@ console.log('▶ test-viewport: mobile layout regression suite');
   const E8V = 'e8ViewportKeyWaiting09';
   docs[E8V] = (() => {
     const d = JSON.parse(JSON.stringify(docs.m8GrandmaNinetieth0c03)); d.id = E8V; d.idea.destination = { city: 'New Orleans', airport: 'MSY' };
+    d.responses['grandmajosephine-nf'] = Object.assign({}, d.responses['bartholomewmontgomeryfitzgera-dj'], { member: 'grandmajosephine-nf' });   // (PIA-169: the organizer has answered too, so the card is past "Are you coming?")
     Object.keys(d.responses).forEach((c) => { d.responses[c].status = 'in'; d.responses[c].booked = false; });
     d.responses['bartholomewmontgomeryfitzgera-dj'].booked = true; d.responses['anastasiakonstantinopoulou-x1'].booked = true;
     d.decision = { stage: 'chosen', chosen: { airport: 'MSY', city: 'New Orleans', departure: d.idea.dates.departure, return: d.idea.dates.return }, chosen_at: '2026-10-16T00:00:00.000Z', estimate_total: null, actual_total: null, booked_at: null, delta_pct: null };
@@ -279,7 +280,7 @@ console.log('▶ test-viewport: mobile layout regression suite');
     if (ring.some((c) => c === sheetBg)) return 'a dot\'s ring is the sheet\'s own colour';
     return '';
   };
-  // PIA-156: the key under the board (run in the page): a hairline above it, every row ≥44px tall, its word in the board's name
+  // PIA-156 (PIA-169: 🚗 Rides and 🏠 Hosting only; who has not answered or booked stands on the path): the key under the board (run in the page): a hairline above it, every row ≥44px tall, its word in the board's name
   // column in secondary ink and whole, every face and Remind a ≥44px target inside the screen, the 28px faces never overlapping,
   // Remind at the row's end, the booked badge (✈) on a light chip in either scheme → {rows, ...} or {bad: what is wrong}
   const KEYCHK = () => {
@@ -469,15 +470,29 @@ console.log('▶ test-viewport: mobile layout regression suite');
     return out;
   };
   const contrastFails = (s, c, want) => (c.low.length || (want.edges && !c.edges) || (want.ink && !c.ink) ? [s + ': ' + JSON.stringify(c)] : []);
-  // PIA-156: on a short phone (678px tall, the owner's iPhone with Safari's bars) with the sticky primary: is the price row, and the
-  // key's first row with its Remind, wholly above the primary (or the tab bar) before any scrolling? (run in the page, scrolled to top)
+  // PIA-169: on a short phone (678px tall, the owner's iPhone with Safari's bars): the path and the whole next-step card, its button
+  // taking the tap where it is drawn, are above the tab bar before any scrolling (run in the page, scrolled to the top)
   const SHORTCHK = () => {
-    const p = document.querySelector('#screen .split.prim'), t = document.querySelector('#tabbar');
-    const floor = Math.min(t ? t.getBoundingClientRect().top : innerHeight, p ? p.getBoundingClientRect().top : 1e9);
+    const st = document.querySelector('#screen .step'), pa = document.querySelector('#screen .path'), t = document.querySelector('#tabbar'), floor = t ? t.getBoundingClientRect().top : innerHeight;
     const whole = (e) => { const b = e.getBoundingClientRect(); return b.top >= -0.5 && b.bottom <= floor + 0.5; };
-    const r0 = document.querySelector('#screen .wk .wkr'), rem = r0 && r0.querySelector('.wkrem'), price = document.querySelector('#screen .pricerow');
-    let remHit = null; if (rem) { const R = rem.getBoundingClientRect(), x = document.elementFromPoint(R.left + R.width / 2, R.top + R.height / 2); remHit = !!x && !!x.closest('.wkrem'); }
-    return { first: r0 ? whole(r0) : null, firstWord: r0 ? r0.querySelector('.wkl').textContent.replace(/\s+/g, ' ').trim() : '', rem: remHit, price: price ? whole(price) : null, prim: !!p, floor: Math.round(floor) };
+    const hit = (e) => { const R = e.getBoundingClientRect(), x = document.elementFromPoint(R.left + R.width / 2, R.top + R.height / 2); return !!x && (x === e || e.contains(x)); };
+    return { path: !!pa && whole(pa), step: !!st && whole(st), k: st ? st.getAttribute('data-stepk') : '', say: st ? st.querySelector('.sth').textContent.replace(/\s+/g, ' ').trim() : '', acts: st ? [...st.querySelectorAll('button, a')].map(hit).filter((x) => !x).length : -1, floor: Math.round(floor) };
+  };
+  const shortOk = (x, k, say) => x.path && x.step && x.k === k && say.test(x.say) && x.acts === 0;
+  // PIA-169: the path and the card at this width (run in the page): under the dates and over the board; four stops in order inside the
+  // screen, their words whole and apart, ≥13px, their faces inside and never on another stop's; the card inside the screen, its
+  // sentence whole, every control a ≥44px target inside the card, none over another; no sideways scroll → the faults, '' when none
+  const PATHCHK = () => {
+    const bad = [], q = (x) => document.querySelector('#screen ' + x), R = (e) => e.getBoundingClientRect(), W = innerWidth, pa = q('.path'), st = q('.step'), row = q('.daterow'), pb = q('.pb');
+    if (!st) return 'no card'; if (!pa) return 'no path';
+    if (!(row && R(row).bottom <= R(pa).top + 0.5 && R(pa).bottom <= R(st).top + 0.5 && (!pb || R(st).bottom <= R(pb).top + 0.5))) bad.push('not between the dates and the board');
+    const stops = [...pa.querySelectorAll('.pst')], words = stops.map((x) => x.querySelector('.pw')), over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    if (words.map((w) => w.textContent.trim()).join(' ') !== 'Ask Lock Book Go') bad.push('stops ' + words.map((w) => w.textContent.trim()).join(' '));
+    words.forEach((w, n) => { const g = document.createRange(); g.selectNodeContents(w); const T = R(g); if (T.left < -0.5 || T.right > W + 0.5 || parseFloat(getComputedStyle(w).fontSize) < 12.95) bad.push('word ' + w.textContent); if (n && over(R(words[n - 1]), T)) bad.push('words meet at ' + w.textContent); });
+    const av = stops.map((x) => [...x.querySelectorAll('.pfs .av')].map(R)); av.forEach((l, n) => { l.forEach((a) => { if (a.left < -0.5 || a.right > W + 0.5) bad.push('a face off the screen at stop ' + n); av.forEach((k, m) => { if (m > n && k.some((b) => over(a, b))) bad.push('faces of stops ' + n + ' and ' + m + ' meet'); }); }); });
+    const C = R(st), sth = st.querySelector('.sth'); if (C.left < -0.5 || C.right > W + 0.5) bad.push('the card is wider than the screen'); if (sth.scrollWidth > sth.clientWidth + 1 || parseFloat(getComputedStyle(sth).fontSize) < 14.95) bad.push('its sentence is cut or small');
+    const cs = [...st.querySelectorAll('button, a')]; cs.forEach((e, n) => { const b = R(e); if (b.height < 43.5 || b.width < 43.5 || b.left < C.left - 0.5 || b.right > C.right + 0.5 || b.bottom > C.bottom + 0.5) bad.push('a control: ' + e.textContent.trim().slice(0, 20) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height)); if (e.scrollWidth > e.clientWidth + 1) bad.push('cut: ' + e.textContent.trim().slice(0, 20)); cs.slice(n + 1).forEach((f) => { if (over(b, R(f))) bad.push('controls meet'); }); });
+    if (document.documentElement.scrollWidth > W) bad.push('sideways scroll'); return bad.join('; ');
   };
   const keyFails = (s, kc, want) => {
     if (kc.bad) return [s + ': ' + kc.bad];
@@ -612,9 +627,10 @@ console.log('▶ test-viewport: mobile layout regression suite');
           return r;
         };
         await page.click('#screen [data-trip="' + DW + '"]', { position: { x: 140, y: 28 } }); await page.waitForTimeout(150);
-        // (before 🔒 on the organizer's token phone: the price row keeps its place right under the board; the key comes after it)
-        const shDW = await shortView();
-        if (!(shDW.prim && shDW.price === true)) fails.push('at 678px tall the price row should stay wholly above the sticky primary (the key goes after it) ' + JSON.stringify(shDW));
+        // (PIA-169: before 🔒 on the organizer's phone: the path and the card, "Ask who's coming" with Share, on the first screen)
+        const shDW = await shortView(), pcDW = await page.evaluate(PATHCHK);
+        if (!shortOk(shDW, 'share', /^Next Ask who’s coming$/)) fails.push('PIA-169 at 678px tall the path and the whole card (Ask who’s coming: Share) should be above the tab bar ' + JSON.stringify(shDW));
+        if (pcDW) fails.push('PIA-169 the path and the card before 🔒: ' + pcDW);
         // PIA-154: the header (a small postcard, the title, 📍 under it) and the date row (the pill and my answer chip on one line), inside
         // the screen at every width, in both themes; the chip and 📍 are 44px targets
         const hdr = await page.evaluate(() => {
@@ -642,11 +658,12 @@ console.log('▶ test-viewport: mobile layout regression suite');
         await page.click('#screen [data-trip="' + LKV + '"]', { position: { x: 140, y: 28 } }); await page.waitForTimeout(150); await measure('trip with its dates set (Book | 🎫 I booked)');
         // (PIA-154: the organizer's 🎫 for someone is in their sheet, "🎫 Booked"; the board has no 🎫 column)
         if ((await page.$('#screen .pb [data-act="booked"]')) || !(await page.$('#screen .split.prim [data-act="mybook"]'))) fails.push('the set trip should show [Book | ☐ I booked] and no booking toggle on the board');
-        // PIA-156: the key under its board: ⏳ Waiting (me and Anjo, Remind: her own link) and 🏠 Hosting (Mom & Dad), quiet and whole
-        fails.push(...keyFails('the set trip\'s key', await page.evaluate(KEYCHK), ['Waiting:2:nudge', 'Hosting:1']));
-        // (on a 678px-tall phone the key's first row, ⏳ Waiting with Remind, is wholly above [Book | ☐ I booked], Remind takes its tap)
-        const shLK = await shortView();
-        if (!(shLK.prim && shLK.first === true && /^⏳ Waiting$/.test(shLK.firstWord) && shLK.rem === true)) fails.push('at 678px tall the key\'s ⏳ Waiting row and its Remind should be wholly above the sticky primary ' + JSON.stringify(shLK));
+        // PIA-156: the key under its board: 🏠 Hosting (Mom & Dad), quiet and whole
+        fails.push(...keyFails('the set trip\'s key', await page.evaluate(KEYCHK), ['Hosting:1']));
+        // (PIA-169: on a 678px-tall phone the card, "Dates are set" with [Book | ☐ I booked] and the quiet Remind Anjo, is on the first screen)
+        const shLK = await shortView(), pcLK = await page.evaluate(PATHCHK);
+        if (!(shortOk(shLK, 'book', /^Next Dates are set$/) && await page.$('#screen .step .stq[data-act="nudge"][data-code="anjo-z5"]'))) fails.push('PIA-169 at 678px tall the path and the whole card ([Book | ☐ I booked], Remind Anjo) should be above the tab bar ' + JSON.stringify(shLK));
+        if (pcLK) fails.push('PIA-169 the path and the card after 🔒: ' + pcLK);
         await tapJs('#screen .pb [data-act="person"][data-code="anjo-z5"]'); await tapJs('#sheet [data-act="booked"][data-code="anjo-z5"]'); await measure('Anjo\'s sheet with her 🎫 waiting for its confirming tap');
         await tapJs('#sheet [data-act="sh-close"]');
         await tapJs('#screen .pb-row.own [data-act="person"]'); await measure('P-person (me, PIA | ORD cells)');
@@ -705,6 +722,7 @@ console.log('▶ test-viewport: mobile layout regression suite');
         // recorded and my travel days not here yet, there is no primary: my bar opens my sheet)
         await page.click('#screen [data-trip="' + BKM + '"]', { position: { x: 140, y: 28 } }); await page.waitForTimeout(150); await measure('trip with my booked bar (no primary)');
         if (await page.$('#screen .split.prim')) fails.push('booked, my landing time recorded, outside my travel days: no primary');
+        if (!(await page.$('#screen .step[data-stepk="set"]'))) fails.push('PIA-169 booked with my landing time: the card should say I am set');
         await tapJs('#screen .pb [data-act="flight"].mybar'); await measure('P-person from my booked bar');
         await tapJs('#sheet [data-act="sh-close"]'); await tapJs('#screen [data-act="back"]');
         await page.click('#screen [data-trip="' + BKP + '"]', { position: { x: 140, y: 28 } }); await page.waitForTimeout(150); await measure('a paid trip (🏁, times 🔒)');
@@ -839,7 +857,8 @@ console.log('▶ test-viewport: mobile layout regression suite');
         if (!(await page.$('#sheet .trows .lgp .lc')) || !(await page.$('#sheet .trows .lgp .lvl')) || !(await page.$('#sheet .trows .lgp .stopl'))) fails.push('searched legs should carry the winning airport, the price level and the stops');
         // the level gauge sits on its baseline with 1px between bars in P-total too (the row's own span rules never reach a leg's parts)
         const gauge = await page.$eval('#sheet .trows .lgp .lvl', (e) => { const cs = getComputedStyle(e); return cs.alignItems + ' ' + cs.columnGap; }).catch(() => null);
-        if (gauge !== 'flex-end 1px') fails.push('P-total\'s level gauge should be bottom-aligned with 1px gaps (as in P-person), got ' + JSON.stringify(gauge));
+        if (!/^(flex-end|flow-end) 1px$/.test(gauge || ''))   // (Chromium 15x reads flex-end back as flow-end)
+          fails.push('P-total\'s level gauge should be bottom-aligned with 1px gaps (as in P-person), got ' + JSON.stringify(gauge));
         await tapJs('#sheet [data-act="skey"]'); await measure('P-total › its ⓘ (ages, levels, stops)');
         await tapJs('#sheet [data-act="sh-back"]');
         await tapJs('#sheet .trow [data-act="person"][data-code="bartholomewmontgomeryfitzgera-dj"]'); await measure('P-person (fare row, ±1 day chips, 🔍)');
@@ -966,25 +985,17 @@ console.log('▶ test-viewport: mobile layout regression suite');
         if (!(await page.$('#screen [data-ghost="family"] .gface')) || !(await page.$('#screen [data-ghost="family"] [data-act="fampast"]'))) fails.push('an empty board should show its ghost row with ＋ and 🗄');
         await page.$eval('#screen [data-act="fampast"]', (e) => e.click()); await page.waitForTimeout(120); await measure('family 🗄 (only the past trip)');
         if (!(await page.$('#screen #fam-board .hd.past'))) fails.push('🗄 on the empty board should bring the past trip in');
-        // PIA-156: the 8-member trip (🔒, two booked, six to book) on the organizer's phone: ⏳ Waiting first, holding what fits (4 and +2
-        // at 360 and 390, all 6 at 430) with Remind (the trip's guest share) at its end, then ✈ Booked with two faces; ✈ legible on the board
+        // PIA-169: the 8-member trip (🔒, two booked, six to book) on the organizer's phone: six stand at Book (two faces and +4: at most
+        // three marks a stop), two at Go; the card and its quiet Remind (the trip's guest share); no host and no ride, so no key
         await page.goto((process.env.PIALAX_TEST_APP_URL || pathToFileURL(path.join(ROOT, 'app.html')).href) + '?idea=' + E8V, { waitUntil: 'load' }); await page.waitForTimeout(300);
         if (await page.$('#sheet:not([hidden])')) await tapJs('#sheet [data-act="sh-close"]');
-        await measure('the key on the 8-member trip (Booked, Waiting +N, Remind)');
-        fails.push(...keyFails('the 8-member trip\'s key', await page.evaluate(KEYCHK), vp.width >= 430 ? ['Waiting:6:tshare', 'Booked:2'] : ['Waiting:4+2:tshare', 'Booked:2']));
-        await page.$eval('#screen .wk', (e) => e.scrollIntoView({ block: 'center' }));
-        // (the faces are 44px targets at a 36px pitch: only their outer padding overlaps, so each 28px face takes its own tap)
-        const reach = await page.evaluate(() => {
-          const r = document.querySelector('#screen .wk .wkrem').getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          const faces = [...document.querySelectorAll('#screen .wk .wkf .facebtn')];
-          const own = faces.every((f) => { const a = f.querySelector('.av').getBoundingClientRect(), x = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2); return !!x && x.closest('.facebtn') === f; });
-          return { rem: !!t && !!t.closest('.wkrem'), faces: faces.length, own };
-        });
-        if (!reach.rem) fails.push('the key\'s Remind should take a tap where it is drawn (nothing over it once scrolled into view)');
-        if (!(reach.faces >= 6 && reach.own)) fails.push('each face in the key should take its own tap at its centre ' + JSON.stringify(reach));
-        // PIA-157: P town on the organizer's phone (his own link): the key's 🚗 Rides row after ⏳ Waiting, its head with no word while the
-        // primary says "🚗 Rides", one dashed chip a run (🛬 11/20, 🛫 11/30, each ≥44px and named) and Ask Mom & Dad at its end; on a
-        // 678px-tall phone ⏳ Waiting and its Remind stay wholly above the sticky "🚗 Rides"; then P-rides (two runs, Mom & Dad's face
+        await measure('the path on the 8-member trip (six at Book, two at Go)');
+        const e8 = await page.evaluate(() => ({ at: [...document.querySelectorAll('#screen .path .pst')].map((x) => x.querySelectorAll('.pfs .av').length + ((/\+\d+/.exec(x.textContent) || [''])[0])).join(' '), key: !!document.querySelector('#screen .wk'), rem: !!document.querySelector('#screen .step [data-act="tshare"]') }));
+        const e8p = await page.evaluate(PATHCHK);
+        if (!(e8.at === '0 0 2+4 2' && !e8.key && e8.rem) || e8p) fails.push('PIA-169 the 8-member trip: two faces and +4 at Book, two at Go, a Remind in the card, no key: ' + JSON.stringify(e8) + ' ' + e8p);
+        // PIA-157: P town on the organizer's phone (his own link): the key's 🚗 Rides row, its head with no word while the
+        // card says "🚗 Rides", one dashed chip a run (🛬 11/20, 🛫 11/30, each ≥44px and named) and Ask Mom & Dad at its end; on a
+        // 678px-tall phone the path and the card (Who's driving? 🚗 Rides) are on the first screen; then P-rides (two runs, Mom & Dad's face
         // to tap on each, nothing over the sheet's edge)
         await page.goto((process.env.PIALAX_TEST_APP_URL || pathToFileURL(path.join(ROOT, 'app.html')).href) + '?idea=' + PTV, { waitUntil: 'load' }); await page.waitForTimeout(300);
         if (await page.$('#sheet:not([hidden])')) await tapJs('#sheet [data-act="sh-close"]');
@@ -1001,18 +1012,19 @@ console.log('▶ test-viewport: mobile layout regression suite');
         const ptChips = ['🛬11/20🌴', '🛫11/30🌴'], ptN = prt.chips ? prt.chips.length : 0;
         if (!(prt.row && prt.prim && ptN >= 1 && JSON.stringify(prt.chips) === JSON.stringify(ptChips.slice(0, ptN)) && prt.more === (ptN < 2 ? '+' + (2 - ptN) : '') && prt.named && prt.ask === 'Ask Mom & Dad' && prt.inside)) fails.push('P town\'s Rides row should hold 🛬 11/20 🌴 and 🛫 11/30 🌴 (or the first and +1; named, inside the screen) and Ask Mom & Dad, under "🚗 Rides": ' + JSON.stringify(prt));
         if (vp.width >= 390 && ptN !== 2) fails.push('at ' + vp.width + 'px P town\'s Rides row should hold both its runs ' + JSON.stringify(prt));
-        fails.push(...keyFails('P town\'s key', await page.evaluate(KEYCHK), ['Waiting:1:nudge', ':0' + (ptN < 2 ? '+' + (2 - ptN) : '') + ':nudge', 'Booked:1', 'Hosting:1']));
+        fails.push(...keyFails('P town\'s key', await page.evaluate(KEYCHK), [':0' + (ptN < 2 ? '+' + (2 - ptN) : '') + ':nudge', 'Hosting:1']));
         // (PIA-160: on the organizer's phone the board draws "Mom & Dad" in the 80px column: whole or "Mom&Dad", never cut, ≥13px)
         const plO = await page.evaluate(POLISH);
         if (!(namesOk(plO) && plO.names.some((n) => /^Mom ?& ?Dad$/.test(n.t)))) fails.push('PIA-160 P town\'s board on the organizer\'s phone should draw Mom & Dad whole (or Mom&Dad) at ≥13px, every name whole: ' + JSON.stringify(plO.names));
-        const shPT = await shortView();
-        if (!(shPT.prim && shPT.first === true && /^⏳ Waiting$/.test(shPT.firstWord) && shPT.rem === true)) fails.push('at 678px tall P town\'s ⏳ Waiting row and its Remind should be wholly above the sticky "🚗 Rides" ' + JSON.stringify(shPT));
+        const shPT = await shortView(), pcPT = await page.evaluate(PATHCHK);
+        if (!shortOk(shPT, 'rides', /Who’s driving\?$/)) fails.push('PIA-169 at 678px tall P town\'s path and its whole card (Who’s driving? 🚗 Rides) should be above the tab bar ' + JSON.stringify(shPT));
+        if (pcPT) fails.push('PIA-169 P town\'s path and card: ' + pcPT);
         // (PIA-160: the owner's phone, 440×760 with Safari's bars: the same first screen)
         if (vp.width === 430) {
           const sh440 = await shortView(440, 760, KEYCHK);
-          if (!(sh440.prim && sh440.first === true && /^⏳ Waiting$/.test(sh440.firstWord) && sh440.rem === true)) fails.push('at 440×760 (the owner\'s phone) P town\'s ⏳ Waiting row and its Remind should be wholly above the sticky "🚗 Rides" ' + JSON.stringify(sh440));
+          if (!shortOk(sh440, 'rides', /Who’s driving\?$/)) fails.push('PIA-169 at 440×760 (the owner\'s phone) P town\'s path and its whole card should be above the tab bar ' + JSON.stringify(sh440));
           // (and its key there: the same rows as at 430, both runs in the Rides row, every row's checks)
-          fails.push(...keyFails('at 440×760 P town\'s key', sh440.also, ['Waiting:1:nudge', ':0:nudge', 'Booked:1', 'Hosting:1']));
+          fails.push(...keyFails('at 440×760 P town\'s key', sh440.also, [':0:nudge', 'Hosting:1']));
         }
         await tapJs('#screen .split.prim [data-act="rides"]'); await measure('P-rides (the organizer: two runs, Mom & Dad to tap on each)');
         const prs = await page.evaluate(() => { const a = document.querySelector('#sheet [data-act="nudge"][data-v="ride"]');
@@ -1046,11 +1058,11 @@ console.log('▶ test-viewport: mobile layout regression suite');
         await page.waitForTimeout(120);
         const tp = await page.evaluate(() => {
           const t = document.querySelector('#toast'), box = (e) => { if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return r.height ? { t: r.top, b: r.bottom, l: r.left, r: r.right } : null; };
-          const T = box(t), P = box(document.querySelector('#screen .split.prim')), B = box(document.querySelector('#tabbar'));
+          const T = box(t), P = box(document.querySelector('#screen .step')), B = box(document.querySelector('#tabbar'));   // (PIA-169: the whole card)
           const meet = (o) => !!T && !!o && Math.min(T.r, o.r) - Math.max(T.l, o.l) > 0 && Math.min(T.b, o.b) - Math.max(T.t, o.t) > 0;
-          return { shown: !!T && !t.hidden, text: t.textContent.replace(/\s+/g, ' ').trim(), top: t.classList.contains('top'), hitsPrim: meet(P), hitsTab: meet(B), gap: T && P && !t.classList.contains('top') ? Math.round(P.t - T.b) : null, inView: !!T && T.t >= 0 && T.b <= innerHeight };
+          return { shown: !!T && !t.hidden, text: t.textContent.replace(/\s+/g, ' ').trim(), top: t.classList.contains('top'), hitsPrim: meet(P), hitsTab: meet(B), gap: T && P && !t.classList.contains('top') ? Math.round(Math.max(P.t - T.b, T.t - P.b)) : null, inView: !!T && T.t >= 0 && T.b <= innerHeight };
         });
-        if (!(tp.shown && /✓/.test(tp.text) && !tp.hitsPrim && !tp.hitsTab && tp.inView && (tp.gap === null || tp.gap >= 8))) fails.push('the echo toast should never cover the primary or the tab bar (8px above the higher, else at the top): ' + JSON.stringify(tp));
+        if (!(tp.shown && /✓/.test(tp.text) && !tp.hitsPrim && !tp.hitsTab && tp.inView && (tp.gap === null || tp.gap >= 8))) fails.push('the echo toast should never cover the card or the tab bar (8px clear of the card, else at the top): ' + JSON.stringify(tp));
         // PIA-160: the one-half echo ("🛬 ORD 3:05 PM ✓") is one line at every width, its ✓ never alone on a second; 17px, ≥4.5:1 (read
         // once its fade-in is over)
         await page.waitForFunction(() => { const t = document.querySelector('#toast'); return !!t && !t.hidden && getComputedStyle(t).opacity === '1'; }, null, { timeout: 2000 }).catch(() => {});
@@ -1234,11 +1246,11 @@ console.log('▶ test-viewport: mobile layout regression suite');
         await page.waitForTimeout(120);
         const pty = await page.evaluate(() => {
           const t = document.querySelector('#toast'), box = (e) => { if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return r.height ? { t: r.top, b: r.bottom, l: r.left, r: r.right } : null; };
-          const T = box(t), pr = document.querySelector('#screen .split.prim'), P = box(pr), B = box(document.querySelector('#tabbar'));
+          const T = box(t), pr = document.querySelector('#screen .step'), P = box(pr), B = box(document.querySelector('#tabbar'));
           const meet = (o) => !!T && !!o && Math.min(T.r, o.r) - Math.max(T.l, o.l) > 0 && Math.min(T.b, o.b) - Math.max(T.t, o.t) > 0;
-          return { shown: !!T && !t.hidden, text: t.textContent.replace(/\s+/g, ' ').trim(), prim: pr ? !!pr.querySelector('.btn.pri.drv') : false, top: t.classList.contains('top'), hitsPrim: meet(P), hitsTab: meet(B), gap: T && P && !t.classList.contains('top') ? Math.round(P.t - T.b) : null, inView: !!T && T.t >= 0 && T.b <= innerHeight };
+          return { shown: !!T && !t.hidden, text: t.textContent.replace(/\s+/g, ' ').trim(), prim: pr ? !!pr.querySelector('.btn.pri.drv') : false, top: t.classList.contains('top'), hitsPrim: meet(P), hitsTab: meet(B), gap: T && P && !t.classList.contains('top') ? Math.round(Math.max(P.t - T.b, T.t - P.b)) : null, inView: !!T && T.t >= 0 && T.b <= innerHeight };
         });
-        if (!(pty.shown && /All set/.test(pty.text) && pty.prim && !pty.hitsPrim && !pty.hitsTab && pty.inView && (pty.gap === null || pty.gap >= 8))) fails.push('"🎊 All set" on Mom & Dad\'s phone should never cover the drive primary or the tab bar (8px above the higher, else at the top): ' + JSON.stringify(pty));
+        if (!(pty.shown && /All set/.test(pty.text) && pty.prim && !pty.hitsPrim && !pty.hitsTab && pty.inView && (pty.gap === null || pty.gap >= 8))) fails.push('"🎊 All set" on Mom & Dad\'s phone should never cover the drive card or the tab bar (8px clear of the card, else at the top): ' + JSON.stringify(pty));
         await measure('P town all set on Mom & Dad\'s phone, opened from its card (🎊 All set)');
         // PIA-160: the day after Mom & Dad's first drives (11/21, midday): the two 11/20 runs are home, muted and never faded (opacity 1,
         // no fill, a hairline, the header in the secondary ink at ≥4.5:1) and their Drive quiet (aria-disabled, the sunk fill, --ink2, a

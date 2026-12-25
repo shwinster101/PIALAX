@@ -205,6 +205,7 @@ DOC[BZ] = mkDoc(BZ, '🌽 Busy at home', 'PIA', { departure: '2026-11-13', retur
   [['momdad-z1', '🌽 Mom & Dad', 'PIA', 2], ['ashwin-z2', '💪 Ashwin', 'LAX'], ['anjo-z3', '🗽 Anjo', 'LGA']], { 'ashwin-z2': { origin: 'LAX', booked: true }, 'anjo-z3': { origin: 'LGA' } });
 DOC[E8] = (() => {
   const d = JSON.parse(JSON.stringify(DOC[M8])); d.id = E8; d.idea.destination = { city: 'New Orleans', airport: 'MSY' };
+  d.responses['grandmajosephine-nf'] = Object.assign({}, d.responses['bartholomewmontgomeryfitzgera-dj'], { member: 'grandmajosephine-nf' });   // (PIA-169: the organizer has answered too, so the card is past "Are you coming?")
   Object.keys(d.responses).forEach((c) => { d.responses[c].status = 'in'; d.responses[c].booked = false; });
   d.decision = { stage: 'chosen', chosen: { airport: 'MSY', city: 'New Orleans', departure: d.idea.dates.departure, return: d.idea.dates.return }, chosen_at: '2026-10-16T00:00:00.000Z', estimate_total: null, actual_total: null, booked_at: null, delta_pct: null };
   return d;
@@ -321,28 +322,31 @@ function workerKV() {
 // PIA-154: words inside [data-lbl3] are a screen's marked label words (≤5 since PIA-156, from LBL3_OK), counted apart from its ≤14 (PIA-159); the
 // counter returns {w: the ordinary words, m: the marked ones} (a popup has no marked words at all: any is a failure)
 const COUNT = (sels) => {
-  const out = [], marked = [];
+  const out = [], marked = [], steps = [];
   const vis = (el) => { for (let e = el; e && e.nodeType === 1; e = e.parentElement) { if (e.hasAttribute('hidden')) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } return true; };
   const push = (s, into) => String(s).split(/\s+/).forEach((t) => { if (/\p{L}/u.test(t)) into.push(t); });
   for (const sel of sels) {
     const root = document.querySelector(sel); if (!root || !vis(root)) continue;
     for (const el of [root, ...root.querySelectorAll('*')]) {
       if (el.closest('[data-free]') || /^(SCRIPT|STYLE)$/.test(el.tagName) || !vis(el)) continue;
-      const into = el.closest('[data-lbl3]') ? marked : out;
+      const into = el.closest('[data-step]') ? steps : el.closest('[data-lbl3]') ? marked : out;
       if (el.tagName !== 'TEXTAREA') for (const n of el.childNodes) if (n.nodeType === 3) push(n.textContent, into);
       // (PIA-159: generated text counts too, so a CSS "PM" is a word: a ::before / ::after content string)
       for (const ps of ['::before', '::after']) { const c = /^"([\s\S]*)"$/.exec(getComputedStyle(el, ps).content || ''); if (c && c[1]) push(c[1], into); }
       if ((el.tagName === 'INPUT' && !['password', 'hidden', 'checkbox', 'radio'].includes(el.type)) || el.tagName === 'TEXTAREA') push(el.value || el.placeholder || '', into);
     }
   }
-  return { w: out, m: marked };
+  return { w: out, m: marked, s: steps };
 };
 // PIA-154: the only label words a screen may mark (data-lbl3); never in a popup. PIA-156 (the owner's "a word or 2"): at most 5 a
 // screen, and the trip page's key adds Booked, Waiting and Hosting
 const LBL3_MAX = 5;
-const LBL3_OK = ['Coming?', 'Hosting?', 'Lock dates', 'I booked', 'Landing time', 'Track', 'Lands', 'Leaves', 'Tue', 'Wed', 'Thu', 'Booked', 'Waiting', 'Hosting', 'Rides'];
+// PIA-169: the trip page's path and its one next-step card (data-step, #screen .path and .step only): at most 12 a screen, apart from both
+const STEP_MAX = 12;
+const STEP_IN = '#screen .path .pw, #screen .step .sth, #screen .step .btn, #screen .step .stq';
+const LBL3_OK = ['Lock dates', 'I booked', 'Landing time', 'Track', 'Lands', 'Leaves', 'Tue', 'Wed', 'Thu', 'Hosting', 'Rides'];
 const LBL3_DAYS = ['Tue', 'Wed', 'Thu'];   // (Calendar's weekday header only)
-const LBL3_KEY = ['Booked', 'Waiting', 'Hosting'];   // (PIA-156: the trip page's key rows only, inside #screen .wk .wkl)
+const LBL3_KEY = ['Hosting'];   // (PIA-156: the trip page's key rows only, inside #screen .wk .wkl)
 const LBL3_RIDES = ['Rides'];   // (PIA-157: the trip page's key row word (#screen .wk .wkl) and its primary (#screen .split.prim) only)
 const SKIP_KEY = ['back', 'key', 'settings', 'close'];
 // the build ⚙ shows (app.html's one BUILD constant; test-app checks it is the newest ticket's number)
@@ -378,14 +382,15 @@ async function main() {
     // (PIA-159: a 12-hour time's digits are free and its AM / PM a word, wherever the app puts it: "10:30 <span>PM</span>" is one word)
     const ok5 = await at('<p>' + ws(13, 'w') + '</p><span class="tm">10:30 <span class="mer">PM</span></span><b data-lbl3>I booked</b><i data-lbl3>Booked</i><i data-lbl3>Waiting</i><i data-lbl3>Hosting</i><span data-free>Long trip name here</span> 🔒 12');
     const plain15 = await at('<p>' + ws(15, 'w') + '</p>'), marked6 = await at('<p>' + ws(2, 'w') + '</p><b data-lbl3>Lock dates</b><i data-lbl3>Booked</i><i data-lbl3>Waiting</i><i data-lbl3>Hosting</i><i data-lbl3>Coming?</i>');
+    const step13 = await at('<p data-step><span>Next</span> ' + ws(12, 's') + ' 12/30</p><b>Share</b><i data-lbl3>Rides</i>');   // (PIA-169)
     const pop = await page.evaluate(COUNT, ['#sheet']);
     check(SCREEN_MAX === 14 && LBL3_MAX === 5 && ok5.w.length === 14 && ok5.w.indexOf('PM') >= 0 && ok5.m.length === 5 && plain15.w.length > SCREEN_MAX && marked6.m.length === 6 && marked6.m.length > LBL3_MAX && marked6.w.length === 2 && pop.w.length === 3 && pop.m.length === 1 &&
-      LBL3_OK.indexOf('Lock dates') >= 0 && ['Booked', 'Waiting', 'Hosting'].every((w) => LBL3_OK.indexOf(w) >= 0) && LBL3_OK.indexOf('Book') < 0,
-      'PIA-154 + PIA-156 + PIA-159 the counter keeps a screen\'s marked label words (data-lbl3) apart: 14 ordinary (a time\'s PM one of them, its digits free) + 5 marked passes ("I booked" and the key\'s Booked / Waiting / Hosting); a 15th ordinary or a 6th marked word is over its limit; a popup\'s marked word is caught (popups mark none)', { ok5, plain15: plain15.w.length, marked6, pop });
+      LBL3_OK.indexOf('Lock dates') >= 0 && LBL3_OK.indexOf('Hosting') >= 0 && ['Book', 'Booked', 'Waiting', 'Coming?'].every((w) => LBL3_OK.indexOf(w) < 0) && step13.s.length === 13 && step13.s.length > STEP_MAX && step13.w.length === 1 && step13.m.length === 1,
+      'PIA-154 + PIA-156 + PIA-159 the counter keeps a screen\'s marked label words (data-lbl3) apart: 14 ordinary (a time\'s PM one of them, its digits free) + 5 marked passes ("I booked" and the key\'s Booked / Waiting / Hosting); a 15th ordinary or a 6th marked word is over its limit; PIA-169: the path\'s and the next step\'s words (data-step) are counted apart again, a 13th over their limit; a popup\'s marked word is caught (popups mark none)', { ok5, plain15: plain15.w.length, marked6, pop });
     await ctx.close();
   }
 
-  const worst = { screen: { n: -1 }, popup: { n: -1 }, marked: { n: -1 } };
+  const worst = { screen: { n: -1 }, popup: { n: -1 }, marked: { n: -1 }, step: { n: -1 } }; let stepScreens = 0;
   // PIA-160: the words census. PIALAX_CENSUS=capture records every measured screen and popup (its ordinary and marked tokens, by its
   // label and its turn under that label) into PIALAX_CENSUS_OUT (scripts/fixtures/census-159.json by default); otherwise, with that
   // fixture present, each measured state is compared with it as a multiset (an order change, the drive primary's two lines, is no word
@@ -396,11 +401,11 @@ async function main() {
   // test token typed in ⚙ as "<token>", so the fixture holds no checkout path, no test key and no token)
   const census = {}, censusTurn = {}, ctok = (t) => (/^[a-z][a-z0-9+.-]*:\/\/\S*[?#]/i.test(t) ? '<link>' : t === TOKEN ? '<token>' : t);
   // (PIA-165: inside a section a census entry is kept with it and given out in section order after the lanes: censusPut)
-  const censusNote = (kind, label, w, m) => { const s = LANE.getStore(); if (s) s.census.push([kind, label, w, m]); else censusPut(kind, label, w, m); };
-  const censusPut = (kind, label, w, m) => {
+  const censusNote = (kind, label, w, m, st) => { const s = LANE.getStore(); if (s) s.census.push([kind, label, w, m, st]); else censusPut(kind, label, w, m, st); };
+  const censusPut = (kind, label, w, m, st) => {   // (PIA-169: s, a trip page's step words, where it has any)
     if (/^self-test/.test(label)) return;
     const k0 = kind + ' ' + label, n = censusTurn[k0] = (censusTurn[k0] || 0) + 1;
-    census[k0 + (n > 1 ? ' #' + n : '')] = { w: w.map(ctok), m: m.map(ctok) };
+    census[k0 + (n > 1 ? ' #' + n : '')] = Object.assign({ w: w.map(ctok), m: m.map(ctok) }, st && st.length ? { s: st.map(ctok) } : {});
   };
   const stray = [], consoleErrs = [];
   let screensCounted = 0, popupsCounted = 0, pressed = 0, glyphsPressed = 0, markedScreens = 0;
@@ -471,10 +476,19 @@ async function main() {
   }, sels);
   async function measureScreen(page, label) {
     const r = await page.evaluate(COUNT, ['#screen', '#tabbar']), w = r.w;
-    screensCounted++; censusNote('screen', label, r.w, r.m);
+    screensCounted++; censusNote('screen', label, r.w, r.m, r.s);
     if (w.length > worst.screen.n) worst.screen = { n: w.length, label, words: w.join(' ') };
     if (r.m.length > worst.marked.n) worst.marked = { n: r.m.length, label, words: r.m.join(' ') };
     if (w.length > SCREEN_MAX) bad('screen over ' + SCREEN_MAX + ' words: ' + label + ' (' + w.length + ')', w.join(' '));
+    // PIA-169: the step words, on the trip page only, inside the path and its card, at most STEP_MAX
+    if (r.s.length > worst.step.n) worst.step = { n: r.s.length, label, words: r.s.join(' ') };
+    if (r.s.length > STEP_MAX) bad('screen over ' + STEP_MAX + ' step words: ' + label + ' (' + r.s.length + ')', r.s.join(' '));
+    if (r.s.length) {
+      const off = await page.evaluate((inn) => [...document.querySelectorAll('[data-step]')].filter((e) => !e.closest(inn) || !!e.closest('[data-lbl3]')).map((e) => e.textContent), STEP_IN);
+      if (off.length) bad('step words outside the trip page\'s path and card: ' + label, off);
+      if (!r.s.join(' ').startsWith('Ask Lock Book Go')) bad('the step words do not start with the path: ' + label, r.s.join(' '));
+      stepScreens++;
+    }
     if (r.m.length > LBL3_MAX) bad('screen over ' + LBL3_MAX + ' marked label words: ' + label + ' (' + r.m.length + ')', r.m.join(' '));
     const marks = await markedOf(page, ['#screen', '#tabbar']), odd = marks.filter((t) => LBL3_OK.indexOf(t) < 0);
     if (odd.length) bad('marked label words outside the PIA-154 list on ' + label, odd);
@@ -482,13 +496,13 @@ async function main() {
     const sid = (await page.getAttribute('#screen', 'data-screen').catch(() => '')) || '';
     const days = marks.filter((t) => LBL3_DAYS.indexOf(t) >= 0);
     if (days.length && !/^calendar/.test(sid)) bad('Tue / Wed / Thu marked off the Calendar screen: ' + label + ' (' + (sid || 'no screen id') + ')', days);
-    // PIA-156: Booked / Waiting / Hosting are the trip page key's row words alone (a row's word column, #screen .wk .wkl)
+    // PIA-156: Hosting is the trip page key's row word alone (a row's word column, #screen .wk .wkl)
     const offKey = marks.some((t) => LBL3_KEY.indexOf(t) >= 0) ? await page.evaluate((kw) => {
       const vis = (el) => { for (let e = el; e && e.nodeType === 1; e = e.parentElement) { if (e.hasAttribute('hidden')) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } return true; };
       return [...document.querySelectorAll('#screen [data-lbl3], #tabbar [data-lbl3]')].filter(vis).map((e) => [e, (e.textContent || '').trim().replace(/\s+/g, ' ')])
         .filter(([e, t]) => kw.indexOf(t) >= 0 && !e.closest('#screen .wk .wkl')).map(([, t]) => t);
     }, LBL3_KEY) : [];
-    if (offKey.length) bad('Booked / Waiting / Hosting marked outside the trip page\'s key rows: ' + label, offKey);
+    if (offKey.length) bad('Hosting marked outside the trip page\'s key rows: ' + label, offKey);
     // PIA-157: Rides is the trip page's key row word and its primary's alone (#screen .wk .wkl, #screen .split.prim)
     const offRides = marks.some((t) => LBL3_RIDES.indexOf(t) >= 0) ? await page.evaluate((kw) => {
       const vis = (el) => { for (let e = el; e && e.nodeType === 1; e = e.parentElement) { if (e.hasAttribute('hidden')) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } return true; };
@@ -506,11 +520,12 @@ async function main() {
       return on('#sheet') ? '#sheet' : on('#lbl') ? '#lbl' : on('#toast') ? '#toast' : null;
     }, only || null);
     if (!sel) { bad('no popup visible to count: ' + label); return []; }
-    const r = await page.evaluate(COUNT, [sel]), w = r.w.concat(r.m);   // a popup's count is its own text; the screen behind it is not added
+    const r = await page.evaluate(COUNT, [sel]), w = r.w.concat(r.m, r.s);   // a popup's count is its own text; the screen behind it is not added
     popupsCounted++; censusNote('popup', label, r.w, r.m);
     if (w.length > worst.popup.n) worst.popup = { n: w.length, label, words: w.join(' ') };
     if (w.length > POPUP_MAX) bad('popup over ' + POPUP_MAX + ' words: ' + label + ' (' + w.length + ')', w.join(' '));
     // PIA-154: a popup marks nothing (its 20 are all ordinary words)
+    if (r.s.length) bad('a popup marks step words (data-step is the trip page\'s only): ' + label, r.s.join(' '));
     if (r.m.length) bad('a popup marks label words (data-lbl3 is a screen\'s only): ' + label, r.m.join(' '));
     return w;
   }
@@ -527,6 +542,9 @@ async function main() {
     const ok1 = big === 23 && same(a.s.w, b.s.w) && same(a.s.m, b.s.m) && (!a.p || (!!b.p && same(a.p.w, b.p.w) && same(a.p.m, b.p.m)));
     freezeLog.push(ok1 ? { label, ok: true } : { label, ok: false, root: big, at17: a.s.w.concat(a.s.m, a.p ? ['|'].concat(a.p.w) : []).join(' '), at23: b.s.w.concat(b.s.m, b.p ? ['|'].concat(b.p.w) : []).join(' ') });
   }
+  // PIA-169: the trip page's card (which step, its sentence, its controls in order) and its path (who stands at each stop, +N)
+  const cardNow = (page) => page.evaluate(() => { const c = document.querySelector('#screen .step'), t = (e) => e.textContent.replace(/\s+/g, ' ').trim(); return c ? { k: c.getAttribute('data-stepk'), say: t(c.querySelector('.sth')), acts: [...c.querySelectorAll('button, a')].map((e) => (e.getAttribute('data-act') || e.getAttribute('data-k') || '') + ':' + t(e)) } : null; });
+  const pathNow = (page) => page.evaluate(() => [...document.querySelectorAll('#screen .path .pst')].map((x) => x.getAttribute('data-stop') + (x.classList.contains('now') ? '*' : x.classList.contains('done') ? '✓' : '') + ':' + [...x.querySelectorAll('.pfs [data-code]')].map((e) => e.getAttribute('data-code')).join() + (x.querySelector('.more') || { textContent: '' }).textContent).join(' '));
   async function popupId(page) { return page.evaluate(() => { const s = document.querySelector('#sheet'); return s && !s.hidden ? s.getAttribute('data-popup') : null; }); }
   async function closeSheet(page) { if (await popupId(page)) { await page.click('#sheet [data-act="sh-close"]'); await settle(page, 150); } }
   {
@@ -540,14 +558,19 @@ async function main() {
     try {
       const run = async (k, html, how) => { const n = failCount; await page.setContent(html); await how(); caught[k] = failCount - n; };
       // (PIA-156: 6 marked words, one of them off the list and Tue off Calendar; 5 on the list at the limit. The key's words sit in
-      // its rows' word column, as the app draws them; a marked "Waiting" anywhere else is a misplaced mark)
+      // its rows' word column, as the app draws them; a marked "Hosting" anywhere else is a misplaced mark)
       const key = (...w) => '<div class="wk">' + w.map((x) => '<div class="wkr"><span class="wkl"><span class="wg">⏳</span> <span data-lbl3>' + x + '</span></span></div>').join('') + '</div>';
       // (PIA-159: the screen's limit is 14 ordinary words; 15 is over)
-      await run('over', '<main id="screen" data-screen="trip-organizer"><p>' + ws(15, 'w') + '</p><b data-lbl3>Lock dates</b> <i data-lbl3>Book</i> <i data-lbl3>Tue</i>' + key('Waiting', 'Hosting') + '</main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: over'));
-      await run('atLimit', '<main id="screen" data-screen="calendar"><p>' + ws(14, 'w') + '</p><b data-lbl3>Lock dates</b> <i data-lbl3>Tue</i>' + key('Booked', 'Waiting') + '<span data-free>A long trip name</span></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: at the limit'));
-      await run('sixth', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p><b data-lbl3>I booked</b>' + key('Waiting', 'Booked', 'Hosting') + '<i data-lbl3>Track</i></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: a 6th marked word'));
-      await run('fifth', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p><b data-lbl3>I booked</b>' + key('Waiting', 'Booked', 'Hosting') + '</main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: 5 marked words'));
-      await run('offKey', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p><b data-lbl3>Waiting</b></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: Waiting marked off the key'));
+      await run('over', '<main id="screen" data-screen="trip-organizer"><p>' + ws(15, 'w') + '</p><b data-lbl3>Lock dates</b> <i data-lbl3>Book</i> <i data-lbl3>Tue</i>' + key('Rides', 'Hosting') + '</main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: over'));
+      await run('atLimit', '<main id="screen" data-screen="calendar"><p>' + ws(14, 'w') + '</p><b data-lbl3>Lock dates</b> <i data-lbl3>Tue</i>' + key('Rides', 'Hosting') + '<span data-free>A long trip name</span></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: at the limit'));
+      await run('sixth', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p><b data-lbl3>I booked</b> <b data-lbl3>Track</b>' + key('Rides', 'Hosting') + '<i data-lbl3>Lands</i></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: a 6th marked word'));
+      await run('fifth', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p><b data-lbl3>I booked</b> <b data-lbl3>Track</b>' + key('Rides', 'Hosting') + '</main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: 5 marked words'));
+      await run('offKey', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p><b data-lbl3>Hosting</b></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: Hosting marked off the key'));
+      // (PIA-169: the step words: 12 in the path and its card pass beside 14 + 5; a 13th fails; outside the two, or without the path first, fails)
+      const PW = '<div class="path">' + ['Ask', 'Lock', 'Book', 'Go'].map((w) => '<span class="pw" data-step>' + w + '</span> ').join('') + '</div>', ST = (n) => '<section class="step"><p class="sth" data-step>' + ws(n, 's') + '</p></section>';
+      await run('stepOk', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p>' + PW + ST(8) + '</main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: 12 step words'));
+      await run('stepOver', '<main id="screen" data-screen="trip-portal">' + PW + ST(9) + '</main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: 13 step words'));
+      await run('stepOff', '<main id="screen" data-screen="trips"><p data-step>' + ws(2, 's') + '</p></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: step words off the trip page'));
       // (PIA-157: "Rides" marked in the key's word column or the primary passes; marked anywhere else on the screen fails)
       await run('ridesOk', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p>' + key('Rides') + '<div class="split prim"><b data-lbl3>Rides</b></div></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: Rides in the key and the primary'));
       await run('ridesOff', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p><b data-lbl3>Rides</b></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: Rides marked off the key and primary'));
@@ -556,8 +579,8 @@ async function main() {
     } finally { console.log = log0; }
     failCount = f0; Object.assign(worst, JSON.parse(keep)); [screensCounted, popupsCounted, markedScreens] = c0;
     await ctx.close();
-    check(caught.over === 4 && caught.atLimit === 0 && caught.sixth === 1 && caught.fifth === 0 && caught.offKey === 1 && caught.ridesOk === 0 && caught.ridesOff === 1 && caught.popup === 2 && caught.popupOk === 0,
-      'PIA-154 + PIA-156 + PIA-157 + PIA-159 the gate itself fails what it must: measureScreen on 15 ordinary + 6 marked words (one off the list, Tue off Calendar) fails 4 ways, 14 + 5 on Calendar passes; a trip page with a 6th marked word from the list fails, 14 + 5 ("I booked" and the key\'s three) passes; a marked "Waiting" outside the key\'s rows fails; "Rides" in the key\'s word column and the primary passes, anywhere else fails; measurePopup on 21 words with a mark fails twice, 20 plain passes', caught);
+    check(caught.over === 4 && caught.atLimit === 0 && caught.sixth === 1 && caught.fifth === 0 && caught.offKey === 1 && caught.stepOk === 0 && caught.stepOver === 1 && caught.stepOff === 2 && caught.ridesOk === 0 && caught.ridesOff === 1 && caught.popup === 2 && caught.popupOk === 0,
+      'PIA-154 + PIA-156 + PIA-157 + PIA-159 the gate itself fails what it must: measureScreen on 15 ordinary + 6 marked words (one off the list, Tue off Calendar) fails 4 ways, 14 + 5 on Calendar passes; a trip page with a 6th marked word from the list fails, 14 + 5 passes; a marked "Hosting" outside the key\'s rows fails; PIA-169: 12 step words pass, a 13th fails, and step words off the path and its card fail twice; "Rides" in the key\'s word column and the primary passes, anywhere else fails; measurePopup on 21 words with a mark fails twice, 20 plain passes', caught);
   }
 
   // ⓘ on this screen: every page counted, every glyph on screen explained, ⚙ at the foot. "Every glyph" is read
@@ -1856,7 +1879,7 @@ async function main() {
     taps++; await page.click('#sheet [data-act="pickface"][data-code="anjo-z5"]'); await settle(page, 200);
     const w1 = await measureScreen(page, 'group link › the trip as Anjo (before she answers)');
     const pulsed = await page.evaluate(() => !!document.querySelector('#screen .answers.nudge'));
-    // (PIA-154: her own row is tinted and hers; her name is the first fitNames drops while "Coming?" and the row are there)
+    // (PIA-154: her own row is tinted and hers; her name is the first fitNames drops while the answer row is there)
     const ownRow = await page.$eval('#screen .pb-row.own [data-act="person"]', (e) => e.getAttribute('data-code')).catch(() => null);
     const p0 = net.posts;
     taps++; await page.click('#screen [data-act="answer"][data-v="in"]'); await settle(page, 400);
@@ -1866,7 +1889,7 @@ async function main() {
     // (PIA-154: once In, the answer is a chip, "✓ In ⌄")
     const chipNow = await page.$eval('#screen .daterow [data-act="achip"]', (e) => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => '');
     check(pop === 'P-face' && tiles.length === 3 && taps === 3 && net.posts - p0 === 1 && r && r.status === 'in' && st.me[A] === 'anjo-z5' && (/In$/.test(st.pressed) || /In$/.test(chipNow)) && pulsed && ownRow === 'anjo-z5',
-      'PIA-137 AC1 from the plain group link Anjo answers in 3 taps with real clicks: the link (P-face opens by itself), 🗽 (her row is hers; the answer row pulses under "Coming?"), In (one answer, saved; her answer chip reads ✓ In)', { pop, taps, pulsed, ownRow, chipNow, status: r && r.status });
+      'PIA-137 AC1 from the plain group link Anjo answers in 3 taps with real clicks: the link (P-face opens by itself), 🗽 (her row is hers; the answer row pulses under "Are you coming?"), In (one answer, saved; her answer chip reads ✓ In)', { pop, taps, pulsed, ownRow, chipNow, status: r && r.status });
     await ctx.close();
   }
   {
@@ -1925,7 +1948,7 @@ async function main() {
     await settle(page, 200);
     const h = await page.$eval('#screen .ans.in', (e) => ({ cls: e.className, pressed: e.getAttribute('aria-pressed'), outline: getComputedStyle(e).outlineStyle, text: e.textContent }));
     const others = await page.$$eval('#screen .ans', (els) => els.map((e) => e.textContent + ':' + e.getAttribute('aria-pressed')));
-    // (PIA-154: the host's default In is an ordinary unpressed In under "Hosting?"; the dotted ring that says "not confirmed" is on
+    // (PIA-154: the host's default In is an ordinary unpressed In under "Are you hosting?"; the dotted ring that says "not confirmed" is on
     // their face)
     const ring = await page.$eval('#screen .pb-row.own .av', (e) => e.className + '|' + getComputedStyle(e).outlineStyle + '|' + getComputedStyle(e).borderTopStyle).catch(() => '');
     check(!/\bdef\b/.test(h.cls) && h.pressed === 'false' && h.outline !== 'dotted' && JSON.stringify(others) === JSON.stringify(['In:false', 'Maybe:false', 'Out:false']) && /st-hostdef/.test(ring),
@@ -2334,8 +2357,8 @@ async function main() {
     await settle(page, 150);
     r.unbookSent = net.posts - u0 - 1;   // the close sends his times (one write); the 🎫 stays
     r.note = rec()['leo-k3'].note; r.stillBooked = rec()['leo-k3'].booked === true;
-    // (PIA-156: the key under the board marks its rows' words too: ⏳ Waiting and 🏠 Hosting, then ✈ Booked (after Waiting) once he books: 5 at most)
-    check(eq(r.split, ['gf:ret', ':mybook']) && !r.glow0 && eq(r.mk0, ['Waiting', 'Hosting', 'I booked']) && eq(r.mk1, ['Waiting', 'Booked', 'Hosting', 'Landing time']) && r.glow === 'true|I booked, tap to mark' && r.posts === 1 && r.booked && r.after === 'mytimes:button:🛬 Landing time' && r.pulse && r.focus === 'tm-arr' && r.fields &&
+    // (PIA-156: the key under the board marks 🏠 Hosting too; PIA-169: after the card's own)
+    check(eq(r.split, ['gf:ret', ':mybook']) && !r.glow0 && eq(r.mk0, ['I booked', 'Hosting']) && eq(r.mk1, ['Landing time', 'Hosting']) && r.glow === 'true|I booked, tap to mark' && r.posts === 1 && r.booked && r.after === 'mytimes:button:🛬 Landing time' && r.pulse && r.focus === 'tm-arr' && r.fields &&
       r.sticky === 'Confirm not booked' && r.unbookSent === 0 && r.stillBooked &&
       r.note === '🛬09:05 🛫17:20 Red-eye Monday night then a train down from Chicago with the kids and the dog',
       'PIA-139 AC1/AC2 + PIA-154 Leo\'s [✈ Book ↗ | 🎫 I booked]: back from Google Flights the 🎫 glows ("I booked, tap to mark"), a real tap marks him booked (one write) and the primary becomes 🛬 Landing time, pulsing; it opens his sheet at 🛬, where 0905, Peoria (PIA-159: a rides trip asks for the first time\'s airport), 1720 and ⌄ save 🛬09:05 🛫17:20 before his whole note; taking the 🎫 back still asks after 6s, and ⌄ sends nothing of it', r);
@@ -3335,7 +3358,7 @@ async function main() {
     // a real tap on a link that leaves the app (a download, a new tab): the click goes through the app's own handler, and only the
     // browser's default (the file, the tab) is held back; it counts as a tap and says where it went
     const linkTap = async (sel) => { const href = await page.$eval(sel, (a) => { let h = ''; a.addEventListener('click', (e) => { h = a.href; e.preventDefault(); }, { once: true }); a.click(); return h; }).catch(() => ''); if (href) taps++; await settle(page, 150); return href; };
-    r.p0 = await prim(); r.nav0 = (await page.$$('#screen .nav [data-act="tshare"]')).length; r.m0 = await markedOf(page, ['#screen']);
+    r.c0 = await cardNow(page); r.path0 = await pathNow(page); r.p0 = await prim(); r.nav0 = (await page.$$('#screen .nav [data-act="tshare"]')).length; r.m0 = await markedOf(page, ['#screen']);
     await measureScreen(page, 'PIA-154 › the organizer while Anjo waits (Share)');
     await tap('#screen .pb [data-act="person"][data-code="anjo-z5"]');
     r.first = await page.$eval('#sheet .sh-hd + *', (e) => e.getAttribute('data-act')).catch(() => null);
@@ -3348,13 +3371,13 @@ async function main() {
     await jsClick(page, '#sheet [data-act="answer"][data-v="maybe"][data-proxy="1"]');
     await until(() => (kv().responses['anjo-z5'] || {}).status === 'maybe'); await settle(page, 300);
     await closeSheet(page);
-    r.p1 = await prim();
+    r.p1 = await prim(); r.c1 = await cardNow(page); r.path1 = await pathNow(page);
     await measureScreen(page, 'PIA-154 › the organizer once nobody waits (🔒 Lock dates)');
     taps = 0; await tap('#screen .split.prim [data-act="lockdates"]', 200);
     await until(() => kv().decision.stage === 'chosen'); await settle(page, 200);
     r.lock = { taps, stage: kv().decision.stage, toast: await page.evaluate(() => { const t = document.querySelector('#toast'); return t && !t.hidden ? t.textContent.trim() : ''; }), undo: !!(await page.$('#toast [data-act="undo"]')) };
     if (r.lock.toast) await measurePopup(page, 'PIA-154 › the toast after 🔒 Lock dates (↩)', '#toast');
-    r.p2 = await prim(); r.m2 = await markedOf(page, ['#screen']);
+    r.path2 = await pathNow(page); r.p2 = await prim(); r.m2 = await markedOf(page, ['#screen']);
     await measureScreen(page, 'PIA-154 › the organizer after 🔒 (Book ↗ | 🎫 I booked)');
     await jsClick(page, '#toast [data-act="undo"]');
     await until(() => kv().decision.stage === 'proposed'); await settle(page, 300);
@@ -3370,16 +3393,16 @@ async function main() {
     taps = 0; await tap('#screen [data-act="key"]'); await tap('#sheet [data-act="settings"]');
     r.build = { taps, p: await popupId(page), n: await page.$eval('#sheet .bld', (e) => e.textContent).catch(() => '') };
     await closeSheet(page);
-    // (PIA-156: the key's ⏳ Waiting row is the screen's one marked word while Anjo waits; after 🔒 it sits over "I booked")
-    check(/^Share$/.test(r.p0 || '') && r.nav0 === 0 && eq(r.m0, ['Waiting']) && r.first === 'nudge' && r.nudge.taps === 2 && r.nudge.shared.length === 1 && /\/i\/dwDiwaliRaleigh2026a01#m=anjo-z5$/.test(r.nudge.shared[0]) &&
-      r.p1 === '🔒 Lock dates' && r.lock.taps === 1 && r.lock.stage === 'chosen' && /🔒/.test(r.lock.toast) && r.lock.undo && /✈ Book ↗/.test(r.p2 || '') && /☐ I booked/.test(r.p2 || '') && eq(r.m2, ['Waiting', 'I booked']) &&
+    // (PIA-169: the card says each step in words, and the path moves with it: Anjo at Ask, then all three at Lock, then at Book)
+    check(/^Share$/.test(r.p0 || '') && r.nav0 === 0 && eq(r.m0, []) && r.c0.k === 'share' && r.c0.say === 'Next Ask who’s coming' && /^ask\*:anjo-z5 lock:/.test(r.path0) && r.c1.k === 'lock' && r.c1.say === 'Next Everyone answered' && /^ask✓: lock\*:/.test(r.path1) && /^ask✓: lock✓: book\*:/.test(r.path2) && r.first === 'nudge' && r.nudge.taps === 2 && r.nudge.shared.length === 1 && /\/i\/dwDiwaliRaleigh2026a01#m=anjo-z5$/.test(r.nudge.shared[0]) &&
+      r.p1 === '🔒 Lock dates' && r.lock.taps === 1 && r.lock.stage === 'chosen' && /🔒/.test(r.lock.toast) && r.lock.undo && /✈ Book ↗/.test(r.p2 || '') && /☐ I booked/.test(r.p2 || '') && eq(r.m2, ['I booked']) &&
       r.unlocked.stage === 'proposed' && r.unlocked.prim === '🔒 Lock dates' && r.edit.taps === 2 && r.edit.p === 'P-edit' && r.note.taps === 2 && r.note.p === 'P-note' &&
       r.cal.taps === 3 && r.cal.p === 'P-calendar-add' && r.cal.phone && /^data:text\/calendar/.test(r.cal.ics || '') && r.cal.toast === '📅✓' && r.build.taps === 2 && r.build.p === 'P-organizer' && r.build.n === '#' + BUILD_NO,
       'PIA-154 section C, the organizer: Share is the one primary while Anjo waits (no second share in the nav); nudging her is 2 taps (her face, Share first in her sheet: her own #m= link); once nobody waits "🔒 Lock dates" locks in 1 tap (↩ in its toast puts it back), and the primary becomes [✈ Book ↗ | 🎫 I booked] (its one marked label "I booked"); ✎ Edit and 📝 Note are 2 taps (⋯, the row), the phone calendar 3 (⋯, 📅 Calendar, 📅 Phone); the build ⓘ → ⚙ #' + BUILD_NO, r);
     await ctx.close();
   }
   {
-    // a guest (Anjo, waiting on Diwali): "Coming?" over In / Maybe / Out (the answer row is the call: no primary); In, then changing
+    // a guest (Anjo, waiting on Diwali): "Are you coming?" over In / Maybe / Out (the answer row is the call: no primary); In, then changing
     // it is 2 taps (the chip, Maybe); sharing the trip is 2 (⋯, Share); flights before 🔒 are 2 (my bar, ✈↗); Calendar's weekday
     // header marks Tue / Wed / Thu
     const { ctx, page, net } = await phone('guest', { worker: true, share: true, url: '?idea=' + A });
@@ -3390,10 +3413,14 @@ async function main() {
     let taps = 0; const tap = async (sel, ms) => { await jsClick(page, sel); taps++; await settle(page, ms || 120); };
     // (a real tap on a link that leaves the app: the app's handler sees it, the browser's new tab is held back)
     const linkTap = async (sel) => { const href = await page.$eval(sel, (a) => { let h = ''; a.addEventListener('click', (e) => { h = a.href; e.preventDefault(); }, { once: true }); a.click(); return h; }).catch(() => ''); if (href) taps++; await settle(page, 150); return href; };
-    r.m0 = await markedOf(page, ['#screen']); r.p0 = !!(await page.$('#screen .split.prim'));
+    r.m0 = await markedOf(page, ['#screen']); r.c0 = await cardNow(page); r.p0 = !!(await page.$('#screen .split.prim'));
     await measureScreen(page, 'PIA-154 › a guest before she answers (Coming?)');
+    // (PIA-169: her face slides from Ask to Lock, and the second draw, the Worker's confirmation, goes on with it: every slide drawn is noted)
+    await page.evaluate(() => { const a0 = Element.prototype.animate; window.__slides = []; Element.prototype.animate = function (k, o) { const c = this.getAttribute('data-code'), st = this.closest && this.closest('.pst'); if (c && st) window.__slides.push({ c, to: st.getAttribute('data-stop'), dx: +(/translateX\((-?\d+)px\)/.exec(k[0].transform) || [])[1], ms: o.duration }); return a0.apply(this, arguments); }; });
     await tap('#screen .answers [data-act="answer"][data-v="in"]', 200); await until(() => rec().status === 'in'); await settle(page, 300);
+    r.slides = await page.evaluate(() => window.__slides); r.ring = await page.$$eval('#screen .path .av.mv', (es) => es.length);
     r.chip = await page.$eval('#screen .daterow [data-act="achip"]', (e) => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => '');
+    r.c1 = await cardNow(page); r.path1 = await pathNow(page); r.see = await page.$eval('#screen .step a[data-k="gf"]', (a) => a.href).catch(() => '');
     await measureScreen(page, 'PIA-154 › a guest after In (her answer chip)');
     taps = 0; await tap('#screen .daterow [data-act="achip"]'); await tap('#screen .answers [data-act="answer"][data-v="maybe"]', 200);
     await until(() => rec().status === 'maybe'); await settle(page, 300);
@@ -3409,18 +3436,30 @@ async function main() {
     await page.click('#tabbar [data-act="tab"][data-v="cal"]'); await settle(page, 150);
     r.cal = await markedOf(page, ['#screen']);
     await measureScreen(page, 'PIA-154 › Calendar (Tue / Wed / Thu marked)');
-    check(eq(r.m0, ['Coming?', 'Waiting']) && !r.p0 && r.chip === 'In' && r.change.taps === 2 && r.change.status === 'maybe' && /Maybe$/.test(r.change.chip) &&
+    check(eq(r.m0, []) && r.c0.k === 'answer' && r.c0.say === 'Next Are you coming?' && !r.p0 && r.c1.k === 'open' && /Dates aren’t locked yet$/.test(r.c1.say) && eq(r.c1.acts, ['gf:See flights ↗']) && /^https:\/\/www\.google\.com\/travel/.test(r.see) && /^ask✓: lock\*:[^ ]*anjo-z5/.test(r.path1) && r.slides.length >= 1 && r.slides.every((x) => x.c === 'anjo-z5' && x.to === 'lock' && x.dx < -40 && x.ms === 400) && r.ring === 0 && r.chip === 'In' && r.change.taps === 2 && r.change.status === 'maybe' && /Maybe$/.test(r.change.chip) &&
       r.share.taps === 2 && r.share.shared.length === 1 && /\/i\/dwDiwaliRaleigh2026a01$/.test(r.share.shared[0]) && r.look.taps === 2 && r.look.p === 'P-person' && r.look.gf && !r.look.book && eq(r.cal, ['Tue', 'Wed', 'Thu']),
-      'PIA-154 section C, a guest: "Coming?" over In / Maybe / Out (its one marked label; no primary while the answer is the call); after In her answer is a chip (✓ In); changing it is 2 taps (the chip, Maybe); sharing the trip 2 (⋯, Share: the guest link); flights before 🔒 2 (her bar, ✈↗: no Book yet); Calendar marks Tue / Wed / Thu', r);
+      'PIA-154 section C, a guest: "Are you coming?" over In / Maybe / Out (no other button while the answer is the call); after In her answer is a chip (✓ In) and PIA-169: the card tells her the dates are not locked yet and offers "See flights ↗" in 1 tap, her face sliding from Ask to Lock; changing it is 2 taps (the chip, Maybe); sharing the trip 2 (⋯, Share: the guest link); flights before 🔒 2 (her bar, ✈↗: no Book yet); Calendar marks Tue / Wed / Thu', r);
     await ctx.close();
   }
   {
-    // a host (Mom & Dad on the v1 Thanksgiving, their In by default): "Hosting?" over the answer row
+    // PIA-169 reduced motion: the same answer moves her face with no slide; a still ring marks it, and outlives the confirming draw
+    const { ctx, page, net } = await phone('guest', { worker: true, url: '?idea=' + A });
+    await page.emulateMedia({ reducedMotion: 'reduce' }); await settle(page, 200);
+    await page.evaluate(() => { const a0 = Element.prototype.animate; window.__slides = 0; Element.prototype.animate = function () { if (this.closest && this.closest('.pst')) window.__slides++; return a0.apply(this, arguments); }; });
+    await jsClick(page, '#screen .answers [data-act="answer"][data-v="in"]');
+    for (let i = 0; i < 200 && (JSON.parse(net.kv.map.get('idea:' + A)).responses['anjo-z5'] || {}).status !== 'in'; i++) await page.waitForTimeout(50);
+    await settle(page, 200);
+    const q = { ring: await page.$$eval('#screen .path .av.mv', (es) => es.map((e) => e.getAttribute('data-code') + '@' + e.closest('.pst').getAttribute('data-stop') + ' ' + getComputedStyle(e).outlineStyle)), slides: await page.evaluate(() => window.__slides) };
+    check(eq(q.ring, ['anjo-z5@lock solid']) && q.slides === 0, 'PIA-169 with reduced motion a face that moves a stop never slides: it wears a still ring at its new stop, still there after the Worker\'s confirming draw', q);
+    await ctx.close();
+  }
+  {
+    // a host (Mom & Dad on the v1 Thanksgiving, their In by default): "Are you hosting?" over the answer row
     const { ctx, page } = await phone('host', { url: '?idea=' + TG });
     await settle(page, 200);
-    const m = await markedOf(page, ['#screen']);
+    const m = await markedOf(page, ['#screen']), c = await cardNow(page);
     await measureScreen(page, 'PIA-154 › a host (Hosting?)');
-    check(eq(m, ['Hosting?', 'Hosting']), 'PIA-154 a host is asked "Hosting?" over In / Maybe / Out (PIA-156: and the key under the board reads 🏠 Hosting)', m);
+    check(eq(m, ['Hosting']) && c.k === 'answer' && c.say === 'Next Are you hosting?', 'PIA-154 a host is asked "Are you hosting?" over In / Maybe / Out (PIA-156: and the key under the board reads 🏠 Hosting)', { m, c });
     await ctx.close();
   }
 
@@ -3542,82 +3581,77 @@ async function main() {
   }
 
   });
-  defSection('a', 'PIA-156 who is set: the quiet key under the board with real taps through the real Worker; Remind the one unbooked traveler in 1 tap; ≤14 + 5 in every state (PIA-159)', async () => {
+  defSection('a', 'PIA-156 + PIA-169 who is set: the path, the card and the quiet key with real taps through the real Worker; Remind the one unbooked traveler in 1 tap; ≤14 + 5 + 12 in every state', async () => {
   {
-    // the owner's "P town" on his phone: the key reads ⏳ Waiting 🗽 [Remind] / ✈ Booked 💪 / 🏠 Hosting 🌽 (after his 🔑🔍 row, above
-    // any primary); Remind is 1 tap (before: her face, then Share, and her sheet offers none once she is In); ⓘ explains ⏳ ✈ 🏠 and
-    // Remind; the word's long press says what it means
+    // the owner's "P town" on his phone: Anjo stands at Book, Ashwin at Go; the card asks "Who's driving?" (🚗 Rides) and under it the
+    // quiet Remind Anjo is 1 tap (before PIA-156: her face, then Share, and her sheet offers none once she is In); the key under the
+    // board and his 🔑🔍 row keeps 🏠 Hosting (and 🚗 Rides, PIA-157's own section)
     const q = {};
     {
       const { ctx, page, net } = await phone('ptorg', { worker: true, share: true, url: '?idea=' + PT, ls: { pialax_watchlist_v2: listRec([PT]), pialax_idea_keys_v1: keyRec([PT]), pialax_idea_me_v1: { [PT]: 'ashwin-t2' }, pialax_ui_v1: { v1read: 1 } } });
       await settle(page, 200);
-      // (PIA-157: the key's 🚗 Rides row is PIA-157's own section; these are whoSet's rows)
       const keyNow = () => page.evaluate(() => [...document.querySelectorAll('#screen .wk .wkr:not(.wkride)')].map((r) => ({ name: r.getAttribute('aria-label'), text: r.querySelector('.wkl').textContent.replace(/\s+/g, ' ').trim(),
-        faces: r.querySelectorAll('.wkf [data-act="person"]').length, rem: (r.querySelector('.wkrem') || { getAttribute: () => '' }).getAttribute('data-act'), h: Math.round(r.getBoundingClientRect().height) })));
-      q.key = await keyNow(); q.marked = await markedOf(page, ['#screen']);
-      // (the board, then the rows already under it (his 🔑🔍 here), then the key, then any primary)
-      q.order = await page.evaluate(() => { const b = document.querySelector('#screen .pb'), k = document.querySelector('#screen .wk'), t = document.querySelector('#screen [data-act="tokdoor"]'), p = document.querySelector('#screen .split.prim');
-        const before = (x, y) => !!(x && y && (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING));
-        return before(b, k) && before(t, k) && (!p || before(k, p)); });
+        faces: r.querySelectorAll('.wkf [data-act="person"]').length, h: Math.round(r.getBoundingClientRect().height) })));
+      q.key = await keyNow(); q.marked = await markedOf(page, ['#screen']); q.card = await cardNow(page); q.path = await pathNow(page);
+      q.said = await page.$$eval('#screen .path .pst', (es) => es.map((e) => e.getAttribute('aria-label')));
+      // (the dates, the path, the card, the board, the rows already under it (his 🔑🔍 here), then the key)
+      q.order = await page.evaluate(() => { const g = ['.daterow', '.path', '.step', '.pb', '[data-act="tokdoor"]', '.wk'].map((x) => document.querySelector('#screen ' + x)); return g.every((e, n) => !!e && (!n || !!(g[n - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING))); });
       await measureScreen(page, 'PIA-156 › P town, the organizer (Booked / Waiting + Remind / Hosting)');
       await keyCheck(page, 'PIA-156 › P town, the organizer');
-      // the Waiting word's long press: "Not booked yet" (a popup of its own, counted), and Remind's: "Remind Anjo"; neither does anything
+      // Remind's long press says "Remind Anjo" (a popup of its own, counted) and does nothing
       const press = async (sel) => { const h = await page.$(sel); await h.scrollIntoViewIfNeeded().catch(() => {}); const b = await h.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(650);
         const read = () => page.evaluate(() => { const l = document.querySelector('#lbl'); return l && !l.hidden ? l.textContent : ''; });
         let t = await read(); for (let n = 0; !t && n < 6; n++) { await page.waitForTimeout(100); t = await read(); }
         if (t) await measurePopup(page, 'PIA-156 › P-label "' + t + '"', '#lbl'); await page.mouse.up(); await settle(page, 120); await untilLabelGone(page); return t; };
-      q.pressWord = await press('#screen .wk .wkr:nth-child(1) .wkl'); q.pressRem = await press('#screen .wk .wkrem');
+      q.pressRem = await press('#screen .step [data-act="nudge"]');
       q.afterPress = { pop: await popupId(page), shared: await page.evaluate(() => (window.__shared || []).length) };
       const p0 = net.posts; let taps = 0;
-      if (await fingerTap(page, '#screen .wk [data-act="nudge"]')) taps++;
+      if (await fingerTap(page, '#screen .step [data-act="nudge"]')) taps++;
       await settle(page, 250);
       q.remind = { taps, shared: await page.evaluate(() => (window.__shared || []).map((x) => x.url)), posts: net.posts - p0, pop: await popupId(page) };
       // a face in the key opens their sheet (1 tap)
-      await fingerTap(page, '#screen .wk [data-act="person"][data-code="anjo-t3"]'); await settle(page, 150);
+      await fingerTap(page, '#screen .wk [data-act="person"][data-code="momdad-t1"]'); await settle(page, 150);
       q.face = { pop: await popupId(page), who: await page.$eval('#sheet .pnm', (e) => e.textContent.trim()).catch(() => '') };
       await closeSheet(page);
       await ctx.close();
     }
     {
-      // Anjo's phone on P town: the same rows, no Remind; "☐ I booked" + the key's three: 5 marked words, the new cap exactly
+      // Anjo's phone on P town: the same path; the card is hers ([Book | ☐ I booked]), with no Remind
       const { ctx, page } = await phone('ptguest', { worker: true, url: '?idea=' + PT, ls: { pialax_watchlist_v2: listRec([PT]), pialax_idea_me_v1: { [PT]: 'anjo-t3' }, pialax_ui_v1: { v1read: 1 } } });
       await settle(page, 200);
-      q.guest = { marked: await markedOf(page, ['#screen']), rem: await page.$$eval('#screen .wkrem', (es) => es.length), rows: await page.$$eval('#screen .wk .wkr:not(.wkride)', (es) => es.map((e) => e.getAttribute('aria-label'))),
+      q.guest = { marked: await markedOf(page, ['#screen']), rem: await page.$$eval('#screen .step [data-v="remind"], #screen .wkrem', (es) => es.length), card: await cardNow(page), path: await pathNow(page),
         tk: await page.$eval('#screen .split.prim [data-act="mybook"]', (e) => e.textContent.replace(/\s+/g, ' ').trim() + '|' + e.getAttribute('aria-pressed')).catch(() => '') };
       q.guest.w = await measureScreen(page, 'PIA-156 › P town, Anjo (☐ I booked + the key: 5 marked words)');
       await ctx.close();
     }
     {
-      // the busiest marked state: Mom & Dad organize, not confirmed as hosts yet ("Hosting?"), Ashwin booked before 🔒, Lock dates the
-      // primary: Hosting? + Lock dates + Booked + Waiting = 5; the key's third row keeps 🏠 and its faces, its word left out
+      // Mom & Dad organize and are not confirmed as hosts yet, Ashwin booked before 🔒: their own answer is asked first, alone
       const { ctx, page } = await phone('bzorg', { worker: true, url: '?idea=' + BZ, ls: { pialax_watchlist_v2: listRec([BZ]), pialax_idea_keys_v1: keyRec([BZ]), pialax_idea_me_v1: { [BZ]: 'momdad-z1' }, pialax_ui_v1: { v1read: 1 } } });
       await settle(page, 200);
-      q.busy = { marked: await markedOf(page, ['#screen']), rows: await page.$$eval('#screen .wk .wkr', (es) => es.map((e) => e.querySelector('.wkl').textContent.replace(/\s+/g, ' ').trim() + '|' + e.getAttribute('aria-label'))) };
+      q.busy = { marked: await markedOf(page, ['#screen']), card: await cardNow(page), path: await pathNow(page), rows: await page.$$eval('#screen .wk .wkr', (es) => es.map((e) => e.getAttribute('aria-label'))) };
       q.busy.w = await measureScreen(page, 'PIA-156 › the busiest marked state (Hosting? + Lock dates + Booked + Waiting)');
       await ctx.close();
     }
     {
-      // the 8-member trip, 🔒, nobody booked, at 360: the Waiting row holds what fits (+N), Remind at its end (the trip's guest share)
+      // the 8-member trip, 🔒, nobody booked, at 360: two faces and +N at Book; Remind in the card is the trip's guest share
       const { ctx, page } = await phone('e8org', { worker: true, share: true, url: '?idea=' + E8, ls: { pialax_watchlist_v2: listRec([E8]), pialax_idea_keys_v1: keyRec([E8]), pialax_idea_me_v1: { [E8]: 'grandmajosephine-nf' }, pialax_ui_v1: { v1read: 1 } } });
       await settle(page, 200);
-      q.e8 = await page.evaluate(() => { const r = document.querySelector('#screen .wk .wkr'); if (!r) return null; const R = r.getBoundingClientRect();
-        return { faces: r.querySelectorAll('.wkf [data-act="person"]').length, more: (r.querySelector('.wkn') || {}).textContent || '', rem: (r.querySelector('.wkrem') || { getAttribute: () => '' }).getAttribute('data-act'),
-          inside: R.right <= innerWidth + 0.5 && [...r.querySelectorAll('button')].every((b) => { const x = b.getBoundingClientRect(); return x.right <= innerWidth + 0.5 && x.width >= 43.5 && x.height >= 43.5; }), over: document.documentElement.scrollWidth - innerWidth }; });
+      q.e8 = { card: await cardNow(page), path: await pathNow(page), over: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) };
       q.e8.w = await measureScreen(page, 'PIA-156 › 8 waiting to book (+N, Remind)');
-      let taps = 0; if (await fingerTap(page, '#screen .wk [data-act="tshare"]')) taps++; await settle(page, 250);
+      let taps = 0; if (await fingerTap(page, '#screen .step [data-act="tshare"]')) taps++; await settle(page, 250);
       q.e8.share = { taps, shared: await page.evaluate(() => (window.__shared || []).map((x) => x.url)) };
       await ctx.close();
     }
-    const okRows = eq(q.key.map((r) => r.text), ['⏳ Waiting', '✈ Booked', '🏠 Hosting']) && eq(q.key.map((r) => r.name), ['Not booked yet: Anjo', 'Booked: Ashwin', 'Hosting: Mom & Dad']) && eq(q.key.map((r) => r.faces), [1, 1, 1]) && eq(q.key.map((r) => r.rem), ['nudge', '', '']) && q.key.every((r) => r.h >= 44);
-    check(okRows && q.order && eq(q.marked, ['Waiting', 'Booked', 'Hosting', 'Rides']) && q.pressWord === 'Not booked yet' && q.pressRem === 'Remind Anjo' && q.afterPress.pop === null && q.afterPress.shared === 0 &&
+    check(eq(q.key.map((r) => r.text + '|' + r.name + '|' + r.faces), ['🏠 Hosting|Hosting: Mom & Dad|1']) && q.key.every((r) => r.h >= 44) && q.order && eq(q.marked, ['Rides', 'Hosting']) && q.path === 'ask✓: lock✓: book*:anjo-t3 go:ashwin-t2' &&
+      eq(q.said, ['Ask, done', 'Lock, done', 'Book, now: Anjo', 'Go: Ashwin']) && q.card.k === 'rides' && /Who’s driving\?$/.test(q.card.say) && eq(q.card.acts, ['rides:🚗 Rides', 'nudge:Remind Anjo']) && q.pressRem === 'Remind Anjo' && q.afterPress.pop === null && q.afterPress.shared === 0 &&
       q.remind.taps === 1 && q.remind.shared.length === 1 && new RegExp('/i/' + PT + '#m=anjo-t3$').test(q.remind.shared[0]) && q.remind.shared[0].indexOf(KEY) < 0 && q.remind.posts === 0 && q.remind.pop === null &&
-      q.face.pop === 'P-person' && q.face.who === 'Anjo',
-      'PIA-156 the owner\'s "P town" on his phone, real taps through the real Worker: under the board, after his 🔑🔍 row, three 44px rows (PIA-157: and the 🚗 Rides row, his primary "🚗 Rides" its marked word), "⏳ Waiting" 🗽 with Remind, "✈ Booked" 💪, "🏠 Hosting" 🌽 (named "Not booked yet: Anjo", "Booked: Ashwin", "Hosting: Mom & Dad"; ⓘ explains ⏳ ✈ 🏠 and Remind); a long press on Waiting says "Not booked yet", on Remind "Remind Anjo", and does nothing; reminding Anjo, the one unbooked traveler, is 1 tap (before: 2, her face then Share; none once she was In): her own link, no key, nothing written; her face in the key opens her sheet', q);
-    check(eq(q.guest.marked, ['Waiting', 'Rides', 'Booked', 'I booked']) && q.guest.rem === 0 && eq(q.guest.rows, ['Not booked yet: Anjo', 'Booked: Ashwin', 'Hosting: Mom & Dad']) && q.guest.tk === '☐ I booked|false' && q.guest.w.length <= SCREEN_MAX &&
-      eq(q.busy.marked, ['Hosting?', 'Waiting', 'Booked', 'Lock dates']) && q.busy.rows.length === 3 && /^🏠\|Hosting: Mom & Dad$/.test(q.busy.rows[2]) && q.busy.w.length <= SCREEN_MAX,
-      'PIA-156 ≤14 + 5: Anjo\'s phone marks exactly 5 ("☐ I booked", the key\'s Waiting, PIA-157\'s Rides and Booked; Hosting keeps its glyph; no Remind for a guest); the busiest state (Hosting? + Waiting + Booked + Lock dates) is 5, the Hosting row keeping 🏠 and its faces without its word', { guest: q.guest, busy: q.busy });
-    check(q.e8 && q.e8.faces === 4 && q.e8.more === '+4' && q.e8.rem === 'tshare' && q.e8.inside && q.e8.over <= 0 && q.e8.w.length <= SCREEN_MAX && q.e8.share.taps === 1 && q.e8.share.shared.length === 1 && new RegExp('/i/' + E8 + '$').test(q.e8.share.shared[0]),
-      'PIA-156 the 8-member trip at 360px (🔒, all 8 to book): the Waiting row holds 4 faces, +4 and Remind, every button ≥44px and on screen (no sideways scroll); Remind for several is the trip\'s guest share in 1 tap', q.e8);
+      q.face.pop === 'P-person' && q.face.who === 'Mom & Dad',
+      'PIA-156 + PIA-169 the owner\'s "P town" on his phone, real taps through the real Worker: the dates, the path (Anjo at Book, Ashwin at Go; spoken stop by stop), the card "Who’s driving?" [🚗 Rides] with a quiet Remind Anjo, the board, his 🔑🔍 row, then the key (🏠 Hosting, 44px); a long press on Remind says "Remind Anjo" and does nothing; reminding Anjo, the one unbooked traveler, is 1 tap: her own link, no key, nothing written; the host\'s face in the key opens their sheet', q);
+    check(eq(q.guest.marked, ['I booked', 'Rides', 'Hosting']) && q.guest.rem === 0 && q.guest.card.k === 'book' && q.guest.path === 'ask✓: lock✓: book*:anjo-t3 go:ashwin-t2' && q.guest.tk === '☐ I booked|false' && q.guest.w.length <= SCREEN_MAX &&
+      eq(q.busy.marked, ['Hosting']) && q.busy.card.k === 'answer' && /Are you hosting\?$/.test(q.busy.card.say) && eq(q.busy.card.acts.map((a) => a.split(':')[0]), ['answer', 'answer', 'answer']) && eq(q.busy.rows, ['Hosting: Mom & Dad']) && q.busy.w.length <= SCREEN_MAX,
+      'PIA-156 + PIA-169 Anjo\'s phone shows the same path and her own card ([✈ Book ↗ | ☐ I booked], no Remind for a guest); an organizer who has not said whether they host is asked that alone, before 🔒 Lock dates', { guest: q.guest, busy: q.busy });
+    check(q.e8.card.k === 'book' && /Dates are set$/.test(q.e8.card.say) && q.e8.card.acts.some((a) => /^tshare:Remind$/.test(a)) && /^ask✓: lock✓: book\*:[^, ]+,[^, ]+\+6 go:$/.test(q.e8.path) && q.e8.over <= 0 && q.e8.w.length <= SCREEN_MAX && q.e8.share.taps === 1 && q.e8.share.shared.length === 1 && new RegExp('/i/' + E8 + '$').test(q.e8.share.shared[0]),
+      'PIA-156 + PIA-169 the 8-member trip at 360px (🔒, all 8 to book): two faces and +6 at Book, no sideways scroll; Remind for several, in the card, is the trip\'s guest share in 1 tap', q.e8);
   }
 
   });
@@ -3881,10 +3915,10 @@ async function main() {
       /^Leave home 12:05 PM: 2:30 drive, at ORD as Ashwin lands, home 5:05 PM$/.test(q.lvLabel) && q.lvLabel.split(/\s+/).filter((w) => /\p{L}/u.test(w)).length <= 12 && /🚗✓/.test(q.list.toast) &&
       q.undo.taps === 1 && q.undo.note === '' && q.both.note === '🚗ashwin-t2.aORD1120,ashwin-t2.dORD1130' && /^📅 Phone\|rides-ptownthanksgiving\.ics\|\d+$/.test(q.both.phone[0] || '') && +(q.both.phone[0] || '').split('|')[2] >= 44 &&
       eq(noAmPm(q.both.w), ['Fri', 'Drive', 'ORD', 'Mon', 'Drive', 'ORD', 'Phone']) && q.cal.taps === 1 && /📅✓/.test(q.cal.toast) && q.cal.dot === 0 && q.cal.kept.length > 10 &&
-      eq(q.trip.marked, ['Waiting', 'Rides', 'Booked', 'Hosting']) && /^🚗 ?⏰ ?12:05 ?PM ?11\/20 ?ORD[^|]*\|Leave home 12:05 PM Friday for Ashwin, O'Hare \(ORD\)$/.test(q.trip.prim) && q.trip.w.length <= SCREEN_MAX && /^🚗11\/20$/.test(q.slot1),
-      'PIA-157 + PIA-159 Mom & Dad from the list, real taps through the real Worker: the card\'s 🚗? (1) → "☐ 🚗 Drive" (2) writes 🚗ashwin-t2.aORD1120 in their own answer; P-rides reads by day (Fri, Drive, ORD 2:35 PM; Mon, Drive, ORD 3:30 PM, each ⏰ range in 12-hour); ⏰\'s long press says "Leave home 12:05 PM: 2:30 drive, at ORD as Ashwin lands, home 5:05 PM"; ↩ in the toast takes it back (1); both runs, then 📅 Phone in the same sheet (1: a rides-….ics, its dot gone, its signature kept); the trip page then reads "🚗 11/20 ⏰ 12:05 PM ORD" with Waiting, Rides, Booked, Hosting marked ("Leave home 12:05 PM Friday for Ashwin, O\'Hare (ORD)"), the card 🚗11/20', q);
-    check(q.link.taps === 2 && q.link.note === '🚗ashwin-t2.aORD1120' && q.link.me === 'momdad-t1' && eq(q.link.marked, ['Waiting', 'Booked', 'Hosting', 'Rides']) && q.link.w.length <= SCREEN_MAX,
-      'PIA-157 Mom & Dad from Ashwin\'s iMessage (their own link): the trip opens with "🚗 Rides" (Waiting, Booked, Hosting and Rides marked: 4, ≤14 ordinary) → (1) → "☐ 🚗 Drive" (2), and the phone is Mom & Dad from then on', q.link);
+      eq(q.trip.marked, ['Rides', 'Hosting']) && /^🚗 ?⏰ ?12:05 ?PM ?11\/20 ?ORD[^|]*\|Leave home 12:05 PM Friday for Ashwin, O'Hare \(ORD\)$/.test(q.trip.prim) && q.trip.w.length <= SCREEN_MAX && /^🚗11\/20$/.test(q.slot1),
+      'PIA-157 + PIA-159 Mom & Dad from the list, real taps through the real Worker: the card\'s 🚗? (1) → "☐ 🚗 Drive" (2) writes 🚗ashwin-t2.aORD1120 in their own answer; P-rides reads by day (Fri, Drive, ORD 2:35 PM; Mon, Drive, ORD 3:30 PM, each ⏰ range in 12-hour); ⏰\'s long press says "Leave home 12:05 PM: 2:30 drive, at ORD as Ashwin lands, home 5:05 PM"; ↩ in the toast takes it back (1); both runs, then 📅 Phone in the same sheet (1: a rides-….ics, its dot gone, its signature kept); the trip page\'s card then reads "🚗 11/20 ⏰ 12:05 PM ORD" with Rides, Hosting marked in the key ("Leave home 12:05 PM Friday for Ashwin, O\'Hare (ORD)"), the card 🚗11/20', q);
+    check(q.link.taps === 2 && q.link.note === '🚗ashwin-t2.aORD1120' && q.link.me === 'momdad-t1' && eq(q.link.marked, ['Rides', 'Hosting']) && q.link.w.length <= SCREEN_MAX,
+      'PIA-157 Mom & Dad from Ashwin\'s iMessage (their own link): the trip opens with "🚗 Rides" (Rides and Hosting marked, ≤14 ordinary) → (1) → "☐ 🚗 Drive" (2), and the phone is Mom & Dad from then on', q.link);
     check(eq(q.org.chips.slice(0, 1), ['aORD1120-ashwin-t2|⚠']) && q.org.w.length <= SCREEN_MAX && q.ask.taps === 1 && q.ask.shared && new RegExp('/i/' + PR + '#m=momdad-t1$').test(q.ask.shared.url) &&
       /^🚗 Can you drive\? Fri 11\/20: pick up Ashwin at O'Hare \(ORD\), lands 2:35 PM \(leave home 12:05 PM, home about 5:05 PM\)\./.test(q.ask.shared.text || '') && (q.ask.shared.text || '').indexOf(KEY) < 0 &&
       noAmPm(q.orgSheet).length > 0 && noAmPm(q.orgSheet).every((w) => w === 'ORD' || DAYW.test(w)) && q.orgSheet.indexOf('ORD') >= 0 && q.orgSheet.length <= POPUP_MAX &&
@@ -3945,6 +3979,7 @@ async function main() {
   ok('counted ' + screensCounted + ' screens and ' + popupsCounted + ' popups');
   check(worst.screen.n <= SCREEN_MAX, 'busiest screen: ' + worst.screen.n + ' words (' + worst.screen.label + ': ' + worst.screen.words + ')');
   check(worst.popup.n <= POPUP_MAX, 'busiest popup: ' + worst.popup.n + ' words (' + worst.popup.label + ': ' + worst.popup.words + ')');
+  check(worst.step.n > 0 && worst.step.n <= STEP_MAX && stepScreens > 0, 'PIA-169 the most step words on one screen: ' + worst.step.n + ' of ' + STEP_MAX + ' (' + worst.step.label + ': ' + worst.step.words + '), on ' + stepScreens + ' trip pages, each inside the path and its card');
   check(worst.marked.n <= LBL3_MAX && markedScreens > 0, 'PIA-154 the most marked label words on one screen: ' + worst.marked.n + ' (' + worst.marked.label + ': ' + worst.marked.words + '), on ' + markedScreens + ' screens with any; each one from the list (' + LBL3_OK.join(', ') + ')');
   check(freezeLog.length >= 10 && freezeLog.every((f) => f.ok),
     'PIA-160 at a 23px root (a larger Text Size) the same words as at the default, as multisets, on ' + freezeLog.length + ' states: P town as Mom & Dad, the organizer and Anjo, P-rides (Mom & Dad, the organizer), P-person, P-pet, P-house, the Map and the Family board',
@@ -3963,11 +3998,11 @@ async function main() {
     const lblKey = (k) => { const m = /^(popup \S+ @\d+) .* › P-label "([^"]*)"(?: #\d+)?$/.exec(k); return m ? m[1] + '|' + m[2] : null; };
     const byLbl = {}; Object.keys(census).forEach((k) => { const l = lblKey(k); if (l && !byLbl[l]) byLbl[l] = k; });
     const at = (k) => (census[k] ? k : lblKey(k) && byLbl[lblKey(k)] ? byLbl[lblKey(k)] : null);
-    const seen = keys.filter((k) => at(k)), moved = seen.filter((k) => at(k) !== k), diff = seen.filter((k) => !(same(census[at(k)].w, fx[k].w) && same(census[at(k)].m, fx[k].m)));
+    const seen = keys.filter((k) => at(k)), moved = seen.filter((k) => at(k) !== k), diff = seen.filter((k) => !(same(census[at(k)].w, fx[k].w) && same(census[at(k)].m, fx[k].m) && same(census[at(k)].s || [], fx[k].s || [])));
     // (every recorded state must be measured again: one the walk no longer reaches is named in the detail and fails the check)
     check(keys.length >= 100 && seen.length === keys.length && !diff.length,
       'PIA-160 the words census: ' + seen.length + ' of the ' + keys.length + ' screens and popups recorded at #159 measured again (' + moved.length + ' long-press labels on another screen of the same phone), each with the same ordinary and marked words (as a multiset: polish moves no word)',
-      diff.slice(0, 12).map((k) => k + ': ' + fx[k].w.concat(fx[k].m).join(' ') + ' → ' + census[at(k)].w.concat(census[at(k)].m).join(' ')).concat(diff.length > 12 ? ['… ' + (diff.length - 12) + ' more'] : [], keys.filter((k) => !at(k)).slice(0, 8).map((k) => 'not measured: ' + k)));
+      diff.slice(0, 12).map((k) => k + ': ' + fx[k].w.concat(fx[k].m, fx[k].s || []).join(' ') + ' → ' + census[at(k)].w.concat(census[at(k)].m, census[at(k)].s || []).join(' ')).concat(diff.length > 12 ? ['… ' + (diff.length - 12) + ' more'] : [], keys.filter((k) => !at(k)).slice(0, 8).map((k) => 'not measured: ' + k)));
   }
   await browser.close();
   return failCount ? 1 : 0;

@@ -82,7 +82,7 @@ const EXPECT = ['S', 'DOCS', 'STAT', 'FAIL', 'PEND', 'WSEQ', 'KEYBAD', 'ST', 're
   // PIA-154 fix pass
   'whoChip', 'personKeys', 'tapKeys',
   // PIA-155
-  'primaryAction', 'removeHeld', 'migInvite', 'priceShown', 'unpricedOf', 'priceWho',
+  'primaryAction', 'nextStep', 'tripPath', 'STEP_MAX', 'recordTripShared', 'removeHeld', 'migInvite', 'priceShown', 'unpricedOf', 'priceWho',
   // PIA-156
   'LEG_GLYPH', 'TK_ON',
   // PIA-157
@@ -1066,9 +1066,10 @@ function norm(doc) {
     check(keys[id] && /^[A-Za-z0-9_-]{32,64}$/.test(keys[id].edit_key) && keys[id].title === '🪔 Diwali in Raleigh' && eq(Object.keys(keys[id]), ['edit_key', 'title', 'created_at']) && keys[DW1].edit_key === KEY,
       'PIA-136 AC1 the edit key is kept on this phone in v1\'s format (and the keys already there are untouched)');
     const me = t.api.meFor(id), meMem = srv.read(id).idea.members.find((x) => x.code === me);
+    await until(() => !!srv.read(id).responses[me]); const inNow = (srv.read(id).responses[me] || {}).status === 'in';
     check(t.api.S.tab === 'trips' && t.api.S.trip === id && !t.api.S.sheet && t.api.listIds().indexOf(id) >= 0 && meMem && meMem.label === '💪 Ashwin' && JSON.parse(t.ls.getItem('pialax_me_profile_v1')).label === '💪 Ashwin' &&
-      t.api.modelOf(id).stage === 'idea' && t.api.modelOf(id).org && Object.keys(srv.read(id).responses).length === 0 && !('draft' in t.api.uiRead()),
-      'PIA-136 AC1 then the trip opens (its organizer view, 💡 Idea, nobody has answered yet), listed, with 🙋 = Ashwin on this phone and as my profile; no draft is left', { trip: t.api.S.trip, me });
+      t.api.modelOf(id).org && inNow && eq(Object.keys(srv.read(id).responses), [me]) && !('draft' in t.api.uiRead()),
+      'PIA-136 AC1 then the trip opens (its organizer view), listed, with 🙋 = Ashwin on this phone and as my profile; PIA-169: whoever makes a trip is In (one /idea/respond right after it, nobody else answered); no draft is left', { trip: t.api.S.trip, me, responses: srv.read(id).responses });
     const nv = t.api.renderTrip(id).html;
     t.api.ACTS.stage({ dataset: { id } });
     const mv = t.api.SHEETS.stage(t.api.S.sheet); t.api.closeSheet();
@@ -1761,8 +1762,8 @@ function norm(doc) {
     check(!/data-k="gf"/.test(before) && !/data-k="gf"/.test(card(mine)) && sh && sh.type === 'face' && sh.p.pre === 'anjo-z5' && /class="tile hint" id="pf-mark"[^>]*data-code="anjo-z5"/.test(h) && t.api.meFor(saved) === '',
       'PIA-137 a trip saved from a list link has no ✈↗ on its card (PIA-154: nor one she has not answered: no ✈↗ before 🔒); opening it, P-face preselects 🗽 Anjo (who this phone is on its other trip) without saving her', { pre: sh && sh.p.pre });
     tap(t, h, 'pickface', { code: 'anjo-z5' });
-    check(t.api.meFor(saved) === 'anjo-z5' && !/data-k="gf"/.test(card(saved)) && /<p class="ansq" id="ansq-[^"]+" data-lbl3>Coming\?<\/p><div class="answers[^"]*" role="group" aria-labelledby="ansq-/.test(t.api.renderTrip(saved).html),
-      'one tap there, and the trip page asks her "Coming?" over In / Maybe / Out (the question labels the row)');
+    check(t.api.meFor(saved) === 'anjo-z5' && !/data-k="gf"/.test(card(saved)) && /<p class="sth" id="step-[^"]+" data-step><span class="stn">Next<\/span> Are you coming\?<\/p><div class="answers[^"]*" role="group" aria-labelledby="step-/.test(t.api.renderTrip(saved).html),
+      'one tap there, and the trip page\'s next-step card asks her "Are you coming?" over In / Maybe / Out (the question labels the row)');
   }
   {
     // AC2 someone not on the list asks to join from P-face: 🙋＋ name and airport, 📣 hands the share sheet the join link only
@@ -1799,9 +1800,9 @@ function norm(doc) {
     const h = screen(t), m0 = t.api.modelOf(id);
     const ans = (v) => (new RegExp('<button class="ans ' + v + '[^"]*"[^>]*>').exec(h) || [''])[0];
     const hostFace = (hh) => { const i = hh.indexOf('data-act="person" data-id="' + id + '" data-code="momdad-k3"', hh.indexOf('id="board-')); return hh.slice(i, hh.indexOf('</button>', i)); };
-    check(m0.me.status === 'host-default' && /<p class="ansq" id="ansq-[^"]+" data-lbl3>Hosting\?<\/p>/.test(h) && /^<button class="ans in"/.test(ans('in')) && /aria-pressed="false"/.test(ans('in')) && !/hostdef|def"/.test(ans('in')) && /aria-pressed="false"/.test(ans('maybe')) && /aria-pressed="false"/.test(ans('out')) &&
+    check(m0.me.status === 'host-default' && /<p class="sth" id="step-[^"]+" data-step><span class="stn">Next<\/span> Are you hosting\?<\/p>/.test(h) && /^<button class="ans in"/.test(ans('in')) && /aria-pressed="false"/.test(ans('in')) && !/hostdef|def"/.test(ans('in')) && /aria-pressed="false"/.test(ans('maybe')) && /aria-pressed="false"/.test(ans('out')) &&
       /class="av s44 st-hostdef"/.test(hostFace(h)) && /<\/svg>In<\/button>/.test(h) && /<\/svg>Maybe<\/button>/.test(h) && /<\/svg>Out<\/button>/.test(h) && /<circle cx="8" cy="8" r="5.6"[^>]*\/><path d="M4 12L12 4"/.test(ans('out') + h.slice(h.indexOf(ans('out')))) && nPosts(t) === n0,
-      'PIA-137 AC3 a host is asked "Hosting?" over In / Maybe / Out, labelled, none pressed (PIA-154: In is an ordinary In; their face\'s dotted ring says the default is not confirmed); Out is ⊘; opening P-stage, P-person and P-face wrote nothing', { status: m0.me.status });
+      'PIA-137 AC3 a host is asked "Are you hosting?" over In / Maybe / Out, labelled, none pressed (PIA-154: In is an ordinary In; their face\'s dotted ring says the default is not confirmed); Out is ⊘; opening P-stage, P-person and P-face wrote nothing', { status: m0.me.status });
     check(m0.headsIn === 3 && m0.heads === 4 && /<span class="hin tn" role="img" aria-label="3 of 4 in" data-lbl="Heads in" data-k="heads">3\/4<\/span>/.test(t.api.renderTrip(id).html), 'the host counts in the heads (PIA-154: the board\'s lead says 3/4: Anjo has not answered)');
     await tap(t, h, 'answer', { v: 'in' }); await tick();
     const h2 = screen(t), r = srv.read(id).responses['momdad-k3'];
@@ -1852,10 +1853,10 @@ function norm(doc) {
     const priced = await boot136({ ls: lsOf([id], { pialax_idea_me_v1: { [id]: 'grandmajosephine-nf' }, pialax_idea_keys_v1: keyOf([id]), pialax_proxy_token: TOKEN, pialax_fares_v2: fares }) });
     act(priced, 'open', { id }); const ph = screen(priced);
     act(guest, 'person', { id, code: 'samlee-sb' }); const gs = sheet(guest), ownGf = (gs.match(/href="https:\/\/www\.google\.com\/travel[^"]*"/g) || []); guest.api.closeSheet();
-    check(gh.indexOf('$') < 0 && !/class="pricerow|class="tot|class="pr/.test(gh) && gfs.length === 0 && ownGf.length === 1 && ownGf[0] === 'href="' + mineGf.replace(/&/g, '&amp;') + '"' && gs.indexOf('$') < 0 &&
+    check(gh.indexOf('$') < 0 && !/class="pricerow|class="tot|class="pr/.test(gh) && gfs.length === 1 && gfs[0] === ownGf[0] && /class="stq" href="[^"]+"[^>]*><span data-step>See flights<\/span>/.test(gh) && ownGf.length === 1 && ownGf[0] === 'href="' + mineGf.replace(/&/g, '&amp;') + '"' && gs.indexOf('$') < 0 &&
       !/class="pr"|class="pr /.test(oh) && /<button class="pricerow" data-act="total" data-id="[^"]+" aria-label="Price Bartholomew Montgomery-Fitzgerald’s, Anastasia Konstantinopoulou’s, Maximilian Oyelaran-Whitfield’s and 2 more flights" data-lbl="Price Bartholomew Montgomery-Fitzgerald’s, Anastasia Konstantinopoulou’s, Maximilian Oyelaran-Whitfield’s and 2 more flights"><span class="chipq w"><span aria-hidden="true" data-k="search">🔍<\/span> Price <span class="uf" data-k="unpriced">🦊🐻🐼\+2<\/span><\/span><\/button>/.test(oh) &&
       !/\$\d|\$—/.test(oh) && /<button class="pricerow"[\s\S]*?<span class="tot[^"]*" data-k="total">\$\d[\s\S]*?<span class="stack"/.test(ph),
-      'PIA-137 AC4 a guest (even one holding the token) sees no price anywhere, and (PIA-154: no ✈↗ before 🔒) no flight link on the trip page, their own in their sheet; the organizer\'s token phone shows no $ until a leg has a cached fare (then its total over the stack of who is priced), and before that (PIA-155) the price row says whose flights are not searched yet, "🔍 Price 🦊🐻🐼+2", named in its label (the way into P-total, whose 🔍N shows the cost), no $— anywhere', { gfs: gfs.length, own: ownGf.length, blk: (/<button class="pricerow[\s\S]*?<\/button>/.exec(oh) || [])[0] });
+      'PIA-137 AC4 a guest (even one holding the token) sees no price anywhere, and no flight link but their own (PIA-169: before 🔒 a quiet "See flights ↗" on the trip page, never Book), the same in their sheet; the organizer\'s token phone shows no $ until a leg has a cached fare (then its total over the stack of who is priced), and before that (PIA-155) the price row says whose flights are not searched yet, "🔍 Price 🦊🐻🐼+2", named in its label (the way into P-total, whose 🔍N shows the cost), no $— anywhere', { gfs: gfs.length, own: ownGf.length, blk: (/<button class="pricerow[\s\S]*?<\/button>/.exec(oh) || [])[0] });
     act(guest, 'person', { id, code: 'bartholomewmontgomeryfitzgera-dj' });
     const s1 = sheet(guest), acts1 = (s1.match(/data-act="[a-z-]+"/g) || []).map((x) => x.slice(10, -1));
     guest.api.closeSheet(); act(guest, 'person', { id, code: 'anastasiakonstantinopoulou-x1' });
@@ -1888,20 +1889,20 @@ function norm(doc) {
       if (before) await before();
       const t = await boot136({ ls: lsOf([id], Object.assign({ pialax_idea_me_v1: me ? { [id]: me } : {} }, key ? { pialax_idea_keys_v1: keyOf([id]) } : {})) });
       act(t, 'open', { id }); if (t.api.S.sheet) t.api.closeSheet();
-      const h = screen(t), prim = (/<div class="split prim">([\s\S]*)<\/div>$/.exec(h) || [])[1] || '';
+      const h = screen(t), prim = (/<div class="split prim">([\s\S]*?)<\/div>/.exec(h) || [])[1] || '';
       const nav = h.slice(0, h.indexOf('<div class="thead">'));
       return { t, h, prim, navShare: /data-act="tshare"/.test(nav) };
     };
     const o1 = await view(free, 'ashwin-p8', true), g0 = await view(free, 'anjo-z5'), hst = await view(home, 'momdad-k3');
     const ans = await view(free, 'anjo-z5', false, async () => { const d = srv.read(free); d.responses['anjo-z5'] = Object.assign(RESP('in'), { member: 'anjo-z5', origin: 'LGA' }); srv.write(d); });
     const ans2 = await view(free, 'ashwin-p8', true);   // (the same trip once Anjo answered: nobody waits)
-    check(/^<button class="btn pri share dot" data-act="tshare" data-id="[^"]+"><span data-k="share"><svg class="shr"[\s\S]*?<\/svg><\/span> Share<\/button>$/.test(o1.prim) && !o1.navShare && !/google\.com\/travel/.test(o1.h) &&
-      ans.prim === '' && !ans.navShare && !/google\.com\/travel/.test(ans.h),
-      'PIA-154 AC6 before the dates are set: Share alone for the organizer while anyone waits (the nav\'s share steps aside for it), nothing for a guest who answered; no ✈↗ before 🔒 on any phone');
+    check(/^<button class="btn pri share dot" data-act="tshare" data-id="[^"]+"><span data-k="share"><svg class="shr"[\s\S]*?<\/svg><\/span> Share<\/button>$/.test(o1.prim) && !o1.navShare && !/> Book /.test(o1.h + ans.h) && /Ask who’s coming<\/p>/.test(o1.h) &&
+      ans.prim === '' && !ans.navShare && /Dates aren’t locked yet<\/p>/.test(ans.h) && /class="achip in"/.test(ans.h) && [o1, ans].every((v) => (v.h.match(/google\.com\/travel/g) || []).length === 1 && /<a class="stq" [^>]*data-k="gf"><span data-step>See flights<\/span>/.test(v.h)),
+      'PIA-154 AC6 before the dates are set: Share alone for the organizer while anyone waits (the nav\'s share steps aside for it), no filled primary for a guest who answered; PIA-169: his card asks who is coming, hers says the dates are not locked yet, beside her ✓ In, each with one quiet "See flights ↗"; no Book before 🔒 on any phone', { o1: o1.h.slice(o1.h.indexOf('class="step"'), o1.h.indexOf('</section>')), ans: ans.h.slice(ans.h.indexOf('class="step"'), ans.h.indexOf('</section>')) });
     check(/^<button class="btn pri" data-act="lockdates" data-id="[^"]+" aria-label="Lock dates"><span data-k="lock" aria-hidden="true">🔒<\/span> <span data-lbl3>Lock dates<\/span><\/button>$/.test(ans2.prim) && ans2.navShare,
       'PIA-154 AC6 once nobody waits (and the plan is dated, ahead, with a place), the organizer\'s primary is 🔒 Lock dates (its words the screen\'s marked label); his share is back in the nav');
-    check(g0.prim === '' && !g0.navShare && hst.prim === '' && !hst.navShare && /data-act="answer"/.test(g0.h) && /Coming\?/.test(g0.h) && /Hosting\?/.test(hst.h),
-      'PIA-137 AC6 a guest who has not answered has no primary (the answer row is the call: "Coming?"); a host has none ("Hosting?"); PIA-154: a guest\'s share is in ⋯ More, not the nav');
+    check(g0.prim === '' && !g0.navShare && hst.prim === '' && !hst.navShare && /data-act="answer"/.test(g0.h) && /Are you coming\?/.test(g0.h) && /Are you hosting\?/.test(hst.h),
+      'PIA-137 AC6 a guest who has not answered has no primary (the answer row is the call: "Are you coming?"); a host has none ("Are you hosting?"); PIA-154: a guest\'s share is in ⋯ More, not the nav');
     const lk = await view(locked, 'anjo-z5', false, async () => { const d = srv.read(locked); d.responses['anjo-z5'] = Object.assign(RESP('in'), { member: 'anjo-z5', origin: 'LGA' }); srv.write(d); });
     check(/^<a class="btn pri" href="https:\/\/www\.google\.com\/travel[^"]*" target="_blank" rel="noopener noreferrer" data-ret="[A-Za-z0-9_-]{22}"[^>]*data-k="gf"><span aria-hidden="true">✈<\/span> Book <span aria-hidden="true">↗<\/span><\/a><button class="btn tkb tkoff" data-act="mybook" data-id="[^"]+" aria-pressed="false" aria-label="I booked" data-lbl="I booked"><span class="tkg" data-k="tkoff" aria-hidden="true">☐<\/span> <span data-lbl3>I booked<\/span><\/button>$/.test(lk.prim),
       'PIA-137 AC6 once the dates are set (🔒): [✈ Book ↗ | 🎫 I booked] (PIA-154: the 🎫 says what it records)');
@@ -1909,7 +1910,7 @@ function norm(doc) {
     await tap(lk.t, lk.h, 'mybook'); await tick();
     const after = screen(lk.t), bp = posts(lk.t, 0).slice(-1)[0];
     check(nPosts(lk.t) - p0 === 1 && bp.path === '/idea/booked' && eq(bp.body, { member: 'anjo-z5', booked: true }) && srv.read(locked).responses['anjo-z5'].booked === true &&
-      /<div class="split prim"><button class="btn pri pulse" data-act="mytimes" data-id="[^"]+" aria-label="Landing time"><span data-k="arrive" aria-hidden="true">🛬<\/span> <span data-lbl3>Landing time<\/span><\/button><\/div>$/.test(after) && !/data-act="mybook"/.test(after) && !/flighty\.com/.test(after),
+      /<div class="split prim"><button class="btn pri pulse" data-act="mytimes" data-id="[^"]+" aria-label="Landing time"><span data-k="arrive" aria-hidden="true">🛬<\/span> <span data-lbl3>Landing time<\/span><\/button><\/div>/.test(after) && !/data-act="mybook"/.test(after) && !/flighty\.com/.test(after),
       'PIA-137 AC6 🎫 marks me booked (one /idea/booked) and the primary becomes 🛬 Landing time (PIA-154: Flighty waits for my travel days)', bp);
     await tap(lk.t, after, 'mytimes');
     const msh = lk.t.api.S.sheet;
@@ -1918,7 +1919,7 @@ function norm(doc) {
     CLOCK = Date.parse('2026-11-05T15:00:00Z');   // the day before my first day: my travel window
     lk.t.api.render(true);
     const trk = screen(lk.t);
-    check(/<div class="split prim"><a class="btn pri" href="https:\/\/www\.flighty\.com\/"[^>]*aria-label="Track flight in Flighty" data-lbl="Track flight"><span data-k="flighty" aria-hidden="true">✈<\/span> <span data-lbl3>Track<\/span> <span aria-hidden="true">↗<\/span><\/a><\/div>$/.test(trk),
+    check(/<div class="split prim"><a class="btn pri" href="https:\/\/www\.flighty\.com\/"[^>]*aria-label="Track flight in Flighty" data-lbl="Track flight"><span data-k="flighty" aria-hidden="true">✈<\/span> <span data-lbl3>Track<\/span> <span aria-hidden="true">↗<\/span><\/a><\/div>/.test(trk),
       'PIA-154 AC6 in my travel days (the day before my first day to my last) the primary is ✈ Track ↗ (Flighty)');
     CLOCK = NOW;
   }
@@ -2405,8 +2406,8 @@ function norm(doc) {
     const t = await boot136({ ls: org138(id) });
     act(t, 'open', { id });
     const h0 = screen(t), row = h0.slice(h0.indexOf('class="daterow"'), h0.indexOf('class="pb"'));
-    check(!/data-act="shift"/.test(h0) && /data-act="dates" data-id="[^"]+" aria-label="Dates 11\/6–11\/9, 3 nights, event day 11\/8, group plan" data-lbl="Dates"><span class="inner">/.test(h0) && !/📌/.test(row) && !/google\.com\/travel/.test(h0),
-      'PIA-138 AC1 / PIA-154 the organizer\'s trip view has no −1 / +1 beside the plan pill (and no 📌 on it); the pill is read out as what it shows ("Dates 11/6–11/9, 3 nights, event day 11/8, group plan"); no ✈↗ before 🔒');
+    check(!/data-act="shift"/.test(h0) && /data-act="dates" data-id="[^"]+" aria-label="Dates 11\/6–11\/9, 3 nights, event day 11\/8, group plan" data-lbl="Dates"><span class="inner">/.test(h0) && !/📌/.test(row) && !/> Book /.test(h0),
+      'PIA-138 AC1 / PIA-154 the organizer\'s trip view has no −1 / +1 beside the plan pill (and no 📌 on it); the pill is read out as what it shows ("Dates 11/6–11/9, 3 nights, event day 11/8, group plan"); no Book before 🔒');
     tap(t, h0, 'dates');
     check(t.api.S.sheet && t.api.S.sheet.type === 'dates' && /data-act="dshift"[^>]*data-v="1"/.test(sheet(t)), 'PIA-154 one tap on the pill opens P-dates, whose shift row moves the plan a day');
     t.api.closeSheet();
@@ -2864,7 +2865,7 @@ function norm(doc) {
   const lock139 = (d) => chosenAt(d, '2026-11-06', '2026-11-09', 'RDU');
   const anjoIn = (extra) => (d) => { d.responses['anjo-z5'] = RESP('in', Object.assign({ member: 'anjo-z5', origin: 'LGA' }, extra || {})); };
   const typed = (t, fid, value, code) => t.api.onTyped({ id: fid, value, dataset: { code: code || '' }, closest: () => null });
-  const prim139 = (h) => (/<div class="split prim">([\s\S]*)<\/div>$/.exec(h) || [])[1] || '';
+  const prim139 = (h) => (/<div class="split prim">([\s\S]*?)<\/div>/.exec(h) || [])[1] || '';
   {
     // AC1 [✈ Book ↗ | 🎫] once the dates are set; back from Google Flights after a Book tap the 🎫 invites the tap once; Flighty after
     const id = seedAs(DWX, (d) => { lock139(d); anjoIn()(d); });
@@ -4502,11 +4503,11 @@ function norm(doc) {
     typed(t, 'tm-arr', '21:40', 'anjo-z5');
     t.api.closeSheet(); await until(() => /🛬21:40/.test(srv.read(id).responses['anjo-z5'].note)); await tick();
     const x2 = srv.read(id).responses['anjo-z5'], h2 = screen(t);
-    check(t.api.modelOf(id).decision === 'proposed' && !/split prim/.test(h0) && !/data-act="mybook"|google\.com\/travel/.test(h0) && !!dec && eq(dec.legs.map((L) => L.date), ['2026-11-05', '2026-11-09']) &&
+    check(t.api.modelOf(id).decision === 'proposed' && !/split prim/.test(h0) && !/data-act="mybook"|> Book /.test(h0) && !!dec && eq(dec.legs.map((L) => L.date), ['2026-11-05', '2026-11-09']) &&
       /<div class="split bk"><a class="btn pri"[^>]*aria-label="Google Flights" data-k="gf">✈↗<\/a><button class="btn tkb tkoff" data-act="mybook"/.test(s0) && pB === 1 && x1.booked === true &&
       /<span class="fld tiny tmf invite"><label for="tm-arr"/.test(s1) && legOf(s1, 0).indexOf('id="tm-arr"') >= 0 && x2.note === '🛬21:40' && x2.available_from === '2026-11-05' && x2.booked &&
       /class="track mybar lab" data-act="flight"[^>]*aria-label="My flight 11\/5–11\/9, outside plan, booked, lands Raleigh \(RDU\) 9:40 PM"/.test(h2),
-      'PIA-151 AC5 on a trip still Asking: her flight section offers [✈ Book ↗ | 🎫 I booked] for exactly her 11/5–11/9 (PIA-154: the trip view has no primary and no ✈↗ before 🔒); 🎫 records her booked in one write, her 🛬 field in its row invites the time, and 21:40 goes as the sheet closes (her own 11/5 and 🎫 kept); then the trip view shows her booked bar with 9:40 PM (PIA-159: 12-hour)', { pB, x2 });
+      'PIA-151 AC5 on a trip still Asking: her flight section offers [✈ Book ↗ | 🎫 I booked] for exactly her 11/5–11/9 (PIA-154: the trip view has no primary and no Book before 🔒); 🎫 records her booked in one write, her 🛬 field in its row invites the time, and 21:40 goes as the sheet closes (her own 11/5 and 🎫 kept); then the trip view shows her booked bar with 9:40 PM (PIA-159: 12-hour)', { pB, x2 });
     // the organizer, before anyone has booked: no 🎫 on the board, one in Anjo's flight section (she has not answered: a confirming tap)
     const id2 = seedAs(DWX), o = await boot136({ ls: org138(id2) });
     act(o, 'open', { id: id2 });
@@ -5036,12 +5037,12 @@ function norm(doc) {
     act(o, 'open', { id: SD });
     const before = /<button class="btn pri share dot" data-act="tshare"/.test(screen(o));
     tap(o, screen(o), 'tshare'); await tick();
-    const after = screen(o), rested = /<button class="btn pri share" data-act="tshare"/.test(after) && !/share dot/.test(after);
+    const after = screen(o), rested = /<button class="btn pri share" data-act="nudge" data-v="remind"[^>]*aria-label="Remind Anjo"/.test(after) && /Waiting on Anjo<\/p>/.test(after) && !/share dot/.test(after);
     const d2 = srv.read(SD); d2.idea.dates.departure = '2026-11-07'; d2.idea.dates.return = '2026-11-10'; srv.write(d2);
     await o.api.refresh(SD); await o.api.refresh(SD); await tick();
     const back = /<button class="btn pri share dot" data-act="tshare"/.test(screen(o));
     check(before && rs.shared.length === 1 && rested && back && o.api.modelOf(SD).waitingAny,
-      'PIA-154 the Share primary\'s dot rests once he has shared (Anjo still waiting: Share stays the primary, calm, for this visit); the plan moving brings the dot back', { before, rested, back });
+      'PIA-154 the Share primary\'s dot rests once he has shared (PIA-169: only Anjo still waiting, so the card says so and its button is "Remind Anjo", her own link); the plan moving brings Share and its dot back', { before, rested, back });
   }
   {
     // the cards: one dot where the card needs this phone's look, the cards the Trips tab counts (my answer awaited, on any phone)
@@ -5261,7 +5262,7 @@ function norm(doc) {
   }
 
   // ═══ PIA-156 ═══
-  section('PIA-156 who is set: a quiet key under the board (✈ Booked, ⏳ Waiting, 🏠 Hosting), its faces and the organizer\'s Remind; ✈ means booked; the booking toggles read as checkboxes');
+  section('PIA-156 + PIA-169 who is set: the path (who stands at Ask, Lock, Book, Go), its next-step card with the organizer\'s Remind, the quiet key (🏠 Hosting); ✈ means booked; the booking toggles read as checkboxes');
   // the key's rows as drawn: the group's name, the word's long press, its glyph and key, its marked word, its faces, +N and Remind
   // (PIA-157: the key's 🚗 Rides row is read apart, rideRowOf; these are the whoSet rows)
   const keyRows = (h) => {
@@ -5277,6 +5278,18 @@ function norm(doc) {
       remName: un((/<button class="ib wkrem"[^>]* aria-label="([^"]*)" data-lbl="([^"]*)">/.exec(r) || []).slice(1).join('|'))
     }));
   };
+  // PIA-169: the path as drawn ("now ask:anjo-z5 lock:ashwin-p8", a done stop with its ✓) and the card (its step, sentence, buttons)
+  const pathOf = (h) => {
+    const i = h.indexOf('<ol class="path"'); if (i < 0) return null;
+    const lis = h.slice(i, h.indexOf('</ol>', i)).split('<li class="pst ').slice(1).map((x) => ({ st: x.slice(0, x.indexOf('"')), k: /data-stop="([a-z]+)"/.exec(x)[1], said: /aria-label="([^"]*)"/.exec(x)[1].replace(/&amp;/g, '&'), who: (x.match(/data-code="[^"]+"/g) || []).map((c) => c.slice(11, -1)), more: (/<span class="more tn">\+(\d+)</.exec(x) || [])[1] || '' }));
+    return { now: lis.filter((x) => x.st === 'now').map((x) => x.k).join(), done: lis.filter((x) => x.st === 'done').map((x) => x.k), at: lis.filter((x) => x.who.length).map((x) => x.k + ':' + x.who.join(',') + (x.more ? '+' + x.more : '')), said: lis.map((x) => x.said) };
+  };
+  const stepOf = (h) => {
+    const i = h.indexOf('<section class="step"'); if (i < 0) return null; const c = h.slice(i, h.indexOf('</section>', i));
+    const rem = /<button class="(btn pri share|stq)" data-act="(nudge|tshare)" data-v="remind" data-id="[^"]+"(?: data-code="([^"]+)")? aria-label="([^"]*)"/.exec(c);
+    return { html: c, k: /data-stepk="([a-z]+)"/.exec(c)[1], said: /<p class="sth"[^>]*>([\s\S]*?)<\/p>/.exec(c)[1].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim(), acts: (c.match(/ data-act="[a-z]+"/g) || []).map((x) => x.slice(11, -1)), rem: rem ? [rem[1] === 'stq' ? 'quiet' : 'main', rem[2], rem[3] || '', rem[4].replace(/&amp;/g, '&')].join('|') : '' };
+  };
+  const stepWords = (h) => { let n = 0; h.replace(/<(p|span)\b[^>]*\sdata-step\b[^>]*>([\s\S]*?)<\/\1>/g, (_, t, w) => { n += w.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').split(/\s+/).filter((x) => /\p{L}/u.test(x)).length; return ''; }); return n; };
   const short = (rs) => (rs || []).map((r) => r.word + '|' + r.faces.join(',') + (r.more ? '+' + r.more : '') + (r.rem ? '|' + r.rem : ''));
   const marked = (h) => { const out = []; String(h).replace(/<[a-z]+\b[^>]*\sdata-lbl3\b[^>]*>([^<]*)</g, (_, w) => { out.push(w.trim()); return ''; }); return out; };
   const words3 = (h) => marked(h).join(' ').split(/\s+/).filter(Boolean).length;
@@ -5290,37 +5303,39 @@ function norm(doc) {
     const org = await boot136({ ls: lsOf([PT, D2], { pialax_idea_keys_v1: keyOf([PT]), pialax_idea_me_v1: { [PT]: 'ashwin-p8', [D2]: 'ashwin-p8' } }), navigator: rs.nav });
     act(org, 'open', { id: PT }); const ho = screen(org), ro = keyRows(ho);
     const at = (s) => ho.indexOf(s);
-    check(eq(short(ro), ['Waiting|anjo-z5|nudge:anjo-z5', 'Booked|ashwin-p8', 'Hosting|momdad-k3']) && eq(ro.map((r) => r.name), ['Not booked yet: Anjo', 'Booked: Ashwin', 'Hosting: Mom & Dad']) &&
-      eq(ro.map((r) => r.lbl), ['Not booked yet', 'Booked', 'Hosting']) && eq(ro.map((r) => r.g + r.k), ['⏳waitbook', '✈booked', '🏠host']) && ro[0].remName === 'Remind Anjo|Remind Anjo' &&
-      at('id="board-') < at('data-act="tokdoor"') && at('data-act="tokdoor"') < at('<div class="wk"') && !/class="pricerow|data-act="paidopen"|data-act="tokdoor"/.test(ho.slice(at('<div class="wk"'))) &&
-      org.api.primaryAction(org.api.modelOf(PT), '2026-10-17') === 'rides' && eq(marked(ho), ['Waiting', 'Booked', 'Hosting', 'Rides']) && !/🎫/.test(ho),
-      'PIA-156 A the owner\'s "P town" on his phone: under the board, after the rows already there (here his 🔑🔍), the key reads ⏳ Waiting 🗽 with Remind (named "Remind Anjo") first, then ✈ Booked 💪 and 🏠 Hosting 🌽; each row a group named "Not booked yet: Anjo", "Booked: Ashwin", "Hosting: Mom & Dad", its word\'s long press saying the same; no 🎫 on the page (PIA-157: his primary is now "🚗 Rides", the 4th marked word, and the key\'s Rides row between Waiting and Booked keeps its glyph alone)', { ro, marked: marked(ho) });
+    const pp = pathOf(ho), pc = stepOf(ho);
+    check(eq(pp.at, ['book:anjo-z5', 'go:ashwin-p8']) && pp.now === 'book' && eq(pp.done, ['ask', 'lock']) && eq(pp.said, ['Ask, done', 'Lock, done', 'Book, now: Anjo', 'Go: Ashwin']) &&
+      pc.k === 'rides' && pc.said === 'Next Who’s driving?' && pc.rem === 'quiet|nudge|anjo-z5|Remind Anjo' && eq(short(ro), ['Hosting|momdad-k3']) && ro[0].name === 'Hosting: Mom & Dad' && ro[0].lbl === 'Hosting' && ro[0].g + ro[0].k === '🏠host' &&
+      at('class="daterow"') < at('<ol class="path"') && at('<ol class="path"') < at('<section class="step"') && at('<section class="step"') < at('id="board-') && at('id="board-') < at('data-act="tokdoor"') && at('data-act="tokdoor"') < at('<div class="wk"') && !/class="pricerow|data-act="paidopen"|data-act="tokdoor"/.test(ho.slice(at('<div class="wk"'))) &&
+      org.api.primaryAction(org.api.modelOf(PT), '2026-10-17') === 'rides' && eq(marked(ho), ['Rides', 'Hosting']) && stepWords(ho) <= org.api.STEP_MAX && !/🎫/.test(ho),
+      'PIA-169 the owner\'s "P town" on his phone: under the dates the path, Ask ✓ Lock ✓, Anjo at Book (now) and him at Go, each stop named with who stands there; then the one next step, "Who’s driving?" with 🚗 Rides and a quiet "Remind Anjo"; the board, his 🔑🔍 and the key (🚗 Rides, 🏠 Hosting 🌽) follow; no 🎫 on the page', { pp, pc, ro, marked: marked(ho), sw: stepWords(ho) });
     // Remind is one tap: Anjo's own link (she is In, so her sheet offers no Share); no key in it; nothing written
-    const p0 = nPosts(org), remD = ctl(keyRows(ho) ? ho.slice(at('<div class="wk"')) : '', 'nudge', { v: 'remind' });
+    const p0 = nPosts(org), remD = ctl(pc.html, 'nudge', { v: 'remind' });
     await org.api.ACTS.nudge({ dataset: remD }); await tick();
     act(org, 'person', { id: PT, code: 'anjo-z5' }); const ajSheet = sheet(org); org.api.closeSheet();
     check(rs.shared.length === 1 && new RegExp('/i/' + PT + '#m=anjo-z5$').test(rs.shared[0].url) && rs.shared[0].url.indexOf(KEY) < 0 && !/#k=|[?&]t=/.test(rs.shared[0].url) && nPosts(org) === p0 && !/data-act="nudge"/.test(ajSheet),
       'PIA-156 A Remind (the organizer\'s phone): one tap shares Anjo\'s own guest link (…/i/<id>#m=anjo-z5, never a key), though she is In and her sheet has no Share; nothing is written', rs.shared);
     // a face in the key opens that person's sheet (the board's own 'person' act)
-    const kf = ctl(ho.slice(at('<div class="wk"')), 'person', { code: 'anjo-z5' }); org.api.ACTS.person({ dataset: kf });
-    const opened = org.api.S.sheet && org.api.S.sheet.type === 'person' && org.api.S.sheet.p.code === 'anjo-z5'; org.api.closeSheet();
+    const kf = ctl(ho.slice(at('<div class="wk"')), 'person', { code: 'momdad-k3' }); org.api.ACTS.person({ dataset: kf });
+    const opened = org.api.S.sheet && org.api.S.sheet.type === 'person' && org.api.S.sheet.p.code === 'momdad-k3'; org.api.closeSheet();
     // the guest (Anjo) and the host (Mom & Dad): the same rows, no Remind; Anjo's screen marks 5 words (I booked + the key's three)
     const g = await boot136({ ls: lsOf([PT], { pialax_idea_me_v1: { [PT]: 'anjo-z5' } }) }); act(g, 'open', { id: PT }); const hg = screen(g);
     const mom = await boot136({ ls: lsOf([PT], { pialax_idea_me_v1: { [PT]: 'momdad-k3' } }) }); act(mom, 'open', { id: PT }); const hm = screen(mom);
     // (PIA-157: Anjo's page marks I booked, Waiting, Rides and Booked (Hosting keeps its glyph: the cap of 5); Mom & Dad's primary is
     // "🚗 Rides", so their key's Rides row has no word and Hosting keeps its)
-    check(opened && eq(short(keyRows(hg)), ['Waiting|anjo-z5', 'Booked|ashwin-p8', '|momdad-k3']) && eq(short(keyRows(hm)), ['Waiting|anjo-z5', 'Booked|ashwin-p8', 'Hosting|momdad-k3']) && !/wkrem/.test(hg + hm) &&
-      eq(marked(hg), ['Waiting', 'Rides', 'Booked', 'I booked']) && words3(hg) === 5 && /<span class="tkg" data-k="tkoff" aria-hidden="true">☐<\/span> <span data-lbl3>I booked<\/span>/.test(hg) &&
-      eq(marked(hm), ['Waiting', 'Booked', 'Hosting', 'Rides']),
-      'PIA-156 A a face in the key opens their sheet; Anjo\'s and Mom & Dad\'s phones show the same rows with no Remind (guests share nothing from the key); Anjo\'s trip page marks 5 words, "☐ I booked" and the key\'s Waiting, Rides (PIA-157) and Booked, its Hosting row glyph-only (the cap)', { g: short(keyRows(hg)), m: marked(hg), mom: marked(hm) });
+    const cg = stepOf(hg), cm = stepOf(hm);
+    check(opened && eq(pathOf(hg), pp) && eq(pathOf(hm), pp) && !/data-k="remind"/.test(hg + hm) && cg.k === 'book' && cg.said === 'Next Dates are set' && cm.k === 'rides' && cm.said === 'Next Who’s driving?' &&
+      eq(short(keyRows(hg)), ['Hosting|momdad-k3']) && eq(short(keyRows(hm)), ['Hosting|momdad-k3']) && eq(marked(hg), ['I booked', 'Rides', 'Hosting']) && words3(hg) === 4 && /<span class="tkg" data-k="tkoff" aria-hidden="true">☐<\/span> <span data-lbl3>I booked<\/span>/.test(hg) &&
+      eq(marked(hm), ['Rides', 'Hosting']),
+      'PIA-169 the same path on every phone, each its own next step: Anjo "Dates are set" with Book ↗ and ☐ I booked, Mom & Dad "Who’s driving?"; no Remind but the organizer\'s; a face in the key opens their sheet', { cg: cg.said, cm: cm.said, g: short(keyRows(hg)), m: marked(hg), mom: marked(hm) });
     // ✈ is booked wherever a face carries the mark: the board, the Family board, his sheet's 72px face; no 🎫 left on any of them
     const fh = org.api.renderFamily().html; act(org, 'person', { id: PT, code: 'ashwin-p8' }); const ash = sheet(org); org.api.closeSheet();
     const boardFace = (ho.slice(at('id="board-'), at('<div class="wk"')).match(/data-code="ashwin-p8"[^>]*>[\s\S]*?<\/button>/) || [''])[0];
     check(/<span class="bd"><span data-k="booked">✈<\/span><\/span>/.test(boardFace) && /data-k="booked">✈</.test(fh) && /data-k="booked">✈</.test(ash) && !/🎫/.test(fh + ash + hg + hm) &&
-      org.api.LEGEND.booked[0] === '✈' && org.api.LEGEND.booked[1] === 'Booked' && org.api.LEGEND.waitans[0] === '⏳' && org.api.LEGEND.waitans[1] === 'No answer yet' &&
+      org.api.LEGEND.booked[0] === '✈' && org.api.LEGEND.booked[1] === 'Booked' && !org.api.LEGEND.waitans &&
       org.api.LEGEND.waitbook[0] === '⏳' && org.api.LEGEND.waitbook[1] === 'Not booked yet' && org.api.LEGEND.remind[1] === 'Remind' && org.api.LEGEND.host[0] === '🏠' &&
       org.api.LEGEND.tkoff[0] === '☐' && org.api.LEGEND.tkon[0] === '☑' + String.fromCharCode(0xFE0E) && !org.api.LEGEND.mybook && !org.api.LEGEND.waiton,
-      'PIA-156 B ✈ is the booked badge in the same place on the board, the Family board and his sheet; ⓘ\'s key says ✈ Booked, ⏳ No answer yet / Not booked yet (by stage), the Remind, 🏠 Host, ☐ Not booked, ☑ Booked (☑ in text presentation, U+FE0E); no 🎫 anywhere drawn',
+      'PIA-156 B ✈ is the booked badge in the same place on the board, the Family board and his sheet; ⓘ\'s key says ✈ Booked, ⏳ Not booked yet (P-rides), the Remind, 🏠 Host, ☐ Not booked, ☑ Booked (☑ in text presentation, U+FE0E); no 🎫 anywhere drawn',
       { boardFace: boardFace.slice(0, 400), fam: (/[^>]{0,80}data-k="booked">[^<]*</.exec(fh) || [''])[0], ash: (/[^>]{0,80}data-k="booked">[^<]*</.exec(ash) || [''])[0] });
   }
   {
@@ -5331,14 +5346,15 @@ function norm(doc) {
     // (his token phone: the price row is there before 🔒, and keeps its place right under the board, the key after it)
     const o = await boot136({ ls: lsOf([ASK, SEV], { pialax_idea_keys_v1: keyOf([ASK, SEV]), pialax_idea_me_v1: { [ASK]: 'ashwin-p8', [SEV]: 'ashwin-p8' }, pialax_proxy_token: TOKEN }), navigator: rs.nav });
     act(o, 'open', { id: ASK }); const ha = screen(o), ra = keyRows(ha), ia = (s) => ha.indexOf(s);
-    await o.api.ACTS.nudge({ dataset: ctl(ha.slice(ha.indexOf('<div class="wk"')), 'nudge', { v: 'remind' }) || {} }); await tick();
-    act(o, 'back'); act(o, 'open', { id: SEV }); const hs = screen(o), rsv = keyRows(hs);
-    check(o.api.primaryAction(o.api.modelOf(ASK), '2026-10-17') === 'share' && eq(short(ra), ['Waiting|anjo-z5|nudge:anjo-z5', 'Hosting|momdad-k3']) && eq(ra.map((r) => r.name), ['No answer yet: Anjo', 'Hosting: Mom & Dad']) && ra[0].lbl === 'No answer yet' &&
-      ra[0].k === 'waitans' && ra[0].remName === 'Remind Anjo|Remind Anjo' &&
-      ia('id="board-') < ia('class="pricerow"') && ia('class="pricerow"') < ia('<div class="wk"') && ia('<div class="wk"') < ia('class="split prim"') &&
+    const c0 = stepOf(ha); o.api.recordTripShared(ASK, o.api.modelOf(ASK).planHash); o.api.render(true); const hr = screen(o), c1 = stepOf(hr);
+    await o.api.ACTS.nudge({ dataset: ctl(c1.html, 'nudge', { v: 'remind' }) || {} }); await tick();
+    act(o, 'back'); act(o, 'open', { id: SEV }); const hs = screen(o), cs = stepOf(hs);
+    check(o.api.primaryAction(o.api.modelOf(ASK), '2026-10-17') === 'share' && eq(pathOf(ha).at, ['ask:anjo-z5', 'lock:ashwin-p8']) && pathOf(ha).now === 'ask' && eq(short(ra), ['Hosting|momdad-k3']) &&
+      c0.said === 'Next Ask who’s coming' && eq(c0.acts, ['tshare']) && !c0.rem && c1.said === 'Next Waiting on Anjo' && c1.rem === 'main|nudge|anjo-z5|Remind Anjo' && eq(c1.acts, ['nudge']) &&
+      ia('class="split prim"') < ia('id="board-') && ia('id="board-') < ia('class="pricerow"') && ia('class="pricerow"') < ia('<div class="wk"') &&
       o.api.modelOf(ASK).members.find((x) => x.code === 'momdad-k3').status === 'host-default' && rs.shared.length === 1 && new RegExp('/i/' + ASK + '#m=anjo-z5$').test(rs.shared[0].url) &&
-      eq(short(rsv), ['Waiting|momdad-k3,anjo-z5']) && /class="btn pri share/.test(hs) && marked(ha).length === 2,
-      'PIA-156 A before 🔒: ⏳ Waiting is who has not answered ("No answer yet: Anjo"), Mom & Dad\'s unconfirmed default is 🏠 Hosting; the organizer\'s price row keeps its place under the board, the key after it and above the primary; Remind ("Remind Anjo") beside one waiting is her nudge (her own link); with two waiting, the primary already is the trip\'s Share, so the key adds no second one', { ra: short(ra), rsv: short(rsv), shared: rs.shared, order: [ia('id="board-'), ia('class="pricerow"'), ia('<div class="wk"'), ia('class="split prim"')] });
+      eq(pathOf(hs).at, ['ask:momdad-k3,anjo-z5', 'lock:ashwin-p8']) && /class="btn pri share/.test(hs) && !cs.rem && marked(ha).length === 1,
+      'PIA-169 before 🔒: who has not answered stands at Ask (never a host: Mom & Dad\'s unconfirmed default is 🏠 Hosting), who has at Lock; the organizer\'s card says "Ask who’s coming" with Share until he shared these dates, then "Waiting on Anjo" with "Remind Anjo" (her own link); with two waiting it stays the trip\'s Share', { at: pathOf(ha), c0: c0.said, c1: [c1.said, c1.rem], sev: pathOf(hs).at, shared: rs.shared });
   }
   {
     // several waiting to book once 🔒: Remind is the trip's guest share (tshare), one tap, no #m=; Maybe waits too; Out is in no row
@@ -5346,23 +5362,24 @@ function norm(doc) {
     const MX = seedAs(DWX, (d) => { chosenAt(d, '2026-11-06', '2026-11-09', 'RDU'); d.responses['momdad-k3'].status = 'out'; d.responses['anjo-z5'] = Object.assign(RESP('maybe'), { member: 'anjo-z5', origin: 'LGA' }); });
     const rs = recShare(), o = await boot136({ ls: lsOf([L3, MX], { pialax_idea_keys_v1: keyOf([L3, MX]), pialax_idea_me_v1: { [L3]: 'ashwin-p8', [MX]: 'ashwin-p8' } }), navigator: rs.nav });
     act(o, 'open', { id: L3 }); const h3 = screen(o), r3 = keyRows(h3), p0 = nPosts(o);
-    await o.api.ACTS.tshare({ dataset: ctl(h3.slice(h3.indexOf('<div class="wk"')), 'tshare') || {} }); await tick();
+    const c3 = stepOf(h3); await o.api.ACTS.tshare({ dataset: ctl(c3.html, 'tshare') || {} }); await tick();
     act(o, 'back'); act(o, 'open', { id: MX }); const hx = screen(o), rx = keyRows(hx);
-    check(o.api.primaryAction(o.api.modelOf(L3), '2026-10-17') === 'book' && eq(short(r3), ['Waiting|momdad-k3,ashwin-p8,anjo-z5|tshare']) && r3[0].name === 'Not booked yet: Mom & Dad, Ashwin and Anjo' &&
-      rs.shared.length === 1 && new RegExp('/i/' + L3 + '$').test(rs.shared[0].url) && nPosts(o) === p0 && eq(marked(h3), ['Waiting', 'I booked']) &&
-      eq(short(rx), ['Waiting|ashwin-p8,anjo-z5|nudge:anjo-z5']) && !/momdad-k3/.test(hx.slice(hx.indexOf('<div class="wk"'), hx.indexOf('</div></div>', hx.indexOf('<div class="wk"')))),
-      'PIA-156 A once 🔒 with three to book (me among them): Remind is the trip\'s guest share in one tap (no #m=, nothing written); a Maybe waits to book too, someone Out is in no row (Remind is then Anjo\'s own link: she is the one besides me)', { r3: short(r3), rx: short(rx), shared: rs.shared });
+    const cx = stepOf(hx);
+    check(o.api.primaryAction(o.api.modelOf(L3), '2026-10-17') === 'book' && eq(pathOf(h3).at, ['book:momdad-k3,ashwin-p8,anjo-z5']) && c3.k === 'book' && c3.rem === 'quiet|tshare||Remind' && !r3 && !rx &&
+      rs.shared.length === 1 && new RegExp('/i/' + L3 + '$').test(rs.shared[0].url) && nPosts(o) === p0 && eq(marked(h3), ['I booked']) &&
+      eq(pathOf(hx).at, ['book:ashwin-p8,anjo-z5']) && cx.rem === 'quiet|nudge|anjo-z5|Remind Anjo',
+      'PIA-169 once 🔒 with three to book (me among them): all at Book; my card is Book ↗, with a quiet Remind that is the trip\'s guest share in one tap (no #m=, nothing written); a Maybe stands at Book too, someone Out nowhere (Remind is then Anjo\'s own link)', { at: pathOf(h3).at, c3: c3.rem, x: pathOf(hx).at, cx: cx.rem, shared: rs.shared });
   }
   {
     // the 8-member trip at a place none of them lives, 🔒, nobody booked: as many faces as the row holds at 360px, then +N
-    const E8 = seedAs(M8X, (d) => { d.idea.destination = { city: 'New Orleans', airport: 'MSY' }; Object.keys(d.responses).forEach((c) => { d.responses[c].status = 'in'; d.responses[c].booked = false; }); chosenAt(d, '2026-12-11', '2026-12-14', 'MSY'); });
+    const E8 = seedAs(M8X, (d) => { d.idea.destination = { city: 'New Orleans', airport: 'MSY' }; d.responses['grandmajosephine-nf'] = Object.assign(RESP('in'), { member: 'grandmajosephine-nf' }); Object.keys(d.responses).forEach((c) => { d.responses[c].status = 'in'; d.responses[c].booked = false; }); chosenAt(d, '2026-12-11', '2026-12-14', 'MSY'); });
     const o = await boot136({ ls: lsOf([E8], { pialax_idea_keys_v1: keyOf([E8]), pialax_idea_me_v1: { [E8]: 'grandmajosephine-nf' } }) });
     const g = await boot136({ ls: lsOf([E8], { pialax_idea_me_v1: { [E8]: 'bartholomewmontgomeryfitzgera-dj' } }) });
     act(o, 'open', { id: E8 }); act(g, 'open', { id: E8 });
     const ho = screen(o), hg = screen(g), ro = keyRows(ho), rg = keyRows(hg), m = o.api.modelOf(E8);
-    check(m.members.length === 8 && ro.length === 1 && ro[0].faces.length === 4 && ro[0].more === '4' && ro[0].rem === 'tshare' && rg[0].faces.length === 5 && rg[0].more === '3' && !rg[0].rem &&
-      ro[0].name === 'Not booked yet: ' + m.members.slice(0, 7).map((x) => x.short || x.one).join(', ') + ' and ' + (m.members[7].short || m.members[7].one) && eq(ro[0].faces, m.members.slice(0, 4).map((x) => x.code)),
-      'PIA-156 A the 8-member trip (🔒, nobody booked, no host): the organizer\'s Waiting row holds 4 faces, +4 and Remind at 360px (5 and +3 on a guest\'s phone, with no Remind); the row\'s name says all eight', { ro: short(ro), rg: short(rg), name: ro[0].name });
+    const p8 = pathOf(ho), names8 = m.members.slice(0, 7).map((x) => x.short || x.one).join(', ') + ' and ' + (m.members[7].short || m.members[7].one);
+    check(m.members.length === 8 && !ro && !rg && eq(p8.at, ['book:' + m.members.slice(0, 2).map((x) => x.code).join(',') + '+6']) && p8.said[2] === 'Book, now: ' + names8 && eq(pathOf(hg), p8) && stepOf(ho).rem === 'quiet|tshare||Remind' && !stepOf(hg).rem,
+      'PIA-169 the 8-member trip (🔒, nobody booked, no host): two faces and +6 at Book, its spoken name saying all eight; the organizer\'s quiet Remind, none on a guest\'s phone', { p8, c: stepOf(ho).rem });
   }
   {
     // no key on a paid, removed or past trip; the family's v1 Thanksgiving shows 🏠 Hosting; a host who has not confirmed stays Hosting
@@ -5371,22 +5388,51 @@ function norm(doc) {
     const TG = seedAs(TGX), ids = [PD, DR, PS, TG];
     const o = await boot136({ ls: lsOf(ids, { pialax_idea_keys_v1: keyOf(ids), pialax_idea_me_v1: { [PD]: 'ashwin-p8', [DR]: 'ashwin-p8', [PS]: 'ashwin-p8', [TG]: 'LAX' } }) });
     // (each trip page drew: its board is there, and no key under it)
-    const none = [PD, DR, PS].map((id) => { act(o, 'open', { id }); if (o.api.S.sheet) o.api.closeSheet(); const h = screen(o); act(o, 'back'); return h.indexOf('id="board-' + id + '"') >= 0 && h.indexOf('class="wk"') < 0; });
+    const none = [PD, DR, PS].map((id) => { act(o, 'open', { id }); if (o.api.S.sheet) o.api.closeSheet(); const h = screen(o); act(o, 'back'); return h.indexOf('id="board-' + id + '"') >= 0 && h.indexOf('class="wk"') < 0 && (id === PD ? pathOf(h).now === 'go' : pathOf(h) === null) && stepOf(h) === null; });
     const mom = await boot136({ ls: lsOf([TG], { pialax_idea_me_v1: { [TG]: 'PIA' } }) }); act(mom, 'open', { id: TG }); const hm = screen(mom);
     act(o, 'open', { id: TG }); const hv = screen(o);
     check(none.every(Boolean) && eq(short(keyRows(hv)), ['Hosting|PIA']) && eq(short(keyRows(hm)), ['Hosting|PIA']) && keyRows(hm)[0].name === 'Hosting: Mom & Dad' && o.api.modelOf(TG).legacy &&
-      eq(marked(hm), ['Hosting?', 'Hosting']),
-      'PIA-156 A no key on a paid, removed or past trip; the family\'s v1 Thanksgiving (both travelers answered, its v1 choice not a 🔒) reads 🏠 Hosting Mom & Dad on his phone and on Mom\'s, under "Hosting?" there', { none, v1: short(keyRows(hv)), mom: marked(hm) });
+      eq(marked(hm), ['Hosting']) && stepOf(hm).said === 'Next Are you hosting?' && eq(stepOf(hm).acts, ['answer', 'answer', 'answer']),
+      'PIA-156 A no key and no card on a paid, removed or past trip (PIA-169: a paid one keeps its path, everyone at Go); the family\'s v1 Thanksgiving (both travelers answered, its v1 choice not a 🔒) reads 🏠 Hosting Mom & Dad on his phone and on Mom\'s, under "Are you hosting?" there', { none, v1: short(keyRows(hv)), mom: marked(hm) });
   }
   {
-    // the busiest marked state: the organizer is a host who has not confirmed ("Hosting?"), the dates are not 🔒 but someone booked
-    // early, and Lock dates is his primary: the key keeps 2 words (Booked, Waiting), and 🏠 alone (named, long-pressed) — 5 in all
+    // the organizer is a host who has not confirmed, the dates are not 🔒 but someone booked early: their answer is asked first
     const BZ = seedAs(DWX, (d) => { atPeoria(d); d.responses['ashwin-p8'].booked = true; d.responses['anjo-z5'] = Object.assign(RESP('in'), { member: 'anjo-z5', origin: 'LGA' }); });
     const o = await boot136({ ls: lsOf([BZ], { pialax_idea_keys_v1: keyOf([BZ]), pialax_idea_me_v1: { [BZ]: 'momdad-k3' } }) });
     act(o, 'open', { id: BZ }); const h = screen(o), r = keyRows(h);
-    check(o.api.primaryAction(o.api.modelOf(BZ), '2026-10-17') === 'lock' && eq(r.map((x) => x.word), ['Waiting', 'Booked', '']) && r[2].name === 'Hosting: Mom & Dad' && r[2].lbl === 'Hosting' && r[2].g === '🏠' &&
-      eq(marked(h), ['Hosting?', 'Waiting', 'Booked', 'Lock dates']) && words3(h) === 5 && r[0].rem === 'nudge:anjo-z5',
-      'PIA-156 C the most a trip page marks: "Hosting?" (his own unconfirmed host answer), "Lock dates" and the key\'s Waiting and Booked are 5; the third row keeps 🏠 with its faces, named "Hosting: Mom & Dad" (its word left out: never over 5)', { words: marked(h), rows: short(r) });
+    const cz = stepOf(h);
+    check(o.api.primaryAction(o.api.modelOf(BZ), '2026-10-17') === 'lock' && cz.k === 'answer' && cz.said === 'Next Are you hosting?' && eq(cz.acts, ['answer', 'answer', 'answer']) && eq(pathOf(h).at, ['lock:anjo-z5', 'go:ashwin-p8']) && pathOf(h).now === 'lock' &&
+      r.length === 1 && r[0].name === 'Hosting: Mom & Dad' && r[0].word === 'Hosting' && eq(marked(h), ['Hosting']) && /<div class="nav">[\s\S]*?data-act="tshare"/.test(h),
+      'PIA-169 one call at a time: an organizer who hosts and has not confirmed is asked "Are you hosting?" before anything else (Lock dates comes once they answer), Share stays in the nav; Ashwin, booked before the 🔒, already stands at Go', { cz: cz && [cz.said, cz.acts], at: pathOf(h), words: marked(h), rows: short(r) });
+  }
+  {
+    // PIA-169: every other card, on the phone that sees it: its sentence, its controls, its words within STEP_MAX (a lead gives way first)
+    const inAll = (d) => { ['ashwin-p8', 'anjo-z5'].forEach((c) => { d.responses[c] = Object.assign(RESP('in'), { member: c }); }); d.responses['momdad-k3'] = Object.assign(RESP('in'), { member: 'momdad-k3' }); };
+    const see = async (f, me, org) => { const id = seedAs(DWX, f), t = await boot136({ ls: lsOf([id], Object.assign(org ? { pialax_idea_keys_v1: keyOf([id]) } : {}, me ? { pialax_idea_me_v1: { [id]: me } } : {})) }); act(t, 'open', { id }); const h = screen(t), c = stepOf(h); return { k: c && c.k, said: c ? c.said : '', acts: c ? c.acts : [], fly: !!c && /class="stq" href="https:\/\/www\.google\.com\/travel/.test(c.html), n: stepWords(h), max: t.api.STEP_MAX }; };
+    const undated = (d) => { inAll(d); d.idea.dates.departure = d.idea.dates.return = ''; }, noPlace = (d) => { inAll(d); d.idea.destination = { city: '', airport: '' }; };
+    const solo = (d) => { inAll(d); d.idea.members = d.idea.members.filter((x) => x.code === 'ashwin-p8'); d.responses = { 'ashwin-p8': d.responses['ashwin-p8'] }; };
+    const all = (d) => { inAll(d); chosenAt(d, '2026-11-06', '2026-11-09', 'RDU'); Object.keys(d.responses).forEach((c) => { d.responses[c].booked = true; d.responses[c].note = '🛬10:00 🛫17:00'; }); };
+    const got = {
+      face: await see(inAll, '', false), dates: await see(undated, 'ashwin-p8', true), begun: await see((d) => { inAll(d); d.idea.dates.departure = '2026-10-10'; d.idea.dates.return = '2026-10-20'; }, 'ashwin-p8', true), place: await see(noPlace, 'ashwin-p8', true),
+      solo: await see(solo, 'ashwin-p8', true), lock: await see(inAll, 'ashwin-p8', true), open: await see(inAll, 'anjo-z5', false), openUndated: await see(undated, 'anjo-z5', false),
+      wait: await see((d) => { inAll(d); delete d.responses['ashwin-p8']; }, 'anjo-z5', false), waitLong: await see((d) => { inAll(d); delete d.responses['momdad-k3']; }, 'anjo-z5', false),
+      waitTwo: await see((d) => { inAll(d); delete d.responses['momdad-k3']; delete d.responses['ashwin-p8']; }, 'anjo-z5', false), set: await see(all, 'anjo-z5', false),
+      outs: await see((d) => { inAll(d); d.responses['anjo-z5'].status = 'out'; }, 'anjo-z5', false) };
+    const line = (x) => x.k + '|' + x.said + '|' + x.acts.join() + (x.fly ? '|fly' : ''), want = {
+      face: 'face|Next Which one are you?|face', dates: 'dates|Next Pick the dates|dates', begun: 'dates|Next Pick new dates|dates', place: 'place|Next Where to?|etitle', solo: 'lock|Next Dates look good?|lockdates|fly', lock: 'lock|Next Everyone answered|lockdates|fly',
+      open: 'open|Next Dates aren’t locked yet||fly', openUndated: 'open|Next You’re in. No dates yet|', wait: 'wait|Next You’re in. Waiting on Ashwin||fly', waitLong: 'wait|Next Waiting on Mom & Dad||fly', waitTwo: 'wait|Next You’re in. Waiting on 2||fly', set: 'set|You’re all set|', outs: 'null||' };
+    const off = Object.keys(want).filter((k) => line(got[k]) !== want[k] || got[k].n > got[k].max);
+    check(off.length === 0, 'PIA-169 every other card on the phone that sees it: "Which one are you?" (👋), "Pick the dates" / "Pick new dates" (🗓), "Where to?" (📍), "Dates look good?" for a trip of one, "Everyone answered" (🔒), and for a guest who is In "Dates aren’t locked yet", "You’re in. No dates yet" / "Waiting on Ashwin" / "Waiting on 2" (the lead gives way when the words run out: "Waiting on Mom & Dad"), "See flights ↗" wherever there are days to fly; "You’re all set"; none for someone Out; ≤12 step words each', off.map((k) => k + ': ' + line(got[k]) + ' (' + got[k].n + ')'));
+  }
+  {
+    // PIA-169: the maker's own In did not land (offline right after Create): the trip is there, and its card asks them
+    const t = await boot136({ ls: lsOf([]) }), p0 = nPosts(t); srv.failOn = '/idea/respond';
+    const made = await t.api.createTrip({ emoji: '🎉', name: 'New Years', dest: { airport: 'MIA' }, dates: { departure: '2026-12-30', return: '2027-01-03' }, members: [{ name: 'Ashwin', face: '💪', airport: 'LAX', heads: 1 }, { name: 'Leo', face: '🦊', airport: 'JFK', heads: 1 }] }, { me: 0 });
+    await until(() => srv.failOn === null); await tick(); await tick(); const id = made.id; act(t, 'open', { id }); const h = screen(t), c = stepOf(h);
+    const failed = made.ok && eq(Object.keys(srv.read(id).responses), []) && c.k === 'answer' && c.said === 'Next Are you coming?' && eq(pathOf(h).at, ['ask:' + made.code + ',' + srv.read(id).idea.members[1].code]);
+    act(t, 'answer', ctl(c.html, 'answer', { v: 'in' })); await until(() => (srv.read(id).responses[made.code] || {}).status === 'in'); await tick(); const h2 = screen(t);
+    check(failed && stepOf(h2).said === 'Next Ask who’s coming' && pathOf(h2).at[1] === 'lock:' + made.code && nPosts(t) - p0 === 3,
+      'PIA-169 the maker\'s own In that did not land costs nothing: the trip is made and listed, the card asks "Are you coming?", one tap answers it, and the card moves on to "Ask who’s coming"', { made, card: c && c.said, at: pathOf(h) && pathOf(h).at, after: stepOf(h2) && stepOf(h2).said, posts: nPosts(t) - p0 });
   }
   {
     // the booking toggles as checkboxes, through the real Worker: the same writes as before (mybook / unbook / the organizer's booked)
@@ -5438,15 +5484,15 @@ function norm(doc) {
     act(org, 'open', { id: PT }); act(mom, 'open', { id: PT }); act(anj, 'open', { id: PT }); act(nob, 'open', { id: PT }); if (nob.api.S.sheet) nob.api.closeSheet();
     const ho = screen(org), hm = screen(mom), ha = screen(anj), hn = screen(nob), ro = rowOf(ho), rm = rowOf(hm), ra = rowOf(ha), rn = rowOf(hn);
     const chips = (r) => (r.match(/<button class="rk[ "][^>]*data-act="rides"[^>]*data-v="([^"]+)"/g) || []).map((s) => /data-v="([^"]+)"/.exec(s)[1]);
-    const order = (h) => ['<div class="wkr" role="group" aria-label="Not booked yet', '<div class="wkr wkride"', 'aria-label="Booked:', 'aria-label="Hosting:'].map((s) => h.indexOf(s));
+    const order = (h) => ['<section class="step"', '<div class="wkr wkride"', 'aria-label="Hosting:'].map((s) => h.indexOf(s));
     check(org.api.primaryAction(org.api.modelOf(PT), '2026-10-17') === 'rides' && mom.api.primaryAction(mom.api.modelOf(PT), '2026-10-17') === 'rides' && anj.api.primaryAction(anj.api.modelOf(PT), '2026-10-17') === 'book' &&
       /<button class="btn pri" data-act="rides" data-id="[^"]+" aria-label="Rides"><span data-k="drive" aria-hidden="true">🚗<\/span> <span data-lbl3>Rides<\/span><\/button>/.test(ho) && /data-act="rides"[^>]*aria-label="Rides"[^>]*><span data-k="drive"[^>]*>🚗<\/span> <span data-lbl3>Rides/.test(hm) &&
-      eq(marked(ho), ['Waiting', 'Booked', 'Hosting', 'Rides']) && eq(marked(hm), ['Hosting?', 'Waiting', 'Booked', 'Hosting', 'Rides']) && eq(marked(ha), ['Waiting', 'Rides', 'Booked', 'I booked']) &&
+      eq(marked(ho), ['Rides', 'Hosting']) && eq(marked(hm), ['Rides', 'Hosting']) && /Are you hosting\?/.test(hm) && eq(marked(ha), ['I booked', 'Rides', 'Hosting']) &&
       !/data-lbl3>Rides/.test(ro) && /data-lbl3>Rides/.test(ra) && order(ho).every((v, i, a) => v > 0 && (!i || v > a[i - 1])) && order(ha).every((v, i, a) => v > 0 && (!i || v > a[i - 1])) &&
       eq(chips(ro), ['aORD1120-ashwin-p8']) && /<span class="wkn tn" role="img" aria-label="1 more ride" data-lbl="1 more ride">\+1<\/span>/.test(ro) && !/<button[^>]*class="wkn/.test(ro) && eq(chips(rm), ['aORD1120-ashwin-p8', 'dORD1130-ashwin-p8']) &&
       /aria-label="Rides: Ashwin no driver yet"/.test(ro) && /aria-label="Lands O&#39;Hare \(ORD\) Fri 11\/20 at 2:35 PM, Ashwin, no driver yet"/.test(ro) && /<span class="rkg" data-k="arrive" aria-hidden="true">🛬<\/span><span class="tn">11\/20<\/span><span class="rkf" aria-hidden="true" data-pic>💪<\/span>/.test(ro) &&
       /data-act="nudge" data-v="ride"[^>]*data-code="momdad-k3" aria-label="Ask Mom &amp; Dad"/.test(ro) && !/data-act="nudge"|data-act="tshare"/.test(rm + ra + rn) && !!rn && /data-act="rides"/.test(rn),
-      'PIA-157 A the key\'s 🚗 Rides row, after ⏳ Waiting and before ✈ Booked / 🏠 Hosting, on every phone: the organizer and Mom & Dad (a candidate host) get "🚗 Rides" as their primary (its word, so the row keeps its glyph alone: 4 marked words); Anjo keeps Book and the row its word (Waiting, Rides, Booked; Hosting drops to its glyph: 5); open runs as dashed chips (🛬 11/20 💪, said in full: PIA-159 "Lands O\'Hare (ORD) Fri 11/20 at 2:35 PM") as many as fit at 360 (the organizer\'s Ask beside them: 1 and +1; Mom & Dad 2), and only the organizer\'s row ends in Ask (one candidate: "Ask Mom & Dad", her own link)',
+      'PIA-157 A the key\'s 🚗 Rides row, before 🏠 Hosting, on every phone: the organizer and Mom & Dad (a candidate host) get "🚗 Rides" in their card (its word, so the row keeps its glyph alone; PIA-169: Mom & Dad, not confirmed yet, are asked "Are you hosting?" above it); Anjo keeps Book and the row its word; open runs as dashed chips (🛬 11/20 💪, said in full: PIA-159 "Lands O\'Hare (ORD) Fri 11/20 at 2:35 PM") as many as fit at 360 (the organizer\'s Ask beside them: 1 and +1; Mom & Dad 2), and only the organizer\'s row ends in Ask (one candidate: "Ask Mom & Dad", her own link)',
       { ro: ro.slice(0, 600), marked: [marked(ho), marked(hm), marked(ha)] });
     // the card: 🚗? for the organizer and in the host's 🏠 place for Mom & Dad; a tap opens the trip with P-rides on top
     const so = org.api.slotHTML(org.api.modelOf(PT)), sm = mom.api.slotHTML(mom.api.modelOf(PT)), sa = anj.api.slotHTML(anj.api.modelOf(PT));
@@ -5475,10 +5521,10 @@ function norm(doc) {
     const both = srv.read(PT).responses['momdad-k3'].note, sheetM2 = sheet(mom); mom.api.closeSheet(); const hm2 = screen(mom), rm2 = rowOf(hm2), slot2 = mom.api.slotHTML(mom.api.modelOf(PT));
     check(both === '🚗ashwin-p8.aORD1120,ashwin-p8.dORD1130' && mom.api.primaryAction(mom.api.modelOf(PT), '2026-10-17') === 'drive' &&
       /<button class="btn pri drv" data-act="rides" data-id="[^"]+" data-v="aORD1120-ashwin-p8" aria-label="Leave home 12:05 PM Friday for Ashwin, O&#39;Hare \(ORD\)" data-lbl="Leave home 12:05 PM"><span class="dg" data-k="drive" aria-hidden="true">🚗<\/span><span class="dst" aria-hidden="true"><span class="d1"><span data-k="lvhome">⏰<\/span> <span class="tm">12:05 <span class="mer">PM<\/span><\/span><\/span><span class="d2"><span class="tn">11\/20<\/span> <b class="ap">ORD<\/b><\/span><\/span><span class="drvf"/.test(hm2) &&
-      eq(marked(hm2), ['Waiting', 'Rides', 'Booked', 'Hosting']) && /aria-label="Rides: Mom &amp; Dad drive Ashwin"/.test(rm2) && /data-act="rides"[^>]*data-code="momdad-k3" aria-label="Mom &amp; Dad driving"/.test(rm2) &&
+      eq(marked(hm2), ['Rides', 'Hosting']) && /aria-label="Rides: Mom &amp; Dad drive Ashwin"/.test(rm2) && /data-act="rides"[^>]*data-code="momdad-k3" aria-label="Mom &amp; Dad driving"/.test(rm2) &&
       /data-act="ridescard"[^>]*data-v="aORD1120-ashwin-p8" aria-label="Drive 11\/20" data-lbl="Drive 11\/20"><span data-k="drive" aria-hidden="true">🚗<\/span><span class="tn">11\/20<\/span>/.test(slot2) &&
       (sheetM2.match(/aria-pressed="true"/g) || []).length === 2 && /download="rides-diwaliinraleigh\.ics" data-act="ridecal"/.test(sheetM2) && /<span class="ndot" aria-hidden="true"><\/span><\/a>/.test(sheetM2),
-      'PIA-157 B/C both runs claimed: Mom & Dad\'s primary is "🚗 11/20 ⏰ 12:05 PM ORD" with Ashwin\'s face (PIA-159: 12-hour, the stop\'s code; "Leave home 12:05 PM Friday for Ashwin, O\'Hare (ORD)"), the key\'s row "Mom & Dad drive Ashwin" (its word back: 4 marked), the card 🚗11/20; P-rides shows ☑ twice and 📅 Phone with its dot', { both, rm2: rm2.slice(0, 400) });
+      'PIA-157 B/C both runs claimed: Mom & Dad\'s primary is "🚗 11/20 ⏰ 12:05 PM ORD" with Ashwin\'s face (PIA-159: 12-hour, the stop\'s code; "Leave home 12:05 PM Friday for Ashwin, O\'Hare (ORD)"), the key\'s row "Mom & Dad drive Ashwin" (its word back), the card 🚗11/20; P-rides shows ☑ twice and 📅 Phone with its dot', { both, rm2: rm2.slice(0, 400) });
     // 📅 Phone: one file, both runs, floating local times, two alarms each, the guest link only; tapping it keeps its signature (the dot rests)
     mom.api.ACTS.rides({ dataset: { id: PT } }); const cal = /href="data:text\/calendar;charset=utf-8,([^"]+)"/.exec(sheet(mom)), ics = cal ? decodeURIComponent(cal[1]) : '';
     mom.api.ACTS.ridecal({ dataset: { id: PT } }); await tick(4); const kept = mom.api.uiRead().rides || {};
@@ -5626,7 +5672,7 @@ function norm(doc) {
     // (4) a traveler who joined a run I drive: the primary shows only the legs I drive; my toggle reads ☐ and claims hers too
     const P4 = seedAs(DWX, (d) => { pt(d); d.responses['anjo-z5'].booked = true; d.responses['anjo-z5'].note = '🛬15:10'; d.responses['momdad-k3'] = Object.assign(RESP('in'), { member: 'momdad-k3', origin: 'PIA', note: '🚗ashwin-p8.aORD1120' }); });
     const mj = await boot136(momIs(P4)); act(mj, 'open', { id: P4 }); const h4 = screen(mj); mj.api.ACTS.rides({ dataset: { id: P4, v: K1 } }); const s4 = sheet(mj);
-    check(/class="btn pri drv"[^>]*aria-label="Leave home 12:05 PM Friday for Ashwin, O&#39;Hare \(ORD\)"/.test(h4) && /<span class="drvf" aria-hidden="true">[^]*?💪[^]*?<\/span><\/button>/.test(h4) && !/<span class="drvf"[^]*?🗽[^]*?<\/button>/.test(h4) &&
+    check(/class="btn pri drv"[^>]*aria-label="Leave home 12:05 PM Friday for Ashwin, O&#39;Hare \(ORD\)"/.test(h4) && ((b4) => /<span class="drvf" aria-hidden="true">[^]*💪/.test(b4) && !/🗽/.test(b4))((/<button class="btn pri drv"[^]*?<\/button>/.exec(h4) || [''])[0]) &&
       new RegExp('data-act="ride" [^>]*data-v="' + K1 + '" data-code="momdad-k3" aria-pressed="false"').test(s4),
       'PIA-157 fix: Anjo booked into the 11/20 run Mom & Dad drive for Ashwin (her 15:10 still open): their primary reads "for Ashwin" with his face alone (not hers), and their toggle there reads ☐ (a tap claims her leg too)', (/<button class="btn pri drv"[^]*?<\/button>/.exec(h4) || [''])[0]);
     // (5) 📅 Phone kept, then the drives are gone (Ashwin Out): the card's dot and the Trips numeral show; opening the trip says
@@ -6239,8 +6285,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 168,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #168 (PIA-168)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 169,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #169 (PIA-169)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══
@@ -6458,7 +6504,7 @@ function norm(doc) {
     const OK3 = JSON.parse(((/const LBL3_OK = (\[[^\]]*\]);/.exec(twSrc) || [])[1] || '[]').replace(/'/g, '"'));
     const claude = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8').replace(/\s+/g, ' ');
     const odd3 = [...SEEN_L3].filter((w) => OK3.indexOf(w) < 0), undoc = OK3.filter((w) => claude.indexOf(w) < 0);
-    check(SEEN_K.size >= 60 && unkeyed.length === 0 && SEEN_L3.size >= 4 && OK3.length === 15 && odd3.length === 0 && undoc.length === 0 && SHEET_L3.size === 0,
+    check(SEEN_K.size >= 60 && unkeyed.length === 0 && SEEN_L3.size >= 4 && OK3.length === 11 && odd3.length === 0 && undoc.length === 0 && SHEET_L3.size === 0,
       'PIA-154 every glyph key in app.html (' + lit.size + ' literal) and drawn by these checks (' + SEEN_K.size + ') has its LEGEND entry; the marked label words drawn (' + [...SEEN_L3].join(', ') + ') are all on the one list (test-words\' LBL3_OK, each word named in CLAUDE.md); no sheet marks one', { unkeyed, odd3, undoc, sheet: [...SHEET_L3] });
   }
   check(strayNet.length === 0, 'offline: nothing reached the network outside the in-process Worker', strayNet);
