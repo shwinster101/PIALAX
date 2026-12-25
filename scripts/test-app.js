@@ -1099,8 +1099,8 @@ function norm(doc) {
     for (let i = 0; i < steps.length; i++) { taps++; await steps[i][0](); await tick(); if (!steps[i][1]()) stuck.push(i + 1); }
     const id = t.api.S.trip;
     taps++; act(t, 'tshare', { id }); await tick();
-    check(stuck.length === 0 && taps === 11 && shared && shared.url === G + '/i/' + id && Object.keys(shared).length === 1 && JSON.parse(t.ls.getItem('pialax_shared_at_v1'))[id] === '2026-11-06|2026-11-09',
-      'PIA-136 AC9 the Diwali job: ＋ 🪔 📍 ▶ ▶ 11/6 11/9 📌 11/8 Create, each reaching its state, then the trip\'s 📣 (11 taps in the app; the chat and Send make the spec\'s 13): 📣 hands the share sheet the guest link only, and records the plan it carried', { stuck, taps, shared });
+    check(stuck.length === 0 && taps === 11 && shared && shared.url === G + '/i/' + id && shared.text === '🪔 Diwali in Raleigh, 11/6–11/9: are you in?' && Object.keys(shared).length === 2 && JSON.parse(t.ls.getItem('pialax_shared_at_v1'))[id] === '2026-11-06|2026-11-09',
+      'PIA-136 AC9 the Diwali job: ＋ 🪔 📍 ▶ ▶ 11/6 11/9 📌 11/8 Create, each reaching its state, then the trip\'s 📣 (11 taps in the app; the chat and Send make the spec\'s 13): 📣 hands the share sheet the guest link and what it asks (PIA-172), and records the plan it carried', { stuck, taps, shared });
   }
   {
     // AC1 / AC3 / AC4 a phone with no token and no trips (Priya): ＋ only; 🙋 = the first person added; a failed Create keeps the draft
@@ -1396,8 +1396,8 @@ function norm(doc) {
       'PIA-136 AC5 🔑 copies the organizer link (v1\'s <folder>/?idea=…#k=…&t=…) and P-edit then says "Your devices only"', copied);
     const afterKey = shared.length;
     t.api.closeSheet(); act(t, 'tshare', { id: E4 }); await tick();
-    check(afterKey === 0 && shared.length === 1 && Object.keys(shared[0]).join() === 'url' && !secret(shared[0].url) && !secret(t.loc.href) && t.hist.calls.every((u) => !secret(u)),
-      'PIA-136 AC5 with a share sheet on the phone, ✎ → 🔑 never calls it (only 📣 does, with the guest link alone); no shared, copied-elsewhere or address-bar URL carries #k=, &t=, the key or the token', { shared, href: t.loc.href });
+    check(afterKey === 0 && shared.length === 1 && Object.keys(shared[0]).sort().join() === 'text,url' && !secret(shared[0].url) && !secret(shared[0].text) && !secret(t.loc.href) && t.hist.calls.every((u) => !secret(u)),
+      'PIA-136 AC5 with a share sheet on the phone, ✎ → 🔑 never calls it (only 📣 does, with the guest link and its ask, PIA-172); no shared, copied-elsewhere or address-bar URL carries #k=, &t=, the key or the token', { shared, href: t.loc.href });
     const legacy = seedAs(fx('idea-thanksgiving-legacy.json'));
     const lg = await boot136({ ls: lsOf([legacy], { pialax_idea_keys_v1: keyOf([legacy]) }) });
     check(lg.api.modelOf(legacy).org && lg.api.modelOf(legacy).legacy && !/data-act="edit"/.test(lg.api.renderTrip(legacy).html), 'no ✎ on an unmigrated v1 trip, even for its organizer (P-migrate comes first)');
@@ -1956,8 +1956,8 @@ function norm(doc) {
     const ans = await view(free, 'anjo-z5', false, async () => { const d = srv.read(free); d.responses['anjo-z5'] = Object.assign(RESP('in'), { member: 'anjo-z5', origin: 'LGA' }); srv.write(d); });
     const ans2 = await view(free, 'ashwin-p8', true);   // (the same trip once Anjo answered: nobody waits)
     check(/^<button class="btn pri share dot" data-act="tshare" data-id="[^"]+"><span data-k="share"><svg class="shr"[\s\S]*?<\/svg><\/span> Share<\/button>$/.test(o1.prim) && !o1.navShare && !/> Book /.test(o1.h + ans.h) && /Ask who’s coming<\/p>/.test(o1.h) &&
-      ans.prim === '' && !ans.navShare && /Dates aren’t locked yet<\/p>/.test(ans.h) && /class="achip in"/.test(ans.h) && [o1, ans].every((v) => (v.h.match(/google\.com\/travel/g) || []).length === 1 && /<a class="stq" [^>]*data-k="gf"><span data-step>See flights<\/span>/.test(v.h)),
-      'PIA-154 AC6 before the dates are set: Share alone for the organizer while anyone waits (the nav\'s share steps aside for it), no filled primary for a guest who answered; PIA-169: his card asks who is coming, hers says the dates are not locked yet, beside her ✓ In, each with one quiet "See flights ↗"; no Book before 🔒 on any phone', { o1: o1.h.slice(o1.h.indexOf('class="step"'), o1.h.indexOf('</section>')), ans: ans.h.slice(ans.h.indexOf('class="step"'), ans.h.indexOf('</section>')) });
+      /data-act="tell"[^>]*aria-label="Tell the group"/.test(ans.prim) && !ans.navShare && /Everyone’s in<\/p>/.test(ans.h) && /class="achip in"/.test(ans.h) && [o1, ans].every((v) => (v.h.match(/google\.com\/travel/g) || []).length === 1 && /<a class="stq" [^>]*data-k="gf"><span data-step>See flights<\/span>/.test(v.h)),
+      'PIA-154 AC6 before the dates are set: Share alone for the organizer while anyone waits (the nav\'s share steps aside for it), PIA-172: a guest once everyone answered has Tell, beside her ✓ In; PIA-169: his card asks who is coming, each with one quiet "See flights ↗"; no Book before 🔒 on any phone', { o1: o1.h.slice(o1.h.indexOf('class="step"'), o1.h.indexOf('</section>')), ans: ans.h.slice(ans.h.indexOf('class="step"'), ans.h.indexOf('</section>')) });
     check(/^<button class="btn pri" data-act="lockdates" data-id="[^"]+" aria-label="Lock dates"><span data-k="lock" aria-hidden="true">🔒<\/span> <span data-lbl3>Lock dates<\/span><\/button>$/.test(ans2.prim) && ans2.navShare,
       'PIA-154 AC6 once nobody waits (and the plan is dated, ahead, with a place), the organizer\'s primary is 🔒 Lock dates (its words the screen\'s marked label); his share is back in the nav');
     check(g0.prim === '' && !g0.navShare && hst.prim === '' && !hst.navShare && /data-act="answer"/.test(g0.h) && /Are you coming\?/.test(g0.h) && /Are you hosting\?/.test(hst.h),
@@ -2012,7 +2012,7 @@ function norm(doc) {
       'PIA-137 AC7 the organizer answers Maybe for Anjo from her sheet: one complete answer marked 📞', q.body);
     t.api.closeSheet(); act(t, 'person', { id, code: 'anjo-z5' });
     tap(t, sheet(t), 'nudge'); await tick();
-    check(rs.shared.length === 1 && eq(rs.shared[0], { url: G + '/i/' + id + '#m=anjo-z5' }), 'PIA-137 AC7 📣 Share on her sheet hands the share sheet her personal link (the guest link with #m=anjo-z5) and nothing else', rs.shared);
+    check(rs.shared.length === 1 && eq(rs.shared[0], { text: '🪔 Diwali in Raleigh, 11/6–11/9: are you in?', url: G + '/i/' + id + '#m=anjo-z5' }), 'PIA-137 AC7 📣 Share on her sheet hands the share sheet her personal link (the guest link with #m=anjo-z5) and what it asks (PIA-172), nothing else', rs.shared);
     // the share button asks for attention while anyone is unanswered, and again once the plan moved since his last 📣
     const lk = seedAs(DWX, (d) => { d.responses['anjo-z5'] = Object.assign(RESP('in'), { member: 'anjo-z5', origin: 'LGA' }); });
     const t2 = await boot136({ ls: lsOf([lk], { pialax_idea_me_v1: { [lk]: 'ashwin-p8' }, pialax_idea_keys_v1: keyOf([lk]) }), navigator: recShare().nav });
@@ -2398,7 +2398,7 @@ function norm(doc) {
     tap(o, sheet(o), 'nudge'); await tick();
     let threw = null;
     try { g.api.ACTS.nudge({ dataset: { id, code: 'nobody-zz' } }); } catch (e) { threw = e; }
-    check(rs.shared.length === 1 && eq(rs.shared[0], { url: G + '/i/' + id }) && ro.shared.length === 1 && eq(ro.shared[0], { url: G + '/i/' + id + '#m=anastasiakonstantinopoulou-x1' }) && !threw,
+    check(rs.shared.length === 1 && rs.shared[0].url === G + '/i/' + id && ro.shared.length === 1 && ro.shared[0].url === G + '/i/' + id + '#m=anastasiakonstantinopoulou-x1' && rs.shared[0].text === ro.shared[0].text && /, 12\/11–12\/14: are you in\?$/.test(rs.shared[0].text) && !threw,
       'PIA-137 📣 Share on someone else\'s sheet: a guest shares the group link (never her #m= link); the organizer shares her personal one; a member who is gone shares nothing and throws nothing', { guest: rs.shared, org: ro.shared });
   }
   {
@@ -4198,7 +4198,7 @@ function norm(doc) {
     await tap(t, sheet(t), 'answer', { v: 'in', proxy: '1' }); await until(() => !(t.api.PEND[DW] > 0)); await tick();
     const sent = posts(t).slice(q0), after = cellsOf(fam().html)[DW + '|anjo-z5'], tv = facesOf(t, DW)[DW + '|anjo-z5'], sv = sheet(t);
     t.api.closeSheet();
-    check(rs.shared.length === 1 && eq(rs.shared[0], { url: G + '/i/' + DW + '#m=anjo-z5' }) && sent.length === 1 && sent[0].path === '/idea/respond' && sent[0].body.member === 'anjo-z5' && sent[0].body.status === 'in' && sent[0].body.note === '📞' &&
+    check(rs.shared.length === 1 && eq(rs.shared[0], { text: '🪔 Diwali in Raleigh, 11/6–11/9: are you in?', url: G + '/i/' + DW + '#m=anjo-z5' }) && sent.length === 1 && sent[0].path === '/idea/respond' && sent[0].body.member === 'anjo-z5' && sent[0].body.status === 'in' && sent[0].body.note === '📞' &&
       srv.read(DW).responses['anjo-z5'].note === '📞' && after.st === 'in' && after.marks === '' && tv.st === 'in' && tv.marks === '' && /data-k="called"/.test(sv) && foot(fam().html)[0] === '4/4',
       'PIA-142 AC4 from her cell the organizer nudges her (her own #m= link) and answers In for her: one complete answer marked 📞; her cell and her face on the trip view show ✓ (PIA-154: 📞 is in her sheet), heads 4/4', { shared: rs.shared, sent });
     // my own cell: my sheet with my own answer row (outside a trip view; the trip view's own sheet has none: its answer row is the page's)
@@ -4239,7 +4239,7 @@ function norm(doc) {
     tap(g, s, 'nudge'); await tick(); g.api.closeSheet();
     act(g, 'fcell', { id: DW, code: 'momdad-k3' }); const s2 = sheet(g); g.api.closeSheet();
     const paid = g.fetches.filter((f) => /\/(search|account)(\?|$)/.test(f.url.replace(W, '')));
-    check(!/\$/.test(h) && eq(acts, ['pjoin', 'sh-close', 'nudge']) && !/data-act="pickface"/.test(s) && rs.shared.length === 1 && eq(rs.shared[0], { url: G + '/i/' + TH }) && !/data-act="(answer|nudge|pjoin|pickface)"/.test(s2) && posts(g).length === 0 && paid.length === 0,
+    check(!/\$/.test(h) && eq(acts, ['pjoin', 'sh-close', 'nudge']) && !/data-act="pickface"/.test(s) && rs.shared.length === 1 && eq(rs.shared[0], { text: '🎿 Tahoe ski weekend, 11/27–11/30: are you in?', url: G + '/i/' + TH }) && !/data-act="(answer|nudge|pjoin|pickface)"/.test(s2) && posts(g).length === 0 && paid.length === 0,
       'PIA-142 AC4 on a guest\'s phone a cell of someone who has not answered offers only 📣 (the group link: a guest never hands out someone else\'s personal link), someone who answered none; no answer row, no price, and not one /search or /account call though this phone holds a token; on Tahoe, where this phone (Anjo elsewhere) is nobody and no name is hers, 🙋＋ asks to join, never 🙋 It\'s me',
       { acts, shared: rs.shared, paid: paid.map((f) => f.url) });
     // fix pass: 🙋＋ opens P-face with its join row open, over that sheet (‹ back to it); nothing is written
@@ -4597,11 +4597,11 @@ function norm(doc) {
     typed(t, 'tm-arr', '21:40', 'anjo-z5');
     t.api.closeSheet(); await until(() => /🛬21:40/.test(srv.read(id).responses['anjo-z5'].note)); await tick();
     const x2 = srv.read(id).responses['anjo-z5'], h2 = screen(t);
-    check(t.api.modelOf(id).decision === 'proposed' && !/split prim/.test(h0) && !/data-act="mybook"|> Book /.test(h0) && !!dec && eq(dec.legs.map((L) => L.date), ['2026-11-05', '2026-11-09']) &&
+    check(t.api.modelOf(id).decision === 'proposed' && !/split prim"><(?!button class="btn pri share" data-act="tell")/.test(h0) && !/data-act="mybook"|> Book /.test(h0) && !!dec && eq(dec.legs.map((L) => L.date), ['2026-11-05', '2026-11-09']) &&
       /<div class="split bk"><a class="btn pri"[^>]*aria-label="Google Flights" data-k="gf">✈↗<\/a><button class="btn tkb tkoff" data-act="mybook"/.test(s0) && pB === 1 && x1.booked === true &&
       /<span class="fld tiny tmf invite"><label for="tm-arr"/.test(s1) && legOf(s1, 0).indexOf('id="tm-arr"') >= 0 && x2.note === '🛬21:40' && x2.available_from === '2026-11-05' && x2.booked &&
       /class="track mybar lab" data-act="flight"[^>]*aria-label="My flight 11\/5–11\/9, outside plan, booked, lands Raleigh \(RDU\) 9:40 PM"/.test(h2),
-      'PIA-151 AC5 on a trip still Asking: her flight section offers [✈ Book ↗ | 🎫 I booked] for exactly her 11/5–11/9 (PIA-154: the trip view has no primary and no Book before 🔒); 🎫 records her booked in one write, her 🛬 field in its row invites the time, and 21:40 goes as the sheet closes (her own 11/5 and 🎫 kept); then the trip view shows her booked bar with 9:40 PM (PIA-159: 12-hour)', { pB, x2 });
+      'PIA-151 AC5 on a trip still Asking: her flight section offers [✈ Book ↗ | 🎫 I booked] for exactly her 11/5–11/9 (PIA-154: the trip view has no Book before 🔒; PIA-172: Tell alone); 🎫 records her booked in one write, her 🛬 field in its row invites the time, and 21:40 goes as the sheet closes (her own 11/5 and 🎫 kept); then the trip view shows her booked bar with 9:40 PM (PIA-159: 12-hour)', { pB, x2 });
     // the organizer, before anyone has booked: no 🎫 on the board, one in Anjo's flight section (she has not answered: a confirming tap)
     const id2 = seedAs(DWX), o = await boot136({ ls: org138(id2) });
     act(o, 'open', { id: id2 });
@@ -5514,9 +5514,28 @@ function norm(doc) {
       outs: await see((d) => { inAll(d); d.responses['anjo-z5'].status = 'out'; }, 'anjo-z5', false) };
     const line = (x) => x.k + '|' + x.said + '|' + x.acts.join() + (x.fly ? '|fly' : ''), want = {
       face: 'face|Next Which one are you?|face', dates: 'dates|Next Pick the dates|dates', begun: 'dates|Next Pick new dates|dates', place: 'place|Next Where to?|etitle', solo: 'lock|Next Dates look good?|lockdates|fly', lock: 'lock|Next Everyone answered|lockdates|fly',
-      open: 'open|Next Dates aren’t locked yet||fly', openUndated: 'open|Next You’re in. No dates yet|', wait: 'wait|Next You’re in. Waiting on Ashwin||fly', waitLong: 'wait|Next Waiting on Mom & Dad||fly', waitTwo: 'wait|Next You’re in. Waiting on 2||fly', set: 'set|You’re all set|', outs: 'null||' };
+      open: 'tell|Next Everyone’s in|tell|fly', openUndated: 'tell|Next Everyone’s in|tell', wait: 'wait|Next You’re in. Waiting on Ashwin||fly', waitLong: 'wait|Next Waiting on Mom & Dad||fly', waitTwo: 'wait|Next You’re in. Waiting on 2||fly', set: 'set|You’re all set|', outs: 'null||' };
     const off = Object.keys(want).filter((k) => line(got[k]) !== want[k] || got[k].n > got[k].max);
-    check(off.length === 0, 'PIA-169 every other card on the phone that sees it: "Which one are you?" (👋), "Pick the dates" / "Pick new dates" (🗓), "Where to?" (📍), "Dates look good?" for a trip of one, "Everyone answered" (🔒), and for a guest who is In "Dates aren’t locked yet", "You’re in. No dates yet" / "Waiting on Ashwin" / "Waiting on 2" (the lead gives way when the words run out: "Waiting on Mom & Dad"), "See flights ↗" wherever there are days to fly; "You’re all set"; none for someone Out; ≤12 step words each', off.map((k) => k + ': ' + line(got[k]) + ' (' + got[k].n + ')'));
+    check(off.length === 0, 'PIA-169 every other card on the phone that sees it: "Which one are you?" (👋), "Pick the dates" / "Pick new dates" (🗓), "Where to?" (📍), "Dates look good?" for a trip of one, "Everyone answered" (🔒), and for a guest who is In "Everyone’s in" (Tell, PIA-172) / "Waiting on Ashwin" / "Waiting on 2" (the lead gives way when the words run out: "Waiting on Mom & Dad"), "See flights ↗" wherever there are days to fly; "You’re all set"; none for someone Out; ≤12 step words each', off.map((k) => k + ': ' + line(got[k]) + ' (' + got[k].n + ')'));
+  }
+  {
+    // PIA-172: pass it on. The organizer makes a trip on one phone, everyone answers on theirs, and the last one tells them
+    const o = await boot136({ ls: lsOf([]) }), made = await o.api.createTrip({ emoji: '🎂', name: 'Mom turns 60', dest: { airport: 'DEN' }, dates: { departure: '2027-01-15', return: '2027-01-18' }, members: [{ name: 'Ashwin', face: '💪', airport: 'LAX', heads: 1 }, { name: 'Anjo', face: '🗽', airport: 'LGA', heads: 1 }] }, { me: 0 });
+    const id = made.id, anjo = srv.read(id).idea.members[1].code; await until(() => (srv.read(id).responses[made.code] || {}).status === 'in'); await tick();
+    const rs = recShare(), g = await boot136({ ls: lsOf([id], { pialax_idea_me_v1: { [id]: anjo } }), navigator: rs.nav });
+    act(g, 'open', { id }); const c0 = stepOf(screen(g));
+    act(g, 'answer', ctl(c0.html, 'answer', { v: 'in' })); await until(() => (srv.read(id).responses[anjo] || {}).status === 'in'); await tick();
+    const h1 = screen(g), c1 = stepOf(h1), q = nPosts(g);
+    await tap(g, h1, 'tell'); await tick(); const h2 = screen(g), c2 = stepOf(h2), told = JSON.parse(g.ls.getItem('pialax_ui_v1')).told;
+    check(srv.read(id).responses[made.code].note === '🧭' && srv.read(id).responses[anjo].note === '' && c1.k === 'tell' && c1.said === 'Next Everyone’s in' && eq(c1.acts, ['tell']) && /aria-label="Tell Ashwin"/.test(c1.html) && /See flights/.test(c1.html) && stepWords(h1) <= g.api.STEP_MAX,
+      'PIA-172 once everyone answered, a guest\'s card says "Everyone’s in" with one button, "Tell Ashwin" (the organizer, by the 🧭 their own In carries), and See flights as the quiet line', { note: srv.read(id).responses[made.code].note, c1 });
+    check(rs.shared.length === 1 && eq(rs.shared[0], { text: '🎂 Mom turns 60, 1/15–1/18: everyone answered. Ready to lock the dates?', url: G + '/i/' + id }) && nPosts(g) === q && c2.said === 'Next Waiting on Ashwin' && eq(c2.acts, []) && /See flights/.test(c2.html) && eq(Object.keys(told), [id]),
+      'PIA-172 Tell Ashwin: the share sheet gets the group link and the ask in words, nothing is written to the trip, and this phone then waits on Ashwin with no second nag', { shared: rs.shared, c2: c2 && [c2.said, c2.acts], told });
+    // the plan moves: there is something new to tell; on the organizer's own phone it is Lock dates, never Tell
+    const d = srv.read(id); d.idea.dates.return = '2027-01-19'; srv.write(d);
+    const g2 = await boot136({ ls: g.ls }); act(g2, 'open', { id }); act(o, 'open', { id }); await o.api.refresh(id); await tick();
+    check(stepOf(screen(g2)).k === 'tell' && eq(stepOf(screen(g2)).acts, ['tell']) && stepOf(screen(o)).k === 'lock' && !/data-act="tell"/.test(screen(o)),
+      'PIA-172 new dates make Tell come back; the organizer\'s own card is Lock dates, never Tell', [stepOf(screen(g2)).acts, stepOf(screen(o)).k]);
   }
   {
     // PIA-169: the maker's own In did not land (offline right after Create): the trip is there, and its card asks them
@@ -6379,8 +6398,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 171,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #171 (PIA-171)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 172,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #172 (PIA-172)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══

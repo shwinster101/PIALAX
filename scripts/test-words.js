@@ -3172,12 +3172,12 @@ async function main() {
     r.trip = await screenId(page);
     await page.click('#screen [data-act="back"]'); await settle(page, 150);
     r.backTo = await screenId(page);
-    const okShare = r.shared.length === 1 && eq(Object.keys(r.shared[0]), ['url']) && r.shared[0].url === G + '/i/' + A + '#m=anjo-z5';
+    const okShare = r.shared.length === 1 && eq(Object.keys(r.shared[0]).sort(), ['text', 'url']) && /: are you in\?$/.test(r.shared[0].text) && r.shared[0].url === G + '/i/' + A + '#m=anjo-z5';
     check(r.p1.length === 4 && r.why === 'First page' && eq(r.still, r.p1) && r.p2.length === 4 && r.p2.every((id) => r.p1.indexOf(id) < 0) && eq(r.past, [PAST]) && r.pastCls && r.pressed === 'true' && eq(r.home, r.p1) &&
       r.sheet === 'P-person' && r.proxy && okShare && r.rec.status === 'in' && r.rec.note === '📞' && r.cell && r.cell.st === 'in' && r.cell.marks === '' && r.focus === 'fcell|anjo-z5' &&
       r.mine === 'P-person' && r.mineAns && r.trip === 'trip-portal' && r.backTo === 'trips-family' &&
       r.pastSheet === 'P-person' && !r.pastNudge && eq(r.pastRo, ['true|Trip over', 'true|Trip over', 'true|Trip over']) && r.pastWhy === 'Trip over' && r.pastPosts === 0 && r.headOk,
-      'PIA-142 real clicks: ◀ on page 1 says "First page" and stays, ▶ shows the other 4 trips, 🗄 the past trip\'s column (pressed, dimmed head); Anjo\'s cell opens her sheet with the organizer\'s answer row: Share hands over her own link only, In saves 📞 through the real Worker and her cell turns ✓ (PIA-154: 📞 off the board) (⌄ gives focus back to the cell); my own cell opens my sheet with my answer row; a column head opens that trip, ‹ comes back to the board; on the past trip nobody closed my answer row is greyed and says "Trip over" on a tap (nothing sent, no 📣), and its head\'s long press names it (title free, then its days)', r);
+      'PIA-142 real clicks: ◀ on page 1 says "First page" and stays, ▶ shows the other 4 trips, 🗄 the past trip\'s column (pressed, dimmed head); Anjo\'s cell opens her sheet with the organizer\'s answer row: Share hands over her own link and what it asks (PIA-172), In saves 📞 through the real Worker and her cell turns ✓ (PIA-154: 📞 off the board) (⌄ gives focus back to the cell); my own cell opens my sheet with my answer row; a column head opens that trip, ‹ comes back to the board; on the past trip nobody closed my answer row is greyed and says "Trip over" on a tap (nothing sent, no 📣), and its head\'s long press names it (title free, then its days)', r);
     await ctx.close();
   }
   {
@@ -3477,9 +3477,9 @@ async function main() {
     await page.click('#tabbar [data-act="tab"][data-v="cal"]'); await settle(page, 150);
     r.cal = await markedOf(page, ['#screen']);
     await measureScreen(page, 'PIA-154 › Calendar (Tue / Wed / Thu marked)');
-    check(eq(r.m0, []) && r.c0.k === 'answer' && r.c0.say === 'Next Are you coming?' && !r.p0 && r.c1.k === 'open' && /Dates aren’t locked yet$/.test(r.c1.say) && eq(r.c1.acts, ['gf:See flights ↗']) && /^https:\/\/www\.google\.com\/travel/.test(r.see) && /^ask✓: lock\*:[^ ]*anjo-z5/.test(r.path1) && r.slides.length >= 1 && r.slides.every((x) => x.c === 'anjo-z5' && x.to === 'lock' && x.dx < -40 && x.ms === 400) && r.ring === 0 && r.chip === 'In' && r.change.taps === 2 && r.change.status === 'maybe' && /Maybe$/.test(r.change.chip) &&
+    check(eq(r.m0, []) && r.c0.k === 'answer' && r.c0.say === 'Next Are you coming?' && !r.p0 && r.c1.k === 'tell' && /Everyone(?: answered|’s in)$/.test(r.c1.say) && r.c1.acts.some((a) => /^gf:See flights ↗$/.test(a)) && r.c1.acts.some((a) => /Tell the group$/.test(a)) && /^https:\/\/www\.google\.com\/travel/.test(r.see) && /^ask✓: lock\*:[^ ]*anjo-z5/.test(r.path1) && r.slides.length >= 1 && r.slides.every((x) => x.c === 'anjo-z5' && x.to === 'lock' && x.dx < -40 && x.ms === 400) && r.ring === 0 && r.chip === 'In' && r.change.taps === 2 && r.change.status === 'maybe' && /Maybe$/.test(r.change.chip) &&
       r.share.taps === 2 && r.share.shared.length === 1 && /\/i\/dwDiwaliRaleigh2026a01$/.test(r.share.shared[0]) && r.look.taps === 2 && r.look.p === 'P-person' && r.look.gf && !r.look.book && eq(r.cal, ['Tue', 'Wed', 'Thu']),
-      'PIA-154 section C, a guest: "Are you coming?" over In / Maybe / Out (no other button while the answer is the call); after In her answer is a chip (✓ In) and PIA-169: the card tells her the dates are not locked yet and offers "See flights ↗" in 1 tap, her face sliding from Ask to Lock; changing it is 2 taps (the chip, Maybe); sharing the trip 2 (⋯, Share: the guest link); flights before 🔒 2 (her bar, ✈↗: no Book yet); Calendar marks Tue / Wed / Thu', r);
+      'PIA-154 section C, a guest: "Are you coming?" over In / Maybe / Out (no other button while the answer is the call); after In her answer is a chip (✓ In) and PIA-169 + PIA-172: the card says everyone answered, with one button to tell the group (this trip has no 🧭 yet) and "See flights ↗" in 1 tap, her face sliding from Ask to Lock; changing it is 2 taps (the chip, Maybe); sharing the trip 2 (⋯, Share: the guest link); flights before 🔒 2 (her bar, ✈↗: no Book yet); Calendar marks Tue / Wed / Thu', r);
     await ctx.close();
   }
   {
