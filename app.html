@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="pialax-version" content="2.0.0">
-<meta name="pialax-build" content="170">
+<meta name="pialax-build" content="171">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
@@ -644,6 +644,20 @@ button.pill { cursor: pointer; text-align: center; color: inherit; }
 /* PIA-140: prices */
 .totb { margin-left: auto; display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; border-radius: 12px; }
 .totb .tot { margin-left: 0; }
+/* PIA-171: the watchlist: a card's one status line, a total's age, the total's last checks as a line, and Watch fares */
+.wlh { margin: 0; font-size: var(--fs-4); font-weight: 700; }
+.cst { margin: 0; font-size: var(--fs-2); font-weight: 600; color: var(--ink2); }
+.age { font-size: var(--fs-2); font-weight: 600; color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.totb { gap: 6px; }
+.spark { flex: 1 1 64px; min-width: 40px; max-width: 120px; height: 28px; margin-left: auto; }
+.spark path, .trend path { fill: none; stroke: var(--ink2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.spark circle, .trend circle { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
+.trend { display: block; width: 100%; height: 88px; }
+.checks { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(7.6em, 1fr)); gap: var(--sp-2) var(--sp-4); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.checks li { display: flex; justify-content: space-between; gap: 4px; }
+.checks .tn { color: var(--ink2); }
+.wfor { margin: 0; font-size: var(--fs-3); font-weight: 600; color: var(--ink2); }
+.wtip { margin: 0; font-size: var(--fs-3); line-height: 1.4; }
 .dl { font-size: var(--fs-2); font-weight: 700; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sum .dl { font-size: var(--fs-3); }
 .sum.stale .tot { color: var(--mute); }
@@ -676,7 +690,6 @@ button.dch.ro { background: var(--sunk); border-color: transparent; cursor: defa
 .budget .bl { gap: 8px; }
 .temo { font-size: 28px; line-height: 1; margin-right: 2px; flex: none; }
 .chipq.lk { color: var(--bad); border-color: var(--bad); }
-.tool.tokdoor { opacity: .55; border-style: dashed; }
 .frow .sdots { margin-left: auto; }
 .budget .bud { font-size: var(--fs-2); font-weight: 700; }
 .mu { font-size: var(--fs-2); font-weight: 700; color: var(--ink2); padding-left: 2px; }
@@ -1625,20 +1638,64 @@ function noteMark(s) {
   return null;
 }
 function parseNotes(notes) {
-  var s = typeof notes === 'string' ? notes : '', pin = '', nights = null, m;
+  var s = typeof notes === 'string' ? notes : '', pin = '', nights = null, fare = null, m;
   for (;;) {
     if ((m = /^📌(\d{4}-\d{2}-\d{2})(?: |$)/u.exec(s)) && isIso(m[1])) { pin = m[1]; s = s.slice(m[0].length); continue; }
     if ((m = /^🌙(\d{1,3})(?: |$)/u.exec(s)) && +m[1] > 0) { nights = +m[1]; s = s.slice(m[0].length); continue; }
+    if (!fare && (m = FARE_MARK_RE.exec(s)) && (fare = readFareMark(m[1], m[2]))) { s = s.slice(m[0].length); continue; }
     break;
   }
-  return { pin: pin, nights: nights, caption: s };
+  return { pin: pin, nights: nights, caption: s, fare: fare };
 }
-function buildNotes(pin, nights, caption) {
-  var parts = [];
+/* PIA-171: 💲<plan>:<total>@<yymmdd>,… after 📌 and 🌙: the group's real total at the organizer's last checks, newest first, one a day.
+   <plan> (fareSig) is what was priced: the place, and each traveler's days, airports and headcount, so a total is never shown for
+   another plan. Totals only: no name, flight or token. An older build reads it as the start of the caption and sends it back
+   byte for byte. */
+var FARE_MARK_RE = /^💲([0-9a-z]{1,8}):(\d{1,6}@\d{6}(?:,\d{1,6}@\d{6}){0,5})(?: |$)/u, FARE_CHECKS = 6;
+function readFareMark(k, list) {
+  var h = list.split(',').map(function (x) { var q = x.split('@'), d = '20' + q[1].slice(0, 2) + '-' + q[1].slice(2, 4) + '-' + q[1].slice(4); return { t: +q[0], d: d }; });
+  for (var i = 0; i < h.length; i++) if (!isIso(h[i].d) || !(h[i].t > 0) || (i && h[i].d >= h[i - 1].d)) return null;
+  return { k: k, h: h };
+}
+function fareMark(f) { return '💲' + f.k + ':' + f.h.map(function (x) { return x.t + '@' + x.d.slice(2).replace(/-/g, ''); }).join(','); }
+/* one more check {k, t, d}: the day's latest total, before the earlier ones of the same plan; another plan starts over */
+function addFare(old, add) {
+  var t = add && Math.round(+add.t); if (!add || !/^[0-9a-z]{1,8}$/.test(add.k) || !(t > 0 && t < 1e6) || !isIso(add.d)) return old || null;
+  var h = old && old.k === add.k ? old.h : [];
+  if (h[0] && h[0].d > add.d) return old;
+  return { k: add.k, h: [{ t: t, d: add.d }].concat(h.filter(function (x) { return x.d < add.d; })).slice(0, FARE_CHECKS) };
+}
+/* the notes as they are stored. The caption wins: a fare that does not fit loses its oldest checks, then goes whole (never clipped) */
+function buildNotes(pin, nights, caption, fare) {
+  var parts = [], cap = caption && String(caption).trim() ? String(caption).trim() : '';
   if (pin && isIso(pin)) parts.push('📌' + pin);
   if (nights && +nights > 0) parts.push('🌙' + Math.round(+nights));
-  if (caption && String(caption).trim()) parts.push(String(caption).trim());
-  return clip(parts.join(' '), TEXT_MAX.notes);
+  for (var h = fare && fare.h ? fare.h.slice() : []; h.length; h.pop()) {
+    var all = parts.concat(fareMark({ k: fare.k, h: h }), cap || []).join(' ');
+    if (all.length <= TEXT_MAX.notes) return all;
+  }
+  return clip(parts.concat(cap || []).join(' '), TEXT_MAX.notes);
+}
+/* what a group total is a price of: the place, and each traveler's own days, airports and headcount (never who has answered or booked) */
+function fareSig(model) {
+  return fnv1a([model.dest].concat(model.travelers.map(function (x) { return [x.code, x.d1, x.d2, x.origin, x.A, x.H, x.headcount].join('/'); }).sort()).join('|')).toString(36);
+}
+/* the group's shared total for the plan as it stands: {t, d, age in days, delta since the check before (null with none), h}; null
+   once the place, the days or the people have changed since it was checked */
+function sharedFare(f, model, today) {
+  if (!f || !model.travelers.length || f.k !== fareSig(model)) return null;
+  var a = f.h[0], b = f.h[1];
+  return { t: a.t, d: a.d, age: Math.max(0, diffD(a.d, today)), delta: b ? a.t - b.t : null, h: f.h };
+}
+/* what the organizer's phone may share after a check (a delta's fare, less its day): every unbooked leg has a fare under a day old
+   and every booked one a real fare; someone who needs no flight costs nothing; else null. at: when its oldest fresh fare was fetched */
+function fareToShare(model, now) {
+  var p = model.price; if (!model.org || !model.prices || model.legacy || model.closed || !p || p.total == null) return null;
+  var n = 0, ok = model.travelers.every(function (x) {
+    var L = p.per[x.code] ? p.per[x.code].legs : []; if (!L.length) return x.why === 'local';
+    n += L.length; return L.every(function (l) { return l.p != null && (x.booked || l.st === 'fresh'); });
+  });
+  return ok && n ? { k: fareSig(model), t: Math.round(p.total), at: now - p.oldest } : null;
 }
 var LEGACY_PROXY_RE = /\s*\(entered by [^()]*\)\s*$/;
 /* → {called, arr, dep, claims [{code, kind, ap, day 'MMDD'}], bus, rent, pet ('' | 'a' | 'd' | 'ad'), dish [], arrAp, depAp (PIA-159: the raw
@@ -2018,6 +2075,7 @@ function tripModel(doc, ctx) {
     planHash: plan ? plan.s + '|' + plan.e : (win ? 'w' + win.s + '|' + win.e : '')
   };
   model.price = prices ? priceTrip(model, ctx.fares || {}, now) : null;
+  model.fare = sharedFare(N.fare, model, today);   // PIA-171: on every phone
   model.best = bestWindow(model, today);
   model.range = boardRange(model);
   return model;
@@ -3217,7 +3275,7 @@ function bookedRequests(doc, code, booked, opts) {
   out.push({ method: 'POST', path: reqPath('/idea/booked', doc.id), body: { member: code, booked: !!booked } });
   return out;
 }
-var IDEA_DELTA_KEYS = ['title', 'destination', 'dates', 'pin', 'nights', 'caption', 'members'];
+var IDEA_DELTA_KEYS = ['title', 'destination', 'dates', 'pin', 'nights', 'caption', 'members', 'fare'];   // (fare, PIA-171: one more check {k, t, d})
 /* the next idea: a fresh record's idea plus a delta, with recommendation:null. Member codes, labels and every
    part of the notes the delta does not touch are kept. */
 function nextIdea(fresh, delta, rand) {
@@ -3236,7 +3294,7 @@ function nextIdea(fresh, delta, rand) {
   return {
     title: hasOwn(delta, 'title') ? clip(delta.title, TEXT_MAX.title) : clip(I.title, TEXT_MAX.title),
     destination: destination, dates: dates, members: members,
-    notes: buildNotes(hasOwn(delta, 'pin') ? delta.pin : N.pin, hasOwn(delta, 'nights') ? delta.nights : N.nights, hasOwn(delta, 'caption') ? delta.caption : N.caption),
+    notes: buildNotes(hasOwn(delta, 'pin') ? delta.pin : N.pin, hasOwn(delta, 'nights') ? delta.nights : N.nights, hasOwn(delta, 'caption') ? delta.caption : N.caption, hasOwn(delta, 'fare') ? addFare(N.fare, delta.fare) : N.fare),
     recommendation: null
   };
 }
@@ -4783,7 +4841,7 @@ function endPrices(model, code, end, fares, now, today) {
 /* PIA-152: the build this file is, as one number: the newest ticket (scripts/messages/PIA-<n>.msg). ⚙ shows it as #<n> (free
    under the word rule), so a phone's build can be checked against main's; <meta name="pialax-build"> says the same. Every
    ticket bumps it: test-app fails while it is not the newest ticket's number, or the meta disagrees. */
-var BUILD = 170;
+var BUILD = 171;
 var APP_LIST_MAX = 50;                        // ids one list or devices link may import
 var POLL_MS = 60000;                          // background GET /idea while the page is visible
 var FOCUS_GAP_MS = 5000;                      // a focus refresh at most this often
@@ -5195,11 +5253,22 @@ function runSearch(keys, o) {
     if (out.stop === 'day' || out.stop === 'month' || out.stop === 'session') toast(lockText(out.stop));
     else if (out.stop) toast(out.stop === 'no_token' ? '🔑⚠' : out.stop === 'network' ? '📶⚠' : '⚠');
     else toast('🔍✓ ' + out.got);
+    if (out.got) shareFare(o.id);
     accountSync(true);
     return out;
   };
   // a step that throws (a store, a redraw) ends the run like any stop: ◷ never stays on the phone's 🔍
   return next().then(done, function () { out.stop = out.stop || 'upstream'; return done(); });
+}
+/* PIA-171: after a check, the group's real total goes into the trip's own record (💲 in idea.notes), so every phone shows it with its
+   age: one organizer edit, only when every unbooked leg has a fresh real fare, never for a plan that changed meanwhile, and nothing
+   when the record already says it. No fare, flight or token leaves this phone. */
+function shareFare(id) {
+  var m = modelOf(id), f = m && fareToShare(m, nowMs()); if (!f) return null;
+  var add = { k: f.k, t: f.t, d: dayOfMs(f.at) };
+  if (m.fare && m.fare.t === add.t && m.fare.d >= add.d) return null;
+  return organizerWrite(id, function (doc) { var x = doc && freshModel(id, doc); return x && !x.closed && fareSig(x) === add.k ? { fare: add } : {}; })
+    .then(function (r) { if (r && !r.ok && r.code === 'network') toast('📶⚠'); return r; });
 }
 /* ⛔ and when it lifts: the next 00:00 UTC in local time for the day cap, the 1st of next month for the month lock */
 function lockText(why) { return why === 'day' ? '⛔ ' + nextUtcMidnightLocal() : why === 'month' ? '⛔ ' + nextMonthMd() : '⛔'; }
@@ -5829,10 +5898,11 @@ var LEGEND = {
   // PIA-140: prices
   down: ['▼', 'Cheaper'], up: ['▲', 'Pricier'], cap: ['⛔', 'Limit reached'], month: ['📆', 'This month'], cheapest: ['★', 'Cheapest'],
   // PIA-140 fix pass: every part of a fare explained (P-total's and P-person's ⓘ), the visit, the token
+  watch: ['🔔', 'Watch fares'], checked: ['2d', 'Last checked'], trend: ['<svg class="spark" viewBox="0 0 40 20" aria-hidden="true"><path d="M4 5L20 9L35 15"/><circle cx="35" cy="15" r="4"/></svg>', 'Price history'],   // PIA-171
   age: [ageRing(6 * 36e5, true), 'Fare age'], level: [lvlBars(1, true), 'Price level'], stops: [stopsLine(1, true), 'Stops'],
   unsearched: ['—', 'Not searched'], nofare: ['$∅', 'No fares'], rt: ['↔', 'Round trip fare'],   // (PIA-156: ↔, as ✈ is booked)
   sday: ['🔍 26/30', 'Searches left'], visit: ['<span class="sdots"><i class="on"></i><i></i></span>', 'This visit'], newvisit: ['↻', 'New visit'],
-  tokbad: ['🔑⚠', 'Token refused'], tokdoor: ['🔑🔍', 'Add token'], won: ['→', 'Cheapest airport'], busy: ['◷', 'Searching'],
+  tokbad: ['🔑⚠', 'Token refused'], won: ['→', 'Cheapest airport'], busy: ['◷', 'Searching'],
   // PIA-141: the cheapest week on demand (P-dates' 📉, P-cheapest's bars, paging and wider window)
   cheapweek: ['📉', 'Cheaper week'], weekfull: ['<span class="kbar"></span>', 'Priced week'], weekold: ['<span class="kbar stale"></span>', 'Old fares'], weekhollow: ['<span class="kbar hollow"></span>', 'Not searched'],
   weekcur: ['<span class="kbar cur"></span>', 'Current dates'], wcost: ['🔍≤2', 'Searches needed'], leaves: ['⚠', 'Leaves days out'], page: ['◀ ▶', 'Page'],
@@ -6066,7 +6136,8 @@ function datesAria(m, o) {
   if (o.tg && o.tg.days != null) t += ', ' + o.tg.days + ' days to go';
   return t;
 }
-/* the one total, on the organizer's phone with the token only (model.prices); a guest's card has no slot at all.
+/* the one total from this phone's own fares, on the organizer's phone with the token only (model.prices); PIA-171: any other phone
+   shows the shared one (fareBtn, fareRow).
    $— before any fare is cached; outlined with the faces still unpriced when part of the sum is missing (a traveler
    with no fare at all, or one leg of two: an open-jaw traveler can be half priced, and a half-priced sum is never
    shown as final); grey with 🔍 when a fare is stale; 💵 once paid. Tapping it opens P-total (PIA-140); until then
@@ -6076,20 +6147,68 @@ function money(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
 function totalAria(m) {
   if (m.paid != null) return 'Paid ' + money(m.paid);
   var p = m.price; if (!p || p.total == null) return 'Group total, not searched' + (p && p.need ? ', ' + p.need + ' to search' : '');
-  var d = priceDelta(p);
-  return 'Group total ' + money(p.total) + (p.complete ? '' : ', not complete') + (p.stale ? ', some fares a day old' : '') + (d ? (d < 0 ? ', down ' : ', up ') + money(Math.abs(d)) : '');
+  var f = fareFact(m);
+  return 'Group total ' + money(p.total) + (p.complete ? '' : ', not complete') + (p.stale ? ', some fares a day old' : '') + fareSaid(f);
+}
+/* PIA-171: the group's real total as this phone may show it: on the organizer's token phone the fares it holds, on every other phone
+   the total their last check left in the trip (m.fare: never for another place, days or people). {t, delta since the check before,
+   age in days, h: the last checks, newest first} or null. Always drawn with its age. */
+function fareFact(m) {
+  if (!m || m.paid != null) return null;
+  var p = m.prices ? m.price : null, f = m.closed || m.past ? null : m.fare;
+  if (!p || p.total == null) return f;
+  var d = priceDelta(p), at = Infinity;
+  m.travelers.forEach(function (x) { if (!x.booked || m.travelers.every(function (y) { return y.booked; })) (p.per[x.code] ? p.per[x.code].legs : []).forEach(function (l) { if (l.p != null) at = Math.min(at, fareAt(l.f)); }); });
+  return { t: p.total, delta: f && f.t === Math.round(p.total) && f.delta != null ? f.delta : d, age: isFinite(at) ? Math.max(0, diffD(dayOfMs(at), RT.today)) : 0, h: f ? f.h : [] };
+}
+function dayOfMs(ms) { var d = new Date(ms); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function ageSaid(n) { return n <= 0 ? 'checked today' : n === 1 ? 'checked yesterday' : 'checked ' + n + ' days ago'; }
+function fareSaid(f) { return f ? (f.delta ? (f.delta < 0 ? ', down ' : ', up ') + money(Math.abs(f.delta)) : '') + ', ' + ageSaid(f.age) : ''; }
+/* "· today", "· 2d"; as a date where the page has no word left (a trip of 7 or more: its names take them) */
+function ageTag(f, tight) { return f ? '<span class="age" data-k="checked">· ' + (tight ? md(addD(RT.today, -f.age)) : f.age <= 0 ? 'today' : f.age + 'd') + '</span>' : ''; }
+function fareHTML(f, tight) { return '<span class="tot" data-k="total">' + money(f.t) + '</span>' + deltaTag(f.delta) + ageTag(f, tight); }
+/* the last checks as one line, oldest to newest, each at its own day; the newest is the dot. Two checks make a line */
+function trendSVG(h, cls, W, H, r) {
+  if (!h || h.length < 2) return '';
+  var a = h.slice().reverse(), days = diffD(a[0].d, a[a.length - 1].d), ts = a.map(function (x) { return x.t; }), lo = Math.min.apply(null, ts), hi = Math.max.apply(null, ts), pad = r + 1;
+  var at = a.map(function (x) { return [pad + (W - 2 * pad) * diffD(a[0].d, x.d) / days, hi === lo ? H / 2 : pad + (H - 2 * pad) * (hi - x.t) / (hi - lo)].map(function (n) { return +n.toFixed(1); }); }), e = at[at.length - 1];
+  return '<svg class="' + cls + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc('Last ' + a.length + ' checks: ' + a.map(function (x) { return md(x.d) + ' ' + money(x.t); }).join(', ')) + '" data-lbl="Price history" data-k="trend">' +
+    '<path d="M' + at.map(function (q) { return q.join(' '); }).join('L') + '"/><circle cx="' + e[0] + '" cy="' + e[1] + '" r="' + r + '"/></svg>';
+}
+/* my own Google Flights search to watch: I am coming, my flight is not booked, and there is one to look for */
+function watchLink(m) { var me = m.me; if (!me || !me.traveler || !me.answered || me.booked || m.closed || m.past || m.legacy) return null; var x = handoffs(m, '', RT.hctx); return (x && x.gf) || null; }
+/* every phone but the organizer's token one: the shared total on the card and the trip page, else (the trip page) 🔔 Watch fares; both
+   open P-watch. It never searches and never spends. */
+function fareBtn(m) {
+  var f = m.travelers.some(function (x) { return !x.booked; }) ? fareFact(m) : null;
+  return f ? '<button class="totb z" data-stat data-act="watch" data-id="' + m.id + '" aria-label="' + esc('Group total ' + money(f.t) + fareSaid(f)) + '" data-lbl="Group total">' + fareHTML(f) + '</button>' : '';
+}
+function fareRow(m) {
+  if (m.paid != null || m.closed || m.past || m.legacy) return '';
+  var f = m.travelers.some(function (x) { return !x.booked; }) ? fareFact(m) : null; if (!f && !watchLink(m)) return '';
+  var tight = m.members.length >= 7;   // (its names take the page's words: the age is a date, and 🔔 stands alone)
+  return '<button class="pricerow" data-act="watch" data-id="' + m.id + '" aria-label="' + esc(f ? 'Group total ' + money(f.t) + fareSaid(f) : 'Watch fares') + '" data-lbl="' + (f ? 'Group total' : 'Watch fares') + '">' +
+    (f ? fareHTML(f, tight) + trendSVG(f.h, 'spark', 72, 28, 4) : '<span><span data-k="watch" aria-hidden="true">🔔</span>' + (tight ? '' : ' Watch fares') + '</span>') + '</button>';
+}
+/* a card's one status line: the trip page's own next step for this phone, in its words (data-stat: at most 6 a card, with the age) */
+function cardStatus(m) {
+  if (m.shelf || m.legacy) return '';
+  var ns = nextStep(m, RT.today, RT.hhmm), said = stepSaid(m, ns)[0] || '';
+  if (wordsOf(said) > 5) said = 'Waiting on ' + ns.who.length;
+  return said ? '<p class="cst" data-stat>' + esc(said) + '</p>' : '';
 }
 /* PIA-154: the card's money on the organizer's token phone: 💵$ once paid; $1,234 once a fare is cached (outlined while part is
-   missing); 🔍N (what P-total's tap would search) before any fare is (PIA-155: and before 🔒); nothing once everyone has booked and
+   missing; PIA-171: with ▼ / ▲ and its age); 🔍N (what P-total's tap would search) before any fare is (PIA-155: and before 🔒); nothing once everyone has booked and
    nothing is paid, or with nothing to search. It opens P-total (it spends nothing itself). */
 function totalBtn(m) {
-  if (!m.prices) return '';
+  if (!m.prices) return fareBtn(m);   // PIA-171
   var p = m.price, allBooked = m.travelers.length > 0 && m.travelers.every(function (x) { return x.booked; });
   if (m.paid == null && allBooked) return '';
   // PIA-155: the trip page's price-row rule (priceShown): no 🔍N once the dates are 🔒 with nothing cached
   if (!priceShown(m)) return '';
-  var inner = m.paid == null && (!p || p.total == null) ? searchChip(m, 'tot') : totalHTML(m);
-  return inner ? '<button class="totb z" data-act="total" data-id="' + m.id + '" aria-label="' + esc(totalAria(m)) + '" data-lbl="Group total">' + inner + '</button>' : '';
+  var f = fareFact(m);
+  var inner = m.paid == null && (!p || p.total == null) ? (f ? fareHTML(f) : searchChip(m, 'tot')) : totalHTML(m) + (f ? deltaTag(f.delta) + ageTag(f) : '');
+  return inner ? '<button class="totb z" data-stat data-act="total" data-id="' + m.id + '" aria-label="' + esc(totalAria(m)) + '" data-lbl="Group total">' + inner + '</button>' : '';
 }
 /* PIA-154: the searches P-total's 🔍 would make now, as the card's money chip shows them (never a 🔍0): 🔍N (N/M when the caps cut
    it short), the lock that stops it (⛔ 17:00 / ⛔ 11/1 / ⛔), or '' with nothing to search (PIA-155: the trip page's row shows whose
@@ -6205,12 +6324,6 @@ function totalHTML(m, o) {
     (un.length && o.faces ? ' <span class="uf" data-k="unpriced">+' + un.slice(0, 3).join('') + (un.length > 3 ? '+' + (un.length - 3) : '') + '</span>' : '') +
     (p.stale && !m.closed ? ' <span data-k="search">🔍</span>' : '') + '</span>';   // a closed trip offers no refresh
 }
-/* PIA-140: the organizer's own phone without the token (his edit key, no token) shows no $ anywhere; one muted 🔑🔍 opens ⚙ at
-   the token field (fares are searched, and kept, on the phone that holds it) */
-function tokenDoor(m) {
-  if (!m.org || m.legacy || m.closed || hasToken()) return '';
-  return '<div class="rowc"><button class="tool tokdoor" data-act="tokdoor" aria-label="Prices: add the organizer token on this phone" data-lbl="Add token" data-k="tokdoor">🔑🔍</button></div>';
-}
 /* PIA-154: the card's one next step for this phone, by the trip page's own rule (primaryAction): ✈↗ my Google Flights once the
    dates are 🔒 (Book), 🛬 my landing time once booked (the trip, with my sheet at 🛬), ✈⏱↗ in my travel days (Track), and the
    organizer's share symbol while someone waits; nothing for Lock dates (🔒 never means "act" on a card) or with nothing to do. A
@@ -6265,7 +6378,7 @@ function cardHTML(it, o) {
     : rideChanged(m) ? '<span class="ndot" role="img" aria-label="Rides changed since your calendar" data-lbl="Rides changed" data-k="ridenew"></span>' : '';   // (PIA-157)
   return '<article class="card' + (o.dim || stale ? ' dim' : '') + fly + '" data-trip="' + m.id + '">' +
     '<div class="card-a">' + postcard(m) + '<h3 class="card-t" data-free><button class="card-open" data-act="open" data-id="' + m.id + '"' + (m.title ? '' : ' aria-label="Trip"') + '>' + (esc(m.title) || '…') + '</button></h3>' +
-    (stale ? staleMark() : slotHTML(m)) + restore + '</div>' +
+    (stale ? staleMark() : slotHTML(m)) + restore + '</div>' + (o.dim ? '' : cardStatus(m)) +
     '<div class="card-b">' + cardPill(m) + totalBtn(m) + '</div>' +   // PIA-140: the total opens P-total
     '<div class="card-c">' + faceStack(m, 4) + '<span class="heads" data-k="heads">' + m.headsIn + '/' + m.heads + '</span>' + fresh +
     migCardBtn(m) + moreBtn(m, true) +   // PIA-154: ⋯ More (P-stage: pin, archive, share, calendar, note, edit, drop); only ↩ is the organizer's
@@ -6306,7 +6419,7 @@ function topRow(noNew, share) {
   return '<div class="toprow">' + (noNew ? '' : '<button class="ib newb' + (orgPhone() ? '' : ' ghostb') + '" data-act="new" aria-label="New trip" data-k="newtrip">＋</button>') + offBtn() + '<span class="sp"></span>' + (share ? shareBtn() : '') + keyBtn() + setBtn() + '</div>';
 }
 function segRow(which) {
-  return '<div class="seg" role="group" aria-label="Trips view"><button data-act="seg" data-v="ideas" aria-pressed="' + (which === 'ideas') + '">Ideas</button>' +
+  return '<div class="seg" role="group" aria-label="Trips view"><button data-act="seg" data-v="ideas" aria-pressed="' + (which === 'ideas') + '">Watchlist</button>' +
     '<button data-act="seg" data-v="family" aria-pressed="' + (which === 'family') + '">Family</button></div>';
 }
 /* the empty state: the ＋ says what it does ('New trip' takes the place of the Ideas | Family words) */
@@ -6350,7 +6463,7 @@ function renderIdeas() {
   // PIA-153: one pulse at a time: while the cards' ⤒ invites its tap, ⓘ and the list share wait
   S.hush = act.concat(uiRead().shelfOpen ? sh : []).some(function (it) { return !!it.m && migInvite(it.m); }) && !!migCardPulse();
   // [Ideas | Family] appears once the phone holds two trips (one trip has no family view to switch to)
-  var h = topRow(false, true) + (act.length + sh.length >= 2 ? segRow('ideas') : '');
+  var h = topRow(false, true) + (act.length + sh.length >= 2 ? segRow('ideas') : '<h2 class="wlh">Watchlist</h2>');   // (PIA-171: one trip has no Family to switch to, and still says what the list is)
   h += act.map(function (it) { return cardHTML(it); }).join('');
   if (sh.length) {
     var open = !!uiRead().shelfOpen;
@@ -6834,8 +6947,8 @@ function flightAria(m, x, isMe) {
 }
 /* PIA-154: the price row, one tertiary 44px row on the organizer's token phone, the way into P-total (it spends nothing itself):
    "$1,234" with a stacked bar of the travelers priced so far once a fare is cached; "💵 $X" once paid. Shown while anyone travelling
-   is unbooked, or once paid; ▼ / ▲ only between two real fetches of the same searches. Without the token, the organizer's 🔑🔍
-   (tokenDoor), unchanged.
+   is unbooked, or once paid; ▼ / ▲ only between two real fetches of the same searches. PIA-171: with its age ("· 2d"); on every
+   other phone the shared total, else 🔔 Watch fares (fareRow): the 🔑🔍 door left the page, and the token's field is in ⚙.
    PIA-155: it says whose fare, never a bare count: "🔍 Price 🗽" with no fare cached yet, "$1,234 🔍🗽" while some are, the faces
    (up to 3, then +N) of the travelers whose flight is not searched yet (unpricedOf), named in its spoken name and on a long press
    ("Price Anjo's flight"); how many searches that is, and so its cost, is P-total's 🔍N before anything is spent (D4). It shows
@@ -6873,20 +6986,22 @@ function priceAsk(m, cls, word) {
   return '<span class="' + cls + '"' + (word ? '' : ' data-lbl="' + esc(priceWho(m, un)) + '"') + '><span aria-hidden="true" data-k="search">🔍</span>' + (word ? ' Price ' : '') + faces + '</span>';
 }
 function totalRow(m) {
-  if (!m.prices) return tokenDoor(m);
+  if (!m.prices) return fareRow(m);   // PIA-171
   var p = m.price, paid = m.paid != null, open = !m.closed && m.travelers.some(function (x) { return !x.booked; });
   if (!paid && !open) return '';
   if (!priceShown(m)) return '';
   var inner, aria = totalAria(m), lbl = 'Group total', un = paid ? [] : unpricedOf(m);
   if (paid) inner = totalHTML(m);
   else if (!p || p.total == null) {
+    if (m.fare) return fareRow(m);   // (PIA-171: checked from another phone, or this one's fares are gone: the shared total)
     inner = priceAsk(m, 'chipq w', true); if (!inner) return '';
     // (its spoken name starts with the word it shows, "Price" (WCAG 2.5.3), and names whose flights; a lock's ⛔ keeps the total's)
     if (/ Price /.test(inner)) aria = lbl = priceWho(m, un);
   }
   else {
     var priced = p.segs.filter(function (s) { return !!s.p; }), tot = 0, ask = priceAsk(m, 'chipq'); priced.forEach(function (s) { tot += s.p; });
-    inner = totalHTML(m) + deltaTag(priceDelta(p)) + (priced.length ? '<span class="stack" aria-hidden="true">' + priced.map(function (s) {
+    var f = fareFact(m);
+    inner = totalHTML(m) + (f ? deltaTag(f.delta) + ageTag(f, m.members.length >= 7) : '') + (priced.length ? '<span class="stack" aria-hidden="true">' + priced.map(function (s) {
       return '<i class="' + (s.stale ? 'stale' : '') + '" style="--pc:var(--p' + s.color + ');flex:1 1 ' + (tot ? s.p / tot * 100 : 0).toFixed(1) + '%"></i>';
     }).join('') + '</span>' : '') + ask;
     if (/data-k="unpriced"/.test(ask)) aria += ', p' + priceWho(m, un).slice(1);
@@ -7894,7 +8009,20 @@ SHEETS.total = function (sh) {
   if (m.closed) return h;
   // the one spend: every unbooked traveler's missing or day-old legs (a booked traveler's flight is bought: shown, never searched).
   // PIA-154: the budget row (🔍 n/30, the visit's dots) only once it matters: ≤10 searches left today, ≤4 left this visit, or a lock on
+  if (watchLink(m)) h += '<div class="rowc"><button class="tool wordy" data-act="watch" data-id="' + m.id + '"><span data-k="watch" aria-hidden="true">🔔</span> Watch fares</button></div>';
   return h + (budgetMatters() ? budgetHTML() : '') + spendBtn(m, tapKeys(m));
+};
+/* PIA-171: P-watch, on every phone: the group's real total with its age and its last checks, then my own Google Flights search and
+   the one switch there that emails me when its price moves. Google has no link that turns it on, so the app says where it is and
+   never says a fare is being tracked. */
+SHEETS.watch = function (sh) {
+  var m = modelOf(sh.p.id); if (!m) return shHd('');
+  var f = m.paid == null && !m.closed && !m.past && m.travelers.some(function (x) { return !x.booked; }) ? m.fare : null, w = watchLink(m);   // (the number every phone sees)
+  var h = shHd('<span class="temo" aria-hidden="true" data-pic>' + m.emoji + '</span>' + (f ? '<span class="sum" role="img" aria-label="' + esc('Group total ' + money(f.t) + fareSaid(f)) + '" data-lbl="Group total"><span class="tot" data-k="total">' + money(f.t) + '</span></span>' : ''),
+    { right: '<button class="ib" data-act="skey" aria-label="Key" data-k="key">ⓘ</button>' });
+  if (f) h += '<p class="wfor">Everyone’s flights ' + deltaTag(f.delta) + ' ' + ageTag(f) + '</p>' + (f.h.length > 1 ? trendSVG(f.h, 'trend', 320, 88, 5) + '<ul class="checks">' + f.h.slice().reverse().map(function (x) { return '<li><span class="tn">' + md(x.d) + '</span><b>' + money(x.t) + '</b></li>'; }).join('') + '</ul>' : '');
+  if (w) h += '<p class="wtip">Google can email you price changes. Turn on “Track prices” there.</p><a class="btn pri wide" ' + handoffAttrs(w) + ' aria-label="Watch fares on Google Flights" data-k="gf">Watch fares <span aria-hidden="true">↗</span></a>';
+  return h;
 };
 function budgetMatters() {
   var sp = S.acct && S.acct.spend && S.acct.spend.serp, left = sp && typeof sp.cap === 'number' && typeof sp.used === 'number' && S.acctDay === utcDay() ? sp.cap - sp.used : null;
@@ -11058,7 +11186,8 @@ var ACTS = {
   key: function () { S.keyPulse = false; uiSet({ keySeen: true }); openSheet('key', {}); },
   settings: function () { openSheet('organizer', {}, { back: !!(S.sheet && S.sheet.type === 'key') }); accountSync(); },
   /* PIA-140: 🔑🔍 on the organizer's phone without the token: ⚙ with the token field ready */
-  tokdoor: function () { openSheet('organizer', {}, { focus: 'org-token' }); },
+  /* PIA-171: P-watch: the shared total and its last checks, and my own Google Flights search. It never searches and never spends. */
+  watch: function (el) { var m = modelOf(el.dataset.id); if (m) openSheet('watch', { id: m.id }, { back: !!S.sheet }); return null; },
   /* PIA-140: P-total (the organizer's token phone): who costs what, how fresh, which airport won, and the one spend */
   total: function (el) { var m = modelOf(el.dataset.id); if (!m || !m.prices) return null; openSheet('total', { id: m.id }); accountSync(); return null; },
   /* 🔍N: the searches that control showed, now (P-total: every leg missing or a day old; P-person: one end ±1 day). Locked or

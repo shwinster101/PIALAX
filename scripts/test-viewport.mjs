@@ -1627,6 +1627,59 @@ console.log('▶ test-viewport: mobile layout regression suite');
       await ctx.close();
     }
   }
+  // PIA-171: the Watchlist on a phone with no key and no token: four cards with a status line (a 4-digit total falling, a 5-digit one
+  // rising on the 8-member trip, none on the other two, one of them with 8 members: 🔔 alone), each trip page's fare row and P-watch, at every width, light and dark, at the
+  // default size and at a 23px root: no sideways scroll, targets ≥44px and named, the row on one line, its line of checks inside it
+  await inPasses(VIEWPORTS.concat([{ name: '320x640', width: 320, height: 640 }]).map((vp) => async () => {
+    const label = `app.html the watchlist @ ${vp.name}, light and dark, default and 23px`, fails = []; let states = 0;
+    const G = { [DW]: 'anjo-z5', [M8]: 'bartholomewmontgomeryfitzgera-dj', [LKV]: 'anjo-z5', [E8V]: 'samlee-sb' }, D171 = {};
+    [[DW, '1240@261015,1300@261012,1275@261009'], [M8, '12340@261017,11140@261003'], [LKV, ''], [E8V, '']].forEach(([id, h]) => { const d = JSON.parse(JSON.stringify(docs[id])), sig = TM.fareSig(TM.tripModel(d, { today: '2026-10-17', now: NOWMS })); if (h) { const n = TM.parseNotes(d.idea.notes); d.idea.notes = TM.buildNotes(n.pin, n.nights, n.caption, TM.parseNotes('💲' + sig + ':' + h).fare); }
+      else if (id === LKV) d.responses['anjo-z5'] = { member: 'anjo-z5', status: 'in', origin: 'LGA', available_from: '', available_to: '', note: '', arrive_at: '', leave_from: '', updated_at: '2026-10-12T00:00:00.000Z' };   // (she is In: 🔔 Watch fares)
+      D171[id] = d; });
+    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light', timezoneId: 'America/Los_Angeles' });
+    await ctx.route(/^https?:\/\//, (r) => process.env.PIALAX_TEST_APP_URL && r.request().url().startsWith(process.env.PIALAX_TEST_APP_URL) ? r.continue() : r.abort());
+    await ctx.route(W + '/**', (route) => {
+      const q = route.request(), u = new URL(q.url()), id = u.searchParams.get('id'), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type, X-Idea-Key, X-Pialax-Token', 'content-type': 'application/json' };
+      if (q.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      if (q.method() !== 'GET' || u.pathname !== '/idea') { fails.push('a phone that only reads sent ' + q.method() + ' ' + u.pathname); return route.fulfill({ status: 400, headers: cors, body: '{"code":"bad_body"}' }); }
+      return route.fulfill(D171[id] ? { status: 200, headers: cors, body: JSON.stringify({ ok: true, doc: D171[id], organizer: false }) } : { status: 404, headers: cors, body: '{"code":"not_found"}' });
+    });
+    const page = await ctx.newPage();
+    try {
+      await page.clock.setFixedTime(new Date('2026-10-17T19:00:00Z'));
+      await page.goto((process.env.PIALAX_TEST_APP_URL || pathToFileURL(path.join(ROOT, 'app.html')).href), { waitUntil: 'load' });
+      await page.evaluate((s) => { Object.keys(s).forEach((k) => localStorage.setItem(k, JSON.stringify(s[k]))); }, { pialax_watchlist_v2: Object.keys(G).map((id) => ({ id, t: '', e: '', at: 1, pin: false, arch: false })), pialax_idea_me_v1: G, pialax_ui_v1: { v1read: 1 } });
+      const FARES = () => {   // the price parts on screen: one line each, inside their button, readable, the line of checks beside them
+        const bad = [], vis = (e) => e.getClientRects().length > 0;
+        document.querySelectorAll('#screen .totb, #screen .pricerow, #sheet .sum, #screen .cst').forEach((b) => {
+          if (!vis(b)) return; const r = b.getBoundingClientRect(), n = b.className;
+          if (r.left < -0.5 || r.right > innerWidth + 0.5) bad.push(n + ' leaves the screen');
+          const ks = [...b.children].filter(vis), mids = ks.map((k) => { const q = k.getBoundingClientRect(); if (q.right > r.right + 0.5 || q.left < r.left - 0.5) bad.push(n + ' › ' + (k.getAttribute('class') || k.tagName) + ' outside its box'); return (q.top + q.bottom) / 2; });
+          if (mids.length && Math.max(...mids) - Math.min(...mids) > 9) bad.push(n + ' on two lines');
+          if (b.scrollWidth > b.clientWidth + 1 && getComputedStyle(b).overflow !== 'visible') bad.push(n + ' cut: ' + b.textContent);
+          [b, ...b.querySelectorAll('*')].forEach((e) => { if ([...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13) bad.push(n + ' text under 13px'); });
+        });
+        return bad;
+      };
+      for (const scheme of ['light', 'dark']) for (const root of [0, 23]) {
+        await page.emulateMedia({ colorScheme: scheme }); await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#screen .cst', { timeout: 30000 });
+        if (root) await page.addStyleTag({ content: 'html{font-size:' + root + 'px!important}' });
+        const at = scheme + (root ? ' ' + root + 'px' : ''), click = async (sel) => { await page.$eval(sel, (e) => e.click()); await page.waitForTimeout(110); };
+        const measure = async (s) => { states++; const r = await page.evaluate(LAYOUT), f = await page.evaluate(FARES); if (r.overflow > 0 || r.sheetOverflow > 0) fails.push(at + ' ' + s + ': sideways scroll ' + r.overflow + '/' + r.sheetOverflow); if (r.small.length) fails.push(at + ' ' + s + ': under 44px ' + r.small.slice(0, 3).join(', ')); if (r.unnamed.length) fails.push(at + ' ' + s + ': unnamed ' + r.unnamed.slice(0, 3).join(', ')); if (f.length) fails.push(at + ' ' + s + ': ' + f.slice(0, 3).join(', ')); };
+        await page.evaluate(() => window.dispatchEvent(new Event('resize'))); await page.waitForTimeout(100); await measure('the Watchlist');
+        const n = await page.evaluate(() => [document.querySelectorAll('#screen .card .cst').length, document.querySelectorAll('#screen .card .totb').length]); if (n[0] !== 4 || n[1] !== 2) fails.push(at + ': four status lines and two totals expected, got ' + n);
+        for (const id of Object.keys(G)) {
+          await page.click('#screen [data-trip="' + id + '"]', { position: { x: 140, y: 28 } }); await page.waitForTimeout(150); await page.waitForSelector('#screen .pricerow', { timeout: 10000 }); await measure('trip ' + id);
+          await click('#screen .pricerow'); if ((await page.getAttribute('#sheet', 'data-popup')) !== 'P-watch') fails.push(at + ' ' + id + ': the fare row should open P-watch'); await measure('P-watch ' + id);
+          fails.push(...contrastFails('PIA-171 ' + at + ' P-watch', await page.evaluate(CONTRAST, { edges: EDGE_SEL, root: '#sheet' }), {}));
+          await click('#sheet [data-act="sh-close"]'); await click('#screen [data-act="back"]');
+        }
+      }
+      if (states === 36 && !fails.length) ok(`${label} — a status line and a price with its age on each card, the fare row on one line, P-watch; no sideways scroll, targets ≥44px, nothing sent, in ${states} states`);
+      else bad(`${label} — ${fails.slice(0, 5).join(' · ') || states + ' states'}`);
+    } catch (e) { bad(`${label} — threw: ${e && e.message ? e.message.split('\n')[0] : String(e)}${fails.length ? ' · ' + fails.slice(0, 3).join(' · ') : ''}`); }
+    await ctx.close();
+  }));
   // PIA-160: a laptop (1024×768, a mouse, no touch) with reduced motion and Increase Contrast, light, on Ashwin's own P town page: the
   // framed 430px column and its tab bar centred, a sheet centred at 430px inside the window less 32px; a hover fill under the mouse; no
   // animation over 1ms, a still ring for a pulse and an outline for a nudge; the Increase Contrast inks. The keyboard: Tab through the
