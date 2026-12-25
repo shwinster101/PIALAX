@@ -799,3 +799,51 @@ the 240 states these labels reach (each gained only its label) and the dates
 step's long-press label, renamed "Flex window" → "Flexible"; every other recorded
 state is byte-identical. No storage format change (one more field in the draft a
 failed Create already kept), link, Worker or model change.
+
+### PIA-169 amendment: the path and the one next step (2026-12-25)
+
+**Why.** A walk through the app as a new family planning New Year's found the trip
+page knew each person's next step but showed it to some, at some stages: a guest who
+answered In had no button until the organizer locked the dates, a new trip opened on
+two calls at once ("Coming?" and Share), ⏳ Waiting meant "no answer" before the 🔒
+and "not booked" after it, and nothing drew the whole journey.
+
+**The path.** Under the dates the trip page draws four stops, Ask → Lock → Book → Go
+(the model's `tripPath`): ✓ done, a ring where the trip is now, and the faces of the
+travelers standing at the stop they still have to do. Hosts keep 🏠 Hosting in the key;
+someone Out stands nowhere. A face that moves a stop slides there (a still ring with
+reduced motion). A removed trip, or one that is over, has none.
+
+**One next step.** Right under it a card says, in one sentence, what this phone does
+next or whom the trip waits on (`nextStep`), with one button and at most one quiet
+line. It holds what was the answer row, the sticky primary and the key's Remind:
+
+| Who, when | The card |
+|---|---|
+| anyone not answered | "Are you coming?" (a host: "Are you hosting?"): In, Maybe, Out |
+| organizer, dates not shared yet | "Ask who’s coming": Share |
+| organizer, someone silent | "Waiting on Mom": Remind Mom (several: Share) |
+| organizer, all answered | "Everyone answered": 🔒 Lock dates |
+| organizer, no dates / begun / no place | 🗓 Dates / 📍 Place |
+| guest, In, before 🔒 | "You’re in. Waiting on Mom" or "Dates aren’t locked yet": See flights ↗ |
+| 🔒, not booked | "Dates are set": ✈ Book ↗, ☐ I booked |
+| booked | "When do you land?", then "You’re set. Waiting on Sam" (Remind: the organizer's) |
+| rides, a drive, travel days | "Who’s driving?", "Your next drive", "Follow your flight" |
+
+"See flights ↗" is the traveler's own Google Flights search before the 🔒: quiet and
+never called Book (amends PIA-154's "no ✈↗ before 🔒" on the trip page; cards keep it).
+Test-trip-model walks 98,304 trip pages (every role, stage, answer and booking) and
+fails on any with neither an action nor someone to wait on.
+
+**Whoever makes a trip is coming.** Create is followed by the maker's own In (one
+/idea/respond); their chip changes it.
+
+**The word rule, amended (14 + 5, and 12 on the path).** The owner chose the path and
+its sentence over glyphs. Their words are marked `data-step`, on the trip page only,
+at most 12 a screen, counted apart: a lead ("You’re in.") and then a name on a button
+give way first. Coming?, Hosting?, Waiting and Booked leave the marked list (11 left).
+The census is re-baselined for the 110 trip-page states and 41 pages of ⓘ's key they
+reach; 5 states that no longer exist are dropped by name (three second key pages, the
+key's "Remind Anjo" and ⏳'s "Not booked yet").
+
+No storage format, link, Worker or shared-record change.

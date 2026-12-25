@@ -1603,8 +1603,8 @@ function calendarAdd(model, ctx) {
    • calendar: calendarAdd, on this phone's own face only (or on a phone with no face).
    • share: the guest /i/<id> link; nudge: the same with #m=<code>, only for someone else who is ◌ waiting or
      ? maybe (P-person's 📣 rule): never a host, never someone who is in or out.
-   • remind (PIA-156): the same personal link for someone else the trip still waits on (waitsOn: the key's ⏳ Waiting
-     row, a traveler not booked yet once the dates are 🔒), for the organizer's Remind beside that row. Wider than nudge
+   • remind (PIA-156): the same personal link for someone else the trip still waits on (waitsOn: a traveler
+     not booked yet once the dates are 🔒), for the organizer's Remind (the trip page's card, PIA-169; 🚗 Rides). Wider than nudge
      on purpose (a traveler In but not booked has a remind and no nudge): P-person keeps nudge's Share rule and its word
      budget; both are guestLink's one link, and the app's one 'nudge' act sends either.
    A dropped trip (🗑) offers no Google Flights link, Explore, calendar event or nudge, only share (and Flighty for
@@ -2756,7 +2756,7 @@ function lockable(model, today) {
       'share'. A v1 trip not updated yet gives 'share' while someone waits, else 'none' (the nav's ⤒ carries its next step);
    3. me, booked: 'track' in my travel window; else 'times' while my landing time is mine to record and missing; else 'none';
    4. me travelling, answered, the dates locked, not booked, my days ahead: 'book';
-   5. else 'none': a host, a guest before 🔒, a guest who has not answered (the answer row is the call), someone out, nobody.
+   5. else 'none': a host, a guest before 🔒, a guest who has not answered (the card asks it), someone out, nobody.
    PIA-157 adds the rides (rides()), after every step above keeps its own: 'drive' (I drive a run still ahead: its ⏰) before 'rides'
    (runs still ahead with no driver, and I am the organizer or a host who can drive one). 1: a paid trip still shows 'drive' (a
    removed one has no rides); 3: booked me, after 'times'; 5: everyone else ('rides' never for a traveler: their family ride needs no
@@ -2801,7 +2801,7 @@ function earlyBook(model, code, today) {
   var x = model.members.filter(function (m) { return m.code === code; })[0] || null;
   return !!x && x.traveler && !model.closed && !model.locked && !model.past && !!x.d1 && !x.bad && x.d1 >= today;
 }
-/* PIA-156: whom an open trip still waits on (the trip page's key, its ⏳ Waiting row). While the dates are not 🔒 and nobody
+/* PIA-156: whom an open trip still waits on (the trip page's card, its Remind). While the dates are not 🔒 and nobody
    has booked: a member who has not answered (never a host: a host's unconfirmed default is Hosting). Once the dates are 🔒 or
    anyone has booked: a traveler not booked yet (in, maybe, or not answered yet: still to answer and to book). Someone out, a
    host and a booked traveler never wait; nobody waits on a paid or removed trip. */
@@ -2827,6 +2827,62 @@ function whoSet(model, today) {
     { k: 'hosting', codes: pick(function (x) { return x.host && x.status !== 'out'; }) }
   ];
   return { booking: booking, rows: rows.filter(function (r) { return r.codes.length > 0; }) };
+}
+
+/* PIA-169: the trip's path, four stops everyone can see: Ask → Lock → Book → Go. A stop is 'done', 'now' or 'next', and the
+   travelers stand at the one they still have to do (who: member codes, in the trip's order):
+     ask   not answered yet, the dates not 🔒
+     lock  answered in or maybe, the dates not 🔒
+     book  the dates 🔒, not booked (someone who has not answered yet too: waitsOn's rule)
+     go    booked, or the trip paid
+   A host stands nowhere (the key's 🏠 Hosting row has them), nor does someone out. → {now, stops: [{k, st, who}]}, or null for a
+   removed trip or one that is over */
+var PATH_STOPS = ['ask', 'lock', 'book', 'go'];
+function tripOver(model, today) { return model.past || (!!model.departureOnly && isIso(today) && model.departureOnly < today); }
+function pathStop(model, x) {
+  if (!x || x.host || x.status === 'out') return '';
+  if (model.closed || x.booked) return 'go';
+  return model.locked ? 'book' : x.status === 'waiting' ? 'ask' : 'lock';
+}
+function tripPath(model, today) {
+  if (model.decision === 'dropped' || tripOver(model, today)) return null;
+  var at = {}; PATH_STOPS.forEach(function (k) { at[k] = []; });
+  model.members.forEach(function (x) { var k = pathStop(model, x); if (k) at[k].push(x.code); });
+  var now = model.closed ? 'go' : model.locked ? (at.book.length ? 'book' : 'go') : at.ask.length ? 'ask' : 'lock', i = PATH_STOPS.indexOf(now);
+  return { now: now, stops: PATH_STOPS.map(function (k, j) { return { k: k, st: j < i ? 'done' : j === i ? 'now' : 'next', who: at[k] }; }) };
+}
+/* PIA-169: the one next step of this phone on the trip page, for every role at every stage. It is primaryAction (its actions and
+   their order) with the places filled where that has nothing to tap:
+     answer    my answer is awaited (awaitsMe): it comes first; also: 'drive' | 'rides' | 'track' when that waits too
+     face      this phone is nobody here yet
+     share     the organizer, someone else has not answered (who)      lock   everyone answered: 🔒
+     dates     the organizer: no plan yet, or one that has begun       place  the organizer: a plan with no destination
+     book times track rides drive   primaryAction's own
+     mydays    the dates are 🔒 and I am neither booked nor able to book: my own days are gone, missing or reversed
+     wait      nothing for me to do: who it waits on                   open   everyone answered: it waits on the 🔒
+     set       nobody waits                                            update a v1 trip nobody waits on (the nav's ⤒)
+     out       I am out                                                over   paid, removed or past with nothing left to do
+   who: whom the trip still waits on, never me (before the 🔒 who has not answered, even once someone has booked early; after it who
+   has not booked). alt, a quiet second line: 'flights' (a traveler who answered can look at Google
+   Flights before the 🔒: earlyBook) or 'remind' (the organizer, with a step of his own while others wait), else '' */
+function nextStep(model, today, hhmm) {
+  var me = model.me, pa = primaryAction(model, today, hhmm), org = !!model.org, out = function (k, o) { o = o || {}; return { k: k, who: o.who || [], alt: o.alt || '', also: o.also || '' }; };
+  if (model.closed || model.decision === 'dropped' || tripOver(model, today)) return out(pa === 'track' || pa === 'drive' ? pa : 'over');
+  var wait = model.members.filter(function (x) { return (model.locked ? waitsOn(model, x) : pathStop(model, x) === 'ask') && !(me && x.code === me.code); }).map(function (x) { return x.code; });
+  if (awaitsMe(model)) return out('answer', { who: wait, also: pa === 'drive' || pa === 'rides' || pa === 'track' ? pa : '' });
+  if (!me && !org) return out('face');
+  var look = me && me.answered && earlyBook(model, me.code, today) && !me.booked ? 'flights' : '';
+  if (org && !model.locked) {
+    if (pa === 'lock') return out('lock', { alt: look });
+    if (wait.length) return out('share', { who: wait, alt: look });
+    if (model.legacy) return out('update');
+    return !model.plan || model.plan.s < today ? out('dates') : !model.dest ? out('place') : out('share');
+  }
+  if (pa !== 'none') return out(pa, { who: wait, alt: org && wait.length ? 'remind' : '' });
+  if (me && me.status === 'out' && !org) return out('out');
+  if (me && me.traveler && model.locked && !me.booked) return out('mydays', { who: wait });
+  if (wait.length) return out('wait', { who: wait, alt: look });
+  return model.locked ? out('set') : out('open', { alt: look });
 }
 
 /* ---- dates: the one picker (PIA-138) ----
@@ -3450,7 +3506,7 @@ if (typeof module !== 'undefined' && module.exports) {
     whoAmI: whoAmI, primaryAction: primaryAction, travelWindow: travelWindow, lockable: lockable, bookToggle: bookToggle,
     SHIFT_STEPS: SHIFT_STEPS, moveRange: moveRange, planShift: planShift, holidayPick: holidayPick, planCheck: planCheck, planDelta: planDelta,
     windowDelta: windowDelta, clearDelta: clearDelta, ownDays: ownDays, legShift: legShift, flightEnds: flightEnds, dayPeople: dayPeople, calendarDay: calendarDay, datesRole: datesRole, datesHeld: datesHeld, mineVsPlan: mineVsPlan,
-    bookSlot: bookSlot, earlyBook: earlyBook, waitsOn: waitsOn, whoSet: whoSet, typedTime: typedTime, timesBy: timesBy, timesRequest: timesRequest, paidCheck: paidCheck, paidHeld: paidHeld, typedPaid: typedPaid,
+    bookSlot: bookSlot, earlyBook: earlyBook, waitsOn: waitsOn, whoSet: whoSet, PATH_STOPS: PATH_STOPS, tripPath: tripPath, nextStep: nextStep, typedTime: typedTime, timesBy: timesBy, timesRequest: timesRequest, paidCheck: paidCheck, paidHeld: paidHeld, typedPaid: typedPaid,
     timeHalves: timeHalves, dayPart: dayPart, cachedTime: cachedTime,
     SPEND_PER_TAP: SPEND_PER_TAP, SPEND_PER_SESSION: SPEND_PER_SESSION, QUOTA_LOCK_AT: QUOTA_LOCK_AT, QUOTA_BUDGET: QUOTA_BUDGET, PLAN_LEFT_MIN: PLAN_LEFT_MIN,
     FARE_OFFERS: FARE_OFFERS, FARES_KEEP: FARES_KEEP, codeSet: codeSet, parseFareKey: parseFareKey, searchQuery: searchQuery, serpTime: serpTime,

@@ -73,6 +73,12 @@ P-pet ticks (`pet`) and its 🎊 flag (`party`), for the trips in its list, and 
 create sheet's draft (`draft`): one closed before Create (PIA-167, with its step) or
 one a failed Create kept; ＋ reopens it, and 🗑 throws it away on a second tap.
 
+The trip page has one call to action (PIA-169): the model's `tripPath` (Ask → Lock →
+Book → Go, travelers standing at the stop they still have to do; hosts and Out stand
+nowhere) and `nextStep` (what this phone does next, or whom the trip waits on) are
+derived on each render, never stored. `nextStep` wraps `primaryAction`; a new state must
+keep test-trip-model's "no dead ends" walk green. Whoever creates a trip is answered In.
+
 Shared storage keys retain v1 formats: `pialax_idea_keys_v1`,
 `pialax_idea_me_v1`, `pialax_idea_seen_v1`, `pialax_proxy_token`,
 `pialax_proxy_url`, price cache and quota keys. Never delete or replace an edit
@@ -93,10 +99,11 @@ migration and on-device checks are recorded separately from fixture evidence.
 ## UI and security
 
 Screens have at most 14 ordinary visible words (PIA-159) plus at most 5 marked label
-words (`data-lbl3`, PIA-156) from the allowlist (Coming?, Hosting?, Lock dates,
-I booked, Landing time, Track, Lands, Leaves; Tue, Wed, Thu on Calendar only;
-Booked, Waiting, Hosting in the trip page's key rows only; Rides in the trip
-page's key rows and primary only); popups at most 20
+words (`data-lbl3`, PIA-156) from the allowlist (Lock dates, I booked, Landing time,
+Track, Lands, Leaves; Tue, Wed, Thu on Calendar only; Hosting in the trip page's key
+rows only; Rides in the trip page's key rows and card only), plus, on the trip page
+alone, at most 12 step words (`data-step`, PIA-169: the path's Ask Lock Book Go and its
+next-step card); popups at most 20
 and mark none. ✈ alone means booked. Count visible
 whitespace-separated tokens with a Unicode letter, including names, airport
 codes, labels, placeholders, typed values and a time's AM / PM. Trip names and the pet travel and at-home reference folds marked `data-free`,
@@ -126,7 +133,8 @@ only by the owner's choice, with their census states re-baselined and nothing el
 PIA-166 added "＋ Add travelers" (an empty step 2), "Dates optional" (step 3 before a
 day is picked), "Your trip on a map" and "Your trip’s days" (an empty Map and
 Calendar), 48 states re-baselined at #166; PIA-167 added "Next" on ▶ (steps 1 and 2)
-and "Dates" / "Flexible" on step 3's modes, 241 states re-baselined at #167.
+and "Dates" / "Flexible" on step 3's modes, 241 states re-baselined at #167; PIA-169
+added the path and its card, 151 states re-baselined and 5 that no longer exist dropped.
 
 Preserve strict CSP, exact d3/topojson paths and their frozen SRI hashes, exact
 world-atlas@2.0.2 URL and runtime SHA-256, no external fonts/styles/images, and

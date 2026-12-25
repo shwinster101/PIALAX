@@ -412,9 +412,12 @@ function makeRooms(IdeaRoom, env, gate) {
     ls2.setItem('pialax_watchlist_v2', JSON.stringify([{ id: ID, t: '', e: '', at: 1, pin: false, arch: false }]));
     ls2.setItem('pialax_ui_v1', JSON.stringify({ v1read: 1 }));
     const nav = { userAgent: 'test-trust', share: (o) => { shares.push(o); return Promise.resolve(); }, clipboard: { writeText: (u) => { copies.push(u); return Promise.resolve(); } } };
+    // (PIA-169: the fixture's trip is in November 2026: on a pinned 10/17 clock, since a trip that is over shares no reminder and no list)
+    const at2 = Date.UTC(2026, 9, 17, 19, 0, 0), RealDate2 = Date;
+    class Oct17 extends RealDate2 { constructor(...a) { if (a.length) super(...a); else super(at2); } static now() { return at2; } }
     const loc2 = Object.assign({}, loc, { search: '', href: ORIGIN + '/PIALAX/app.html' });
     const two = loadApi(path.join(ROOT, 'app.html'), 'app.html', ['ACTS', 'openSheet', 'closeSheet', 'DOCS', 'STAT', 'S'],
-      { localStorage: ls2, fetch: spy, location: loc2, navigator: nav, history: { replaceState() {}, pushState() {}, back() {}, state: null }, setInterval: () => ({ unref() {} }) });
+      { localStorage: ls2, fetch: spy, location: loc2, navigator: nav, Date: Oct17, history: { replaceState() {}, pushState() {}, back() {}, state: null }, setInterval: () => ({ unref() {} }) });
     if (two.missing.length) bad('A1 app.html: harness could not reach ' + two.missing.join(', '));
     else {
       const a2 = two.api, tap = (name, ds) => a2.ACTS[name]({ dataset: ds || {} });

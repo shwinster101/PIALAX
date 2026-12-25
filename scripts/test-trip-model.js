@@ -2308,6 +2308,51 @@ function makeServer(worker) {
       'AC2 a v2 trip\'s ↩ is unchanged: proposed, 🔒 chosen again, or 💵 paid again with its amount');
   }
 
+  section('PIA-169 the path (tripPath) and the one next step (nextStep): every role at every stage has something to do, or is told whom the trip waits on');
+  {
+    // every phone (organizer or guest; each member or nobody) × every stage × every answer of three members (one of whom hosts at
+    // PIA) × who has booked × four places in time: 98,304 trip pages
+    const T = '2026-10-17', ANS = ['', 'in', 'maybe', 'out'], ME = ['', 'ash-a1', 'sam-b2', 'mom-c3'];
+    const MEM = [{ code: 'ash-a1', label: '🦊 Ash', airport: 'LAX', headcount: 1 }, { code: 'sam-b2', label: '🐨 Sam', airport: 'JFK', headcount: 1 }, { code: 'mom-c3', label: '💪 Mom & Dad', airport: 'PIA', headcount: 2 }];
+    const ACT = ['answer', 'face', 'share', 'lock', 'dates', 'place', 'book', 'times', 'track', 'rides', 'drive', 'mydays'], END = ['set', 'out', 'over', 'update'];
+    const seen = {}, bad = []; let n = 0;
+    const no = (why, o) => { if (bad.length < 6) bad.push([why, o]); };
+    ['MIA', 'PIA', ''].forEach((dest) => [['2026-12-30', '2027-01-03'], ['2026-10-15', '2026-10-20'], ['2026-09-01', '2026-09-05'], ['', '']].forEach(([dep, ret]) => ['proposed', 'chosen', 'booked', 'dropped'].forEach((stage) =>
+      ANS.forEach((a) => ANS.forEach((b) => ANS.forEach((c) => [0, 1, 2, 3].forEach((bk) => {
+        const resp = {}; [[MEM[0], a, bk & 1], [MEM[1], b, bk & 2], [MEM[2], c, 0]].forEach(([m, st, k]) => { if (st) resp[m.code] = R(st, '', '', '', { booked: !!k && st !== 'out' }); });
+        const doc = { id: 'A'.repeat(22), created_at: '2026-10-01T00:00:00Z', idea: { title: '🎉 NY', destination: { city: '', airport: dest }, dates: { departure: dep, return: ret }, members: MEM, notes: '', recommendation: null }, responses: resp, decision: { stage } };
+        ME.forEach((me) => [false, true].forEach((org) => {
+          const m = M.tripModel(doc, { today: T, now: Date.parse(T), me, hasEditKey: org }), s = M.nextStep(m, T, '10:00'), p = M.tripPath(m, T), at = { dest, dep, stage, me, org, a, b, c, bk, k: s.k };
+          n++; seen[s.k] = (seen[s.k] || 0) + 1;
+          if (ACT.indexOf(s.k) < 0 && END.indexOf(s.k) < 0 && !(s.k === 'wait' && s.who.length) && s.k !== 'open') no('a dead end', at);
+          if (me && s.who.indexOf(me) >= 0) no('waits on me', at);
+          const others = m.members.filter((x) => x.code !== me && (m.locked ? M.waitsOn(m, x) : !x.host && x.status === 'waiting')).map((x) => x.code);
+          if (s.who.length && !eq(s.who, others)) no('names the wrong people', at);
+          if ((s.k === 'set' || s.k === 'open' || s.k === 'lock') && others.length) no('says all is well while someone is awaited', at);
+          if (s.k === 'open' && m.locked) no('says not locked, and it is', at);
+          if (m.org !== org && s.k === 'lock') no('locks without the key', at);
+          if (!org && (s.alt === 'remind' || ['share', 'lock', 'dates', 'place'].indexOf(s.k) >= 0)) no('an organizer\'s step on a guest\'s phone', at);
+          if (s.alt === 'flights' && (m.locked || !m.me || !m.me.answered || m.me.booked)) no('See flights where Book or nothing belongs', at);
+          // wraps primaryAction: whatever it has me do is what the card has me do, once my answer is in (a trip that is over asks for no landing time)
+          const pa = M.primaryAction(m, T, '10:00');
+          if (pa !== 'none' && pa !== 'share' && s.k !== pa && !(pa === 'times' && m.past) && !(s.k === 'answer' && (s.also === pa || pa === 'lock' || s.who.length >= 0))) no('drops primaryAction\'s ' + pa, at);
+          if (!p) { if (!(m.decision === 'dropped' || m.past)) no('no path on a live trip', at); return; }
+          const stand = [].concat(...p.stops.map((x) => x.who)), want = m.members.filter((x) => !x.host && x.status !== 'out').map((x) => x.code);
+          if (!eq(stand.slice().sort(), want.sort())) no('someone stands nowhere, or twice', at);
+          if (p.stops.filter((x) => x.st === 'now').length !== 1 || p.stops.map((x) => x.k).join() !== 'ask,lock,book,go') no('not one stop is now', at);
+        }));
+      })))))));
+    check(n === 98304 && bad.length === 0 && ACT.concat(END, ['wait', 'open']).filter((k) => k !== 'update' && k !== 'rides' && k !== 'drive').every((k) => seen[k] > 0),
+      'PIA-169 no dead ends: ' + n + ' trip pages (every role, stage, answer and booking), each with an action, or whom it waits on, or all set; never me as the one awaited, never an organizer\'s step on a guest\'s phone, nothing primaryAction offers dropped; on every live trip exactly one stop is now and every traveler stands at exactly one', bad);
+    // the walk of one trip, New Year's in Miami, as its four phones see it
+    const D0 = { id: 'N'.repeat(22), created_at: '2026-10-01T00:00:00Z', idea: { title: '🎉 New Years', destination: { city: 'Miami', airport: 'MIA' }, dates: { departure: '2026-12-30', return: '2027-01-03' }, members: MEM, notes: '', recommendation: null }, responses: { 'ash-a1': R('in') }, decision: { stage: 'proposed' } };
+    const st = (doc, me, org) => { const m = model(doc, { me, hasEditKey: !!org }), s = M.nextStep(m, TODAY); return [s.k, s.who.join(), s.alt].join('|'); }, pt = (doc) => M.tripPath(model(doc), TODAY).stops.map((x) => x.k + (x.st === 'now' ? '*' : '') + ':' + x.who.join()).join(' ');
+    const D1 = tweak(D0, (d) => { d.responses['sam-b2'] = R('in'); }), D2 = tweak(D1, (d) => { d.responses['mom-c3'] = R('maybe'); }), D3 = tweak(D2, (d) => { d.decision.stage = 'chosen'; }), D4 = tweak(D3, (d) => { d.responses['ash-a1'].booked = true; });
+    check(eq([st(D0, 'ash-a1', 1), st(D0, 'sam-b2'), st(D1, 'ash-a1', 1), st(D1, 'sam-b2'), st(D2, 'ash-a1', 1), st(D2, 'sam-b2'), st(D3, 'ash-a1', 1), st(D3, 'mom-c3'), st(D4, 'ash-a1', 1)],
+        ['share|sam-b2,mom-c3|flights', 'answer|mom-c3|', 'share|mom-c3|flights', 'wait|mom-c3|flights', 'lock||flights', 'open||flights', 'book|sam-b2,mom-c3|remind', 'book|ash-a1,sam-b2|', 'times|sam-b2,mom-c3|remind']) &&
+      eq([D0, D1, D2, D3, D4].map(pt), ['ask*:sam-b2,mom-c3 lock:ash-a1 book: go:', 'ask*:mom-c3 lock:ash-a1,sam-b2 book: go:', 'ask: lock*:ash-a1,sam-b2,mom-c3 book: go:', 'ask: lock: book*:ash-a1,sam-b2,mom-c3 go:', 'ask: lock: book*:sam-b2,mom-c3 go:ash-a1']),
+      'PIA-169 one trip from Ask to Go: a guest who said In is told who it waits on and can see flights (never Book) before the 🔒; the organizer is told to share, then whom it waits on, then to lock; a booked traveler stands at Go', { steps: [st(D0, 'ash-a1', 1), st(D0, 'sam-b2'), st(D1, 'ash-a1', 1), st(D1, 'sam-b2'), st(D2, 'ash-a1', 1), st(D2, 'sam-b2'), st(D3, 'ash-a1', 1), st(D3, 'mom-c3'), st(D4, 'ash-a1', 1)], path: [D0, D1, D2, D3, D4].map(pt) });
+  }
   section('PIA-156 who is set: the trip page\'s key (whoSet / waitsOn) read from records the real Worker wrote, and the Remind link (handoffs\' remind)');
   {
     const rows = (m, today) => M.whoSet(m, today || TODAY).rows.map((r) => r.k + ':' + r.codes.join(','));
