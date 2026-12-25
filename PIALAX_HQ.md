@@ -930,3 +930,30 @@ one page more), and one long-press label is dropped by name (the door's "Add tok
 
 **Not built, by choice:** automatic daily checks and emails (they need a Cloudflare cron
 slot, a KV store and Resend, and would spend searches every day).
+
+### PIA-172 amendment: pass it on (2026-12-25)
+
+**Why.** A family trip walked on three phones stalled between them: the last guest to answer
+could not tell the organizer, and Share and Remind sent a bare link whose preview always
+asks for an answer, whatever was needed.
+
+**Words with the link.** `passText(model, how)` is a pure string beside `rideText`: the trip's
+name, its plan's days, and "are you in?", "dates are set. Time to book." or "everyone
+answered. Ready to lock the dates?". `passHow` picks it from the record. By the owner's
+choice the exact days are in the message; the link's preview keeps PIA-098's loose month.
+Never a price, a note, a key or a token. A guest shares the group link only.
+
+**Tell.** `nextStep`'s "open" (everyone answered, the 🔒 is the organizer's) is "tell": one
+button, "Tell Ashwin". The person picks the chat and presses Send; PIALAX notifies nobody.
+`pialax_ui_v1.told` keeps the plan and head count this phone passed on, so the button goes
+and comes back when either changes.
+
+**🧭.** The record does not say who organizes a trip and the Worker drops fields it does not
+know, so the organizer's own answer carries one more marker, after 🛫IATA: with the In a
+new trip gives its maker, and with their next answer on an older trip. It only names whom to
+tell: it grants nothing, and edit keys stay the only right to edit. It gives way when a note
+needs its 280 characters.
+
+**The word rule.** "Everyone’s in" and "Tell" with a name (or "the group") are step words,
+within the trip page's 12. The census is re-baselined for the 17 states they reach (8 trip
+pages, 6 lists, 3 pages of ⓘ's key, one of which now runs to a page more).

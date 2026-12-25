@@ -62,7 +62,8 @@ pivot. A missing fare remains unsearched; no synthetic total or estimated week.
 
 Answer-note markers (PIA-157) come after 📞/🛬/🛫 in one fixed order (🚗 claims,
 🚌, 🚙, 🐈, 🧺, 🛬 airport, 🛫 airport (PIA-159; only an airport outside the hub,
-on a booked leg with a time), then the text); a new marker kind is only ever
+on a booked leg with a time), 🧭 (PIA-172: whoever organizes the trip, in their own
+answer; the first to go when a note is full), then the text); a new marker kind is only ever
 appended last, so an older build keeps the markers it does not know as text,
 byte for byte. A
 ride claim lives in the driver's own answer; runs and ⏰ are derived, never
@@ -97,6 +98,10 @@ Book → Go, travelers standing at the stop they still have to do; hosts and Out
 nowhere) and `nextStep` (what this phone does next, or whom the trip waits on) are
 derived on each render, never stored. `nextStep` wraps `primaryAction`; a new state must
 keep test-trip-model's "no dead ends" walk green. Whoever creates a trip is answered In.
+Pass it on (PIA-172): a trip's link is shared with `passText`'s words (its name, its plan's
+days, what is asked), never a price, note, key or token; once everyone answered, a guest's
+one step is "Tell <organizer>" (🧭; "Tell the group" until known), with the group link, and
+`pialax_ui_v1.told` keeps that this phone has.
 
 Shared storage keys retain v1 formats: `pialax_idea_keys_v1`,
 `pialax_idea_me_v1`, `pialax_idea_seen_v1`, `pialax_proxy_token`,
@@ -160,7 +165,8 @@ added the path and its card, 151 states re-baselined and 5 that no longer exist 
 PIA-170 added the first screen's question and tiles, "City" for "Airport" and "Your name",
 45 states re-baselined, and 4 long-press labels now behind the face button dropped;
 PIA-171 added "Watchlist" for "Ideas", a card's status line, a price's age and "Watch
-fares", 165 states re-baselined, and the "Add token" label dropped.
+fares", 165 states re-baselined, and the "Add token" label dropped; PIA-172 added "Everyone’s in"
+and "Tell" with a name or "the group", 17 states re-baselined.
 
 Preserve strict CSP, exact d3/topojson paths and their frozen SRI hashes, exact
 world-atlas@2.0.2 URL and runtime SHA-256, no external fonts/styles/images, and

@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="pialax-version" content="2.0.0">
-<meta name="pialax-build" content="171">
+<meta name="pialax-build" content="172">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
@@ -1604,7 +1604,7 @@ function legAp(x, k) { return !x ? '' : k === 'a' || k === 'arr' || k === 0 ? x.
 
 /* ---- conventions inside free-text fields ----
    idea.notes  = ['📌YYYY-MM-DD'] ['🌙N'] caption   (any other text is kept as the caption)
-   answer note = ['📞'] ['🛬HH:MM'] ['🛫HH:MM'] ['🚗'CLAIMS] ['🚌'LEGS] ['🚙'LEGS] ['🐈'LEGS] ['🧺'DISHES] ['🛬'IATA] ['🛫'IATA] text
+   answer note = ['📞'] ['🛬HH:MM'] ['🛫HH:MM'] ['🚗'CLAIMS] ['🚌'LEGS] ['🚙'LEGS] ['🐈'LEGS] ['🧺'DISHES] ['🛬'IATA] ['🛫'IATA] ['🧭'] text
                  (a legacy trailing '(entered by X)' reads as 📞)
    The Worker trims both fields, so a prefix may end the string.
    PIA-157: the answer note's markers come after 📞 / 🛬 / 🛫 in that fixed order, each followed by a space or the note's end, and a
@@ -1613,7 +1613,8 @@ function legAp(x, k) { return !x ? '' : k === 'a' || k === 'arr' || k === 0 ? x.
    rental car for the traveler's own leg; 🐈 their pet flies on it). DISHES = 1–3 of DISH_PALETTE. PIA-159: 🛬IATA "my arrival
    really lands at IATA", 🛫IATA "my departure really leaves from IATA": airport codes only (never a flight number or a confirmation
    code), and only an airport outside the destination's hub pair is ever written (legChoices); one counts only under the honor rule
-   (apHonored). The next new kind goes after 🛫IATA. Read in any order (a new kind once): the first token that is none of them,
+   (apHonored). PIA-172: then 🧭 (no value) in the answer of whoever organizes the trip, so a guest's phone can name them; the least of
+   the markers, it gives way when the note is full. The next new kind goes after 🧭. Read in any order (a new kind once): the first token that is none of them,
    malformed, or a new kind seen again begins the text. So an older build, which knows fewer kinds, reads the rest as text and writes
    it back byte for byte. */
 var CLAIM_RE = /^([A-Za-z0-9_-]{1,32})\.([ad])([A-Z]{3})(\d\d)(\d\d)$/;
@@ -1624,11 +1625,12 @@ function claimOf(s) { var m = CLAIM_RE.exec(String(s || '')); return m && isIso(
 function claimTok(c) { var d = c ? mdKey(c.day) : ''; return c && MEMBER_CODE_RE.test(String(c.code)) && (c.kind === 'a' || c.kind === 'd') && isIata(c.ap) && d ? c.code + '.' + c.kind + c.ap + d : ''; }
 function legsOf(v) { return v === 'a' || v === 'd' || v === 'ad' ? v : v === 'da' ? 'ad' : ''; }
 function dishesOf(v) { var out = []; (Array.isArray(v) ? v : []).forEach(function (g) { if (DISH_PALETTE.indexOf(g) >= 0 && out.indexOf(g) < 0 && out.length < 3) out.push(g); }); return out; }
-/* the marker that begins s: {k (called arr dep claims bus rent pet dish arrAp depAp), v, n (its length with the space after it)}, or null */
+/* the marker that begins s: {k (called arr dep claims bus rent pet dish arrAp depAp lead), v, n (its length with the space after it)}, or null */
 function noteMark(s) {
   var sp = s.indexOf(' '), tok = sp < 0 ? s : s.slice(0, sp), n = sp < 0 ? s.length : sp + 1, cps = Array.from(tok), g = cps[0] || '', rest = cps.slice(1).join('');
   if (!tok) return null;
   if (tok === '📞') return { k: 'called', v: true, n: n };
+  if (tok === '🧭') return { k: 'lead', v: true, n: n };   // (PIA-172)
   if ((g === '🛬' || g === '🛫') && HHMM_RE.test(rest)) return { k: g === '🛬' ? 'arr' : 'dep', v: rest, n: n };
   if ((g === '🛬' || g === '🛫') && IATA_CODE_RE.test(rest)) return { k: g === '🛬' ? 'arrAp' : 'depAp', v: rest, n: n };   // (PIA-159)
   if (g === '🚗' && rest) { var cl = rest.split(',').map(claimOf); return cl.every(Boolean) ? { k: 'claims', v: cl, n: n } : null; }
@@ -1699,9 +1701,9 @@ function fareToShare(model, now) {
 }
 var LEGACY_PROXY_RE = /\s*\(entered by [^()]*\)\s*$/;
 /* → {called, arr, dep, claims [{code, kind, ap, day 'MMDD'}], bus, rent, pet ('' | 'a' | 'd' | 'ad'), dish [], arrAp, depAp (PIA-159: the raw
-   airport markers, honored or not), text} */
+   airport markers, honored or not), lead (PIA-172: they organize the trip), text} */
 function parseRespNote(note) {
-  var s = typeof note === 'string' ? note : '', o = { called: false, arr: '', dep: '', claims: [], bus: '', rent: '', pet: '', dish: [], arrAp: '', depAp: '' }, seen = {}, m;
+  var s = typeof note === 'string' ? note : '', o = { called: false, arr: '', dep: '', claims: [], bus: '', rent: '', pet: '', dish: [], arrAp: '', depAp: '', lead: false }, seen = {}, m;
   for (;;) {
     m = noteMark(s);
     // (📞 / 🛬 / 🛫 read as they always have, a repeat too; each later kind once)
@@ -1712,7 +1714,7 @@ function parseRespNote(note) {
   o.text = s.trim();
   return o;
 }
-/* the note, its markers in the fixed order; mk = {claims, bus, rent, pet, dish, arrAp, depAp} (optional). PIA-157: null when the markers
+/* the note, its markers in the fixed order; mk = {claims, bus, rent, pet, dish, arrAp, depAp, lead} (optional). PIA-157: null when the markers
    and times alone pass the Worker's 280 (a marker is never clipped); typed text after them is clipped as before */
 function buildRespNote(called, arr, dep, text, mk) {
   var parts = [], k = mk || {}, cl = uniq((Array.isArray(k.claims) ? k.claims : []).map(claimTok).filter(Boolean)), ds = dishesOf(k.dish);
@@ -1724,12 +1726,13 @@ function buildRespNote(called, arr, dep, text, mk) {
   if (ds.length) parts.push('🧺' + ds.join(''));
   if (isIata(k.arrAp)) parts.push('🛬' + k.arrAp);   // (PIA-159: after 🧺, before the 280 check: an airport is never clipped)
   if (isIata(k.depAp)) parts.push('🛫' + k.depAp);
+  if (k.lead) parts.push('🧭');
   if (parts.join(' ').length > TEXT_MAX.note) return null;
   if (text && String(text).trim()) parts.push(String(text).trim());
   return clip(parts.join(' '), TEXT_MAX.note);
 }
 /* the markers a parsed note carries, as buildRespNote takes them */
-function noteMarks(n) { return { claims: n.claims, bus: n.bus, rent: n.rent, pet: n.pet, dish: n.dish, arrAp: n.arrAp || '', depAp: n.depAp || '' }; }
+function noteMarks(n) { return { claims: n.claims, bus: n.bus, rent: n.rent, pet: n.pet, dish: n.dish, arrAp: n.arrAp || '', depAp: n.depAp || '', lead: !!n.lead }; }
 
 /* ---- Google Flights tfs encoder (scratchpad gf-tfs.js, live-verified 2026-10-17) ----
    Schema: fast-flights / krisukox protobuf with Google's envelope. o = {legs:[{date, from:[], to:[]}], adults, trip:1 RT|2 OW|3 multi}.
@@ -2028,7 +2031,7 @@ function tripModel(doc, ctx) {
       // and each airport by themselves (🚌 the coach, 🚙 a rental car; else the family drives), the rides they drive (claims, in
       // their own note), their pet's legs (🐈; PIA-158) and what they bring (🧺; PIA-158)
       ground: { a: note.bus.indexOf('a') >= 0 ? 'bus' : note.rent.indexOf('a') >= 0 ? 'rent' : '', d: note.bus.indexOf('d') >= 0 ? 'bus' : note.rent.indexOf('d') >= 0 ? 'rent' : '' },
-      claims: note.claims, pet: note.pet, dish: note.dish, marks: noteMarks(note),
+      claims: note.claims, pet: note.pet, dish: note.dish, marks: noteMarks(note), lead: note.lead,
       // PIA-158: the family preset's key ('' for anyone else): whose pet this member has (PETS, petOf)
       fam: familyKey(m),
       link: link, why: why, keys: keys, at: (r && r.updated_at) || '', ansAt: (r && times[m.code]) || ''
@@ -2066,6 +2069,8 @@ function tripModel(doc, ctx) {
     members: members, travelers: travelers, heads: heads, headsIn: headsIn,
     hosts: members.filter(function (x) { return x.host; }),
     nudgeTargets: members.filter(function (x) { return x.nudge; }),
+    // PIA-172: whoever organizes the trip, by their own answer's 🧭 ('' while no answer says so: a trip older than #172)
+    lead: (members.filter(function (x) { return x.lead; })[0] || {}).code || '',
     me: me, iHost: !!(me && me.host), org: org, prices: prices, shelf: shelf, hidden: !!ctx.hidden,
     daysTo: plan ? diffD(today, plan.s) : null, bookBy: bookBy, bookByLeft: bookBy ? diffD(today, bookBy) : null,
     bookByPassed: !!(bookBy && bookBy < today && travelers.some(function (x) { return !x.booked; }) && !shelf),
@@ -2711,6 +2716,23 @@ function rideText(model, runs, how) {
   var head = how === 'remind' ? '🚗 Reminder:' : how === 'tell' ? '🚗 Ride update:' : '🚗 Can you drive?';
   return [head].concat((runs || []).map(function (r) { return rideLine(model, r); })).join(' ');
 }
+/* PIA-172: the words that go with a trip's link, so a message says what is asked for: "🎂 Mom turns 60, 1/15–1/18: are you in?".
+   how: 'ask' (are you in?), 'book' (the dates are 🔒), 'lock' (to whoever organizes it: everyone answered). Its name and its plan's
+   days only: never a price, a note, a key or a token (the link goes beside it, guestLink's). '' when nothing is asked: a paid,
+   removed or past trip, or one with no name (the link then goes alone, as it always has) */
+function passText(model, how) {
+  var ask = { ask: 'are you in?', book: 'dates are set. Time to book.', lock: 'everyone answered. ' + (model.plan ? 'Ready to lock the dates?' : 'Can you pick the dates?') }[how];
+  if (!ask || model.closed || model.past || !String(model.title || '').trim()) return '';
+  return model.title.trim() + (model.plan ? ', ' + md(model.plan.s) + '–' + md(model.plan.e) : '') + ': ' + ask;
+}
+/* what sharing the trip asks: of one member (code), or of everyone ('') → passText's how, or '' */
+function passHow(model, code) {
+  var x = code ? model.members.filter(function (m) { return m.code === code; })[0] || null : null;
+  if (code && !x) return '';
+  if (x && (x.status === 'waiting' || x.status === 'host-default')) return 'ask';
+  if (model.locked) return (x ? [x] : model.members).some(function (y) { return waitsOn(model, y); }) ? 'book' : '';
+  return !x || x.status === 'maybe' ? 'ask' : '';
+}
 /* PIA-157: the driver's runs in their phone's calendar: one VCALENDAR with one VEVENT per run still ahead they drive, from leaving
    home to being back (floating local time: no Z, no TZID; the driver is at home in the airport's zone), two alarms (a day before and
    30 minutes before), PIA-159: the ride in words (rideLine) then the guest link as its description (never a key, a token or a
@@ -3192,7 +3214,8 @@ function noteRoom(called, arr, dep, mk) { var p = buildRespNote(called, arr, dep
    answer first. A write that changes a time or a marker builds nothing when the note would pass 280 or cut its typed text.
    PIA-159: arrAp / depAp (an airport marker, '' none) too, by the honor rule on the answer it would write (apHonored): a patched
    airport that fails it builds nothing; a carried one that fails it is dropped (a stale or hand-typed one never survives a write).
-   An airport never answers for a host (their promotion counts only HOST_MARKS). */
+   An airport never answers for a host (their promotion counts only HOST_MARKS).
+   PIA-172: lead (true: 🧭, this member organizes the trip) goes with an answer and never refuses one. */
 var MARK_KEYS = ['claims', 'bus', 'rent', 'pet', 'dish', 'arrAp', 'depAp'];
 var HOST_MARKS = ['claims', 'bus', 'rent', 'pet', 'dish'];
 function respondRequest(doc, code, patch, opts) {
@@ -3232,7 +3255,10 @@ function respondRequest(doc, code, patch, opts) {
     mk[p[0]] = ''; return false;
   });
   if (refuse) return null;
-  var text = has('note') ? typedNote(patch.note) : n.text, note = buildRespNote(called, arr, dep, text, mk);
+  var text = has('note') ? typedNote(patch.note) : n.text, note;
+  // PIA-172: 🧭 gives way to everything else in a full note (it only names who to tell)
+  mk.lead = has('lead') ? !!patch.lead : n.lead; note = buildRespNote(called, arr, dep, text, mk);
+  if (mk.lead && (note === null || parseRespNote(note).text !== String(text || '').trim())) { mk.lead = false; note = buildRespNote(called, arr, dep, text, mk); }
   if (note === null) return null;
   // PIA-139: booked times never cut a note short: times that would leave the text it has no room build nothing (PIA-157: nor markers)
   if ((has('arrTime') || has('depTime') || marks) && parseRespNote(note).text !== String(text || '').trim()) return null;
@@ -4189,7 +4215,7 @@ function tripPath(model, today) {
      dates     the organizer: no plan yet, or one that has begun       place  the organizer: a plan with no destination
      book times track rides drive   primaryAction's own
      mydays    the dates are 🔒 and I am neither booked nor able to book: my own days are gone, missing or reversed
-     wait      nothing for me to do: who it waits on                   open   everyone answered: it waits on the 🔒
+     wait      nothing for me to do: who it waits on                   tell   everyone answered: tell the organizer (PIA-172)
      set       nobody waits                                            update a v1 trip nobody waits on (the nav's ⤒)
      out       I am out                                                over   paid, removed or past with nothing left to do
    who: whom the trip still waits on, never me (before the 🔒 who has not answered, even once someone has booked early; after it who
@@ -4212,7 +4238,7 @@ function nextStep(model, today, hhmm) {
   if (me && me.status === 'out' && !org) return out('out');
   if (me && me.traveler && model.locked && !me.booked) return out('mydays', { who: wait });
   if (wait.length) return out('wait', { who: wait, alt: look });
-  return model.locked ? out('set') : out('open', { alt: look });
+  return model.locked ? out('set') : out('tell', { alt: look });
 }
 
 /* ---- dates: the one picker (PIA-138) ----
@@ -4841,7 +4867,7 @@ function endPrices(model, code, end, fares, now, today) {
 /* PIA-152: the build this file is, as one number: the newest ticket (scripts/messages/PIA-<n>.msg). ⚙ shows it as #<n> (free
    under the word rule), so a phone's build can be checked against main's; <meta name="pialax-build"> says the same. Every
    ticket bumps it: test-app fails while it is not the newest ticket's number, or the meta disagrees. */
-var BUILD = 171;
+var BUILD = 172;
 var APP_LIST_MAX = 50;                        // ids one list or devices link may import
 var POLL_MS = 60000;                          // background GET /idea while the page is visible
 var FOCUS_GAP_MS = 5000;                      // a focus refresh at most this often
@@ -5547,7 +5573,8 @@ function createTrip(draft, o) {
     if (mine) { setMe(j.id, mine.code); saveProfile(mine.label); }
     listAdd([j.id]); setDoc(j.id, j.doc); changed();
     // PIA-169: whoever makes a trip is coming: their In goes right after it (their chip changes it; should it not land, the card asks)
-    if (mine) respond(j.id, mine.code, { status: 'in' }, { by: 'self' });
+    // (PIA-172: with 🧭, so a guest's phone can name whom to tell)
+    if (mine) respond(j.id, mine.code, { status: 'in', lead: true }, { by: 'self' });
     return { ok: true, id: j.id, code: mine ? mine.code : '' };
   });
 }
@@ -7141,13 +7168,29 @@ function stepSaid(m, ns) {
   if (k === 'answer') return [me.host ? 'Are you hosting?' : 'Are you coming?'];
   if (k === 'share') return [wait && readMap(ST.shared)[m.id] ? wait : 'Ask who’s coming'];
   if (k === 'wait') return [wait, me && me.booked ? 'You’re set.' : me && me.traveler ? 'You’re in.' : ''];
-  if (k === 'open') return [m.plan ? 'Dates aren’t locked yet' : 'No dates yet', me && me.traveler ? 'You’re in.' : ''];
+  if (k === 'tell') return [!toldLead(m) ? (m.members.every(function (x) { return x.status === 'in' || x.status === 'host-default'; }) ? 'Everyone’s in' : 'Everyone answered') :
+    leadOf(m) ? 'Waiting on ' + faceLabel(leadOf(m)) : m.plan ? 'Dates aren’t locked yet' : 'No dates yet'];
   return [{ face: 'Which one are you?', lock: m.members.length > 1 ? 'Everyone answered' : 'Dates look good?', dates: m.plan ? 'Pick new dates' : 'Pick the dates', place: 'Where to?', book: 'Dates are set',
     times: 'When do you land?', track: 'Follow your flight', rides: 'Who’s driving?', drive: 'Your next drive', mydays: 'Check your days', set: 'You’re all set' }[k] || ''];
 }
 function remindBtn(m, who, cls, word) {
   var one = who.length === 1 ? memberIn(m, who[0]) : null, aria = esc('Remind' + (one ? ' ' + faceLabel(one) : ''));
   return '<button class="' + cls + '" data-act="' + (one ? 'nudge' : 'tshare') + '" data-v="remind" data-id="' + m.id + '"' + (one ? ' data-code="' + esc(one.code) + '"' : '') + ' aria-label="' + aria + '" data-lbl="' + aria + '"><span data-k="remind">' + SHARE + '</span> <span data-step>' + esc(word) + '</span></button>';
+}
+/* PIA-172: pass it on. Everyone answered, and only the organizer can lock the dates: a guest's one button tells them, with the group
+   link and passText's words. leadOf: whoever organizes it (🧭), never me; with no 🧭 yet the button says "Tell the group". A phone that
+   has told them says whom it waits on instead (pialax_ui_v1.told, for the trips in its list), until the plan or the people change */
+function leadOf(m) { return m.lead && !(m.me && m.me.code === m.lead) ? memberIn(m, m.lead) : null; }
+function tellSig(m) { return m.planHash + '|' + m.members.length; }
+function toldLead(m) { var t = uiRead().told; return plainObj(t) && t[m.id] === tellSig(m); }
+function tellSet(m) {
+  var t = uiRead().told, o = {}, ids = listIds();
+  if (plainObj(t)) Object.keys(t).forEach(function (id) { if (ids.indexOf(id) >= 0 && typeof t[id] === 'string') o[id] = t[id]; });
+  o[m.id] = tellSig(m); uiSet({ told: o });
+}
+function tellBtn(m, used) {
+  var x = leadOf(m), name = x ? faceLabel(x) : '', word = 'Tell ' + (name && used + 1 + wordsOf(name) <= STEP_MAX ? name : 'the group');
+  return '<div class="split prim"><button class="btn pri share" data-act="tell" data-id="' + m.id + '" aria-label="' + esc(word) + '" data-lbl="' + esc(word) + '"><span data-k="share">' + SHARE + '</span> <span data-step>' + esc(word) + '</span></button></div>';
 }
 /* PIA-170: the guide's line for this card, on the phone that organizes the trip */
 function coachOf(m, k) { return m.org && (k === 'share' || k === 'lock' || k === 'book') ? coachHTML(k) : ''; }
@@ -7165,7 +7208,7 @@ function stepCard(m, ns) {
   if (asking || k === 'answer') act = answerRow(m, m.me, { ask: true }) + (ns.also && !asking ? primaryHTML(m, ns.also) : '');
   else {
     act = nag ? '<div class="split prim">' + remindBtn(m, ns.who, 'btn pri share', rem) + '</div>' : k === 'face' ? stepBtn(m, 'face', '👋', 'whoami', 'Pick yourself') : k === 'dates' ? stepBtn(m, 'dates', '🗓', 'dates', 'Dates') :
-      k === 'mydays' ? stepBtn(m, 'dates', '🗓', 'dates', 'Dates', m.me.code) : k === 'place' ? stepBtn(m, 'etitle', '📍', 'dest', 'Place') : ['share', 'lock', 'book', 'times', 'track', 'rides', 'drive'].indexOf(k) >= 0 ? primaryHTML(m, k) : '';
+      k === 'mydays' ? stepBtn(m, 'dates', '🗓', 'dates', 'Dates', m.me.code) : k === 'place' ? stepBtn(m, 'etitle', '📍', 'dest', 'Place') : k === 'tell' ? (toldLead(m) ? '' : tellBtn(m, used)) : ['share', 'lock', 'book', 'times', 'track', 'rides', 'drive'].indexOf(k) >= 0 ? primaryHTML(m, k) : '';
     quiet = alt ? '<a class="stq" ' + handoffAttrs(h.gf) + ' data-ret="' + m.id + '" data-code="' + esc(m.me.code) + '" aria-label="See flights on Google Flights" data-lbl="Google Flights" data-k="gf"><span data-step>' + alt + '</span> <span aria-hidden="true">↗</span></a>' :
       ns.alt === 'remind' ? remindBtn(m, ns.who, 'stq', rem) : '';
   }
@@ -11181,7 +11224,15 @@ var ACTS = {
     }
     // PIA-137: its dot goes at once (PIA-154: for the rest of this visit too, while the plan stays as it was shared)
     var shared = function () { recordTripShared(id, hash); if (m.org) coachDone('share'); (S.sharedNow || (S.sharedNow = {}))[id] = hash; render(true); };
-    shareLink(url, function (how) { if (how === 'link') return; shared(); toast(SHARED); }, shared);
+    // PIA-172: the link says what it asks (passHow: an answer while the dates are open, a booking once they are 🔒)
+    shareLink(url, function (how) { if (how === 'link') return; shared(); toast(SHARED); }, shared, passText(m, passHow(m, '')));
+  },
+  /* PIA-172: "Tell Ashwin": everyone answered, and the trip waits on whoever locks its dates. The group link (never a personal one
+     from a guest's phone) with the ask in words; the person picks the chat and sends it */
+  tell: function (el) {
+    var m = modelOf(el.dataset.id), url = m ? handoffs(m, '', RT.hctx).share : ''; if (!url) return;
+    var told = function () { tellSet(m); render(true); };
+    shareLink(url, function (how) { if (how === 'link') return; told(); toast(SHARED); }, told, passText(m, 'lock'));
   },
   key: function () { S.keyPulse = false; uiSet({ keySeen: true }); openSheet('key', {}); },
   settings: function () { openSheet('organizer', {}, { back: !!(S.sheet && S.sheet.type === 'key') }); accountSync(); },
@@ -11470,7 +11521,8 @@ var ACTS = {
     disarm();
     if (self) { confirmHinted(id, code); S.ansOpen = null; }   // a hinted face becomes this phone's with its first answer (PIA-154: the chip again)
     S.pulseAns = null; S.keyPulse = false;
-    var p = respond(id, code, { status: v }, { by: self ? 'self' : 'proxy' });
+    var ans = { status: v }; if (self && m.org && !m.lead) ans.lead = true;   // (PIA-172: a trip older than #172 learns who organizes it)
+    var p = respond(id, code, ans, { by: self ? 'self' : 'proxy' });
     if (self && v === 'in') burst(el);
     return p.then(function (r) { if (!r.ok) showError(r.code, r.retry); else toast('✓'); return r; });
   },
@@ -11576,7 +11628,7 @@ var ACTS = {
     var ho = handoffs(m, el.dataset.code, RT.hctx); if (!ho) return;
     var own = ho.nudge || (m.org && el.dataset.v === 'remind' ? ho.remind : ''); if (!own) return;
     var url = m.org ? own : ho.share; if (!url) return;
-    shareLink(url, function (how) { if (how !== 'link') toast(SHARED); });
+    shareLink(url, function (how) { if (how !== 'link') toast(SHARED); }, null, passText(m, passHow(m, el.dataset.code)));   // (PIA-172: with what it asks)
   },
   // (PIA-153: from a card, P-stage names its trip, and 🗄 closes it on the trip's new place in the list)
   stage: function (el) { if (modelOf(el.dataset.id)) openSheet('stage', { id: el.dataset.id, card: el.dataset.v === 'card' }); },

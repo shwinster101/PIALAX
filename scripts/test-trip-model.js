@@ -2364,7 +2364,7 @@ function makeServer(worker) {
     // PIA) × who has booked × four places in time: 98,304 trip pages
     const T = '2026-10-17', ANS = ['', 'in', 'maybe', 'out'], ME = ['', 'ash-a1', 'sam-b2', 'mom-c3'];
     const MEM = [{ code: 'ash-a1', label: '🦊 Ash', airport: 'LAX', headcount: 1 }, { code: 'sam-b2', label: '🐨 Sam', airport: 'JFK', headcount: 1 }, { code: 'mom-c3', label: '💪 Mom & Dad', airport: 'PIA', headcount: 2 }];
-    const ACT = ['answer', 'face', 'share', 'lock', 'dates', 'place', 'book', 'times', 'track', 'rides', 'drive', 'mydays'], END = ['set', 'out', 'over', 'update'];
+    const ACT = ['answer', 'face', 'share', 'lock', 'dates', 'place', 'book', 'times', 'track', 'rides', 'drive', 'mydays', 'tell'], END = ['set', 'out', 'over', 'update'];
     const seen = {}, bad = []; let n = 0;
     const no = (why, o) => { if (bad.length < 6) bad.push([why, o]); };
     ['MIA', 'PIA', ''].forEach((dest) => [['2026-12-30', '2027-01-03'], ['2026-10-15', '2026-10-20'], ['2026-09-01', '2026-09-05'], ['', '']].forEach(([dep, ret]) => ['proposed', 'chosen', 'booked', 'dropped'].forEach((stage) =>
@@ -2374,7 +2374,8 @@ function makeServer(worker) {
         ME.forEach((me) => [false, true].forEach((org) => {
           const m = M.tripModel(doc, { today: T, now: Date.parse(T), me, hasEditKey: org }), s = M.nextStep(m, T, '10:00'), p = M.tripPath(m, T), at = { dest, dep, stage, me, org, a, b, c, bk, k: s.k };
           n++; seen[s.k] = (seen[s.k] || 0) + 1;
-          if (ACT.indexOf(s.k) < 0 && END.indexOf(s.k) < 0 && !(s.k === 'wait' && s.who.length) && s.k !== 'open') no('a dead end', at);
+          if (ACT.indexOf(s.k) < 0 && END.indexOf(s.k) < 0 && !(s.k === 'wait' && s.who.length)) no('a dead end', at);
+          if (s.k === 'tell' && (org || m.locked)) no('tells the organizer from their own phone', at);
           if (me && s.who.indexOf(me) >= 0) no('waits on me', at);
           const others = m.members.filter((x) => x.code !== me && (m.locked ? M.waitsOn(m, x) : !x.host && x.status === 'waiting')).map((x) => x.code);
           if (s.who.length && !eq(s.who, others)) no('names the wrong people', at);
@@ -2392,16 +2393,16 @@ function makeServer(worker) {
           if (p.stops.filter((x) => x.st === 'now').length !== 1 || p.stops.map((x) => x.k).join() !== 'ask,lock,book,go') no('not one stop is now', at);
         }));
       })))))));
-    check(n === 98304 && bad.length === 0 && ACT.concat(END, ['wait', 'open']).filter((k) => k !== 'update' && k !== 'rides' && k !== 'drive').every((k) => seen[k] > 0),
+    check(n === 98304 && bad.length === 0 && ACT.concat(END, ['wait']).filter((k) => k !== 'update' && k !== 'rides' && k !== 'drive').every((k) => seen[k] > 0),
       'PIA-169 no dead ends: ' + n + ' trip pages (every role, stage, answer and booking), each with an action, or whom it waits on, or all set; never me as the one awaited, never an organizer\'s step on a guest\'s phone, nothing primaryAction offers dropped; on every live trip exactly one stop is now and every traveler stands at exactly one', bad);
     // the walk of one trip, New Year's in Miami, as its four phones see it
     const D0 = { id: 'N'.repeat(22), created_at: '2026-10-01T00:00:00Z', idea: { title: '🎉 New Years', destination: { city: 'Miami', airport: 'MIA' }, dates: { departure: '2026-12-30', return: '2027-01-03' }, members: MEM, notes: '', recommendation: null }, responses: { 'ash-a1': R('in') }, decision: { stage: 'proposed' } };
     const st = (doc, me, org) => { const m = model(doc, { me, hasEditKey: !!org }), s = M.nextStep(m, TODAY); return [s.k, s.who.join(), s.alt].join('|'); }, pt = (doc) => M.tripPath(model(doc), TODAY).stops.map((x) => x.k + (x.st === 'now' ? '*' : '') + ':' + x.who.join()).join(' ');
     const D1 = tweak(D0, (d) => { d.responses['sam-b2'] = R('in'); }), D2 = tweak(D1, (d) => { d.responses['mom-c3'] = R('maybe'); }), D3 = tweak(D2, (d) => { d.decision.stage = 'chosen'; }), D4 = tweak(D3, (d) => { d.responses['ash-a1'].booked = true; });
     check(eq([st(D0, 'ash-a1', 1), st(D0, 'sam-b2'), st(D1, 'ash-a1', 1), st(D1, 'sam-b2'), st(D2, 'ash-a1', 1), st(D2, 'sam-b2'), st(D3, 'ash-a1', 1), st(D3, 'mom-c3'), st(D4, 'ash-a1', 1)],
-        ['share|sam-b2,mom-c3|flights', 'answer|mom-c3|', 'share|mom-c3|flights', 'wait|mom-c3|flights', 'lock||flights', 'open||flights', 'book|sam-b2,mom-c3|remind', 'book|ash-a1,sam-b2|', 'times|sam-b2,mom-c3|remind']) &&
+        ['share|sam-b2,mom-c3|flights', 'answer|mom-c3|', 'share|mom-c3|flights', 'wait|mom-c3|flights', 'lock||flights', 'tell||flights', 'book|sam-b2,mom-c3|remind', 'book|ash-a1,sam-b2|', 'times|sam-b2,mom-c3|remind']) &&
       eq([D0, D1, D2, D3, D4].map(pt), ['ask*:sam-b2,mom-c3 lock:ash-a1 book: go:', 'ask*:mom-c3 lock:ash-a1,sam-b2 book: go:', 'ask: lock*:ash-a1,sam-b2,mom-c3 book: go:', 'ask: lock: book*:ash-a1,sam-b2,mom-c3 go:', 'ask: lock: book*:sam-b2,mom-c3 go:ash-a1']),
-      'PIA-169 one trip from Ask to Go: a guest who said In is told who it waits on and can see flights (never Book) before the 🔒; the organizer is told to share, then whom it waits on, then to lock; a booked traveler stands at Go', { steps: [st(D0, 'ash-a1', 1), st(D0, 'sam-b2'), st(D1, 'ash-a1', 1), st(D1, 'sam-b2'), st(D2, 'ash-a1', 1), st(D2, 'sam-b2'), st(D3, 'ash-a1', 1), st(D3, 'mom-c3'), st(D4, 'ash-a1', 1)], path: [D0, D1, D2, D3, D4].map(pt) });
+      'PIA-169 one trip from Ask to Go: a guest who said In is told who it waits on and can see flights (never Book) before the 🔒, and once everyone answered tells the organizer (PIA-172); the organizer is told to share, then whom it waits on, then to lock; a booked traveler stands at Go', { steps: [st(D0, 'ash-a1', 1), st(D0, 'sam-b2'), st(D1, 'ash-a1', 1), st(D1, 'sam-b2'), st(D2, 'ash-a1', 1), st(D2, 'sam-b2'), st(D3, 'ash-a1', 1), st(D3, 'mom-c3'), st(D4, 'ash-a1', 1)], path: [D0, D1, D2, D3, D4].map(pt) });
   }
   section('PIA-156 who is set: the trip page\'s key (whoSet / waitsOn) read from records the real Worker wrote, and the Remind link (handoffs\' remind)');
   {
@@ -2455,6 +2456,39 @@ function makeServer(worker) {
     check(m8.members.length === 8 && w8.length === 1 && w8[0].k === 'waiting' && eq(w8[0].codes, m8.members.filter((x) => x.traveler).map((x) => x.code)) && w8[0].codes.length === m8.travelers.length,
       'AC5 the 8-member trip at a place none of them lives (🔒, nobody booked): one ⏳ Waiting row with every traveler, in the trip\'s order', w8.map((r) => r.k + ':' + r.codes.length));
   }
+  section('PIA-172 pass it on: what a trip\'s link asks (passText / passHow), and who organizes it (🧭 in their own answer)');
+  {
+    const TX = { v: 1, id: 'psNewYearsMiami0000001', created_at: '2026-10-01T00:00:00.000Z', updated_at: '2026-10-01T00:00:00.000Z', log: [],
+      idea: { title: '🎉 New Years', destination: { city: 'Miami', airport: 'MIA' }, dates: { departure: '2026-12-30', return: '2027-01-03', searchStart: '', searchEnd: '' }, recommendation: null, notes: '📌2027-01-01 💲a1b2c3:1240@261016 Secret caption',
+        members: [{ code: 'ash-a1', label: '🦊 Ash', airport: 'LAX', headcount: 1 }, { code: 'sam-b2', label: '🐨 Sam', airport: 'JFK', headcount: 1 }] },
+      responses: { 'ash-a1': R('in', '', '', '', { note: 'private words' }) }, decision: { stage: 'proposed' } };
+    const mo = (d, me, org) => model(d, { me: me || '', hasEditKey: !!org }), say = (d, code) => { const m = mo(d); return M.passText(m, M.passHow(m, code || '')); };
+    const all = tweak(TX, (d) => { d.responses['sam-b2'] = R('in'); }), lock = tweak(all, (d) => { d.decision = { stage: 'chosen', chosen: { airport: 'MIA', city: 'Miami', departure: '2026-12-30', return: '2027-01-03' }, chosen_at: '2026-10-10T00:00:00.000Z' }; });
+    const half = tweak(lock, (d) => { d.responses['ash-a1'].booked = true; }), done = tweak(half, (d) => { d.responses['sam-b2'].booked = true; }), late = tweak(lock, (d) => { delete d.responses['sam-b2']; });
+    const undated = tweak(all, (d) => { d.idea.dates.departure = d.idea.dates.return = ''; }), dropped = tweak(all, (d) => { d.decision.stage = 'dropped'; }), bare = tweak(TX, (d) => { d.idea.title = ''; });
+    const H = '🎉 New Years, 12/30–1/3: ', ASK = H + 'are you in?', BOOK = H + 'dates are set. Time to book.';
+    const got = [say(TX), say(TX, 'sam-b2'), say(TX, 'ash-a1'), say(lock), say(lock, 'sam-b2'), say(half), say(half, 'ash-a1'), say(done), say(late, 'sam-b2'), say(dropped), say(TX, 'nobody-zz'), M.passText(mo(all), 'lock'), M.passText(mo(undated), 'lock'), M.passText(mo(dropped), 'lock')];
+    check(eq(got, [ASK, ASK, '', BOOK, BOOK, BOOK, '', '', ASK, '', '', H + 'everyone answered. Ready to lock the dates?', '🎉 New Years: everyone answered. Can you pick the dates?', '']) && !/^[,:]/.test(say(bare)),
+      'a link says what it asks: "are you in?" while someone has not answered (after the 🔒 too, to them alone), "dates are set. Time to book." to whoever has not booked, "everyone answered. Ready to lock the dates?" to the organizer ("Can you pick the dates?" with none); nothing to add once it is settled, removed, or for someone who is not on it', got);
+    const flat = got.concat([say(bare)]).join('\n');
+    check(!/\$|💲|1240|caption|private|📌|#[a-z]=|https?:/i.test(flat) && flat.indexOf(KEY) < 0, 'no message carries a price, a note, a link of its own, a key or a token', flat);
+
+    // 🧭: last of the markers, one per note; never typed; the least of them when a note is full
+    const C1 = { code: 'ash-a1', kind: 'a', ap: 'ORD', day: '1120' }, mk = { claims: [C1], bus: 'd', rent: '', pet: '', dish: ['🥧'], arrAp: 'MDW', depAp: 'MDW', lead: true };
+    const nt = M.buildRespNote(true, '14:35', '15:30', 'Window seat', mk), pn = M.parseRespNote(nt);
+    check(nt === '📞 🛬14:35 🛫15:30 🚗ash-a1.aORD1120 🚌d 🧺🥧 🛬MDW 🛫MDW 🧭 Window seat' && pn.lead === true && pn.text === 'Window seat' && M.buildRespNote(pn.called, pn.arr, pn.dep, pn.text, M.noteMarks(pn)) === nt &&
+      M.parseRespNote('🧭').lead === true && M.parseRespNote('🧭 🧭 x').text === '🧭 x' && M.parseRespNote('go 🧭').lead === false && M.parseRespNote('🧭x').text === '🧭x' && M.typedNote('🧭 hello') === 'hello',
+      '🧭 is appended after every older marker, reads back, and round-trips byte for byte; typed text cannot forge it', { nt, pn });
+    const id = srv.seed(TX), d0 = await srv.get(id, KEY), w1 = M.respondRequest(d0, 'ash-a1', { status: 'in', note: '', lead: true }, { by: 'self' });
+    await srv.send(w1); const d1 = await srv.get(id), m1 = mo(d1, 'sam-b2');
+    await srv.send(M.respondRequest(d1, 'ash-a1', { status: 'maybe', note: 'Late flight' }, { by: 'self' })); const d2 = await srv.get(id);
+    await srv.send(M.respondRequest(d2, 'sam-b2', { status: 'in' }, { by: 'self' })); const d3 = await srv.get(id), m3 = mo(d3, 'sam-b2');
+    check(mo(d0).lead === '' && d1.responses['ash-a1'].note === '🧭' && m1.lead === 'ash-a1' && d2.responses['ash-a1'].note === '🧭 Late flight' && mo(d2).lead === 'ash-a1' && d3.responses['sam-b2'].note === '' && m3.lead === 'ash-a1' && M.nextStep(m3, TODAY).k === 'tell',
+      'through the real Worker: the organizer\'s answer carries 🧭, every later answer and note of theirs keeps it, nobody else\'s has it, and a guest\'s phone knows whom to tell', [d1, d2, d3].map((d) => d.responses['ash-a1'].note));
+    const long = 'x'.repeat(280), full = M.respondRequest(d1, 'ash-a1', { status: 'in', note: long, lead: true }, { by: 'self' }).body.note;
+    check(full === long, 'a note that needs all 280 characters keeps every one: 🧭 gives way, the answer still goes', full.length);
+  }
+
   // ═══ PIA-157 ═════════════════════════════════════════════════════════════
   section('PIA-157 rides: the note grammar, runs and ⏰ from records the real Worker wrote, claims in the driver\'s own answer, 🚌 / 🚙, the primary, 💵\'s wait, the calendar file and the ask');
   {

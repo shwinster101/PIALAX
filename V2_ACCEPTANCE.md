@@ -91,6 +91,10 @@ guest reads the group's total, its change and its age on the card in 0 taps (bef
 its last checks and their own Google Flights search in 1. The organizer's check is as
 before: 2 taps, its cost shown first.
 
+PIA-172 closes the gap between phones: once everyone answered, a guest tells the organizer in
+1 tap and Send (before, not possible), checked by `test-app` on two phones through the real
+Worker.
+
 PIA-157 adds rides, each counted by `test-words` with real taps through the real
 Worker: Mom & Dad claim a run in 2 taps from the list (the card's 🚗?, then
 "☐ 🚗 Drive" in P-rides) and in 2 from their own link (the "🚗 Rides" primary,
@@ -232,5 +236,6 @@ that the pending checks below have passed.
 - PIA-169 on real phones (pending, never auto-passed): ⚙ #169; a new organizer goes create → Share → Lock dates and a guest opens the link → In → Book without asking anyone what to do next; the path's words and faces read without glasses in dark mode; the face's slide to its next stop is seen (and its still ring with Reduce Motion on).
 - PIA-170 on real phones (pending, never auto-passed): ⚙ #170; someone who has never seen the app makes a trip from a holiday tile without asking anything; the iPhone keyboard leaves a typed city's airport chips in view and tappable; autocorrect does not rewrite a city; the tips read as help, and Skip is found; a guest opening their first link taps their face.
 - PIA-171 on real phones (pending, never auto-passed): ⚙ #171; the organizer checks prices once and Mom, on her own phone, says what the number on the card is, whose flights it covers and how old it is; "Watch fares ↗" opens her own search in Google Flights (or its app) with the Track prices switch in sight; a phone still on an older build shows the 💲 marker as note text until it reloads.
+- PIA-172 on real phones (pending, never auto-passed): ⚙ #172; the last guest to answer taps "Tell <organizer>", picks the family chat, and the message arrives with its words and the link's preview; the organizer opens it and locks the dates; Remind after the 🔒 reads "Time to book".
 
 No pre-cutover human check is represented as an automated pass.

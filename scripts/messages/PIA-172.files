@@ -1,0 +1,13 @@
+CHANGELOG.md
+CLAUDE.md
+PIALAX_HQ.md
+V2_ACCEPTANCE.md
+app.html
+scripts/fixtures/census-159.json
+scripts/messages/PIA-172.files
+scripts/messages/PIA-172.msg
+scripts/test-app.js
+scripts/test-trip-model.js
+scripts/test-trust.js
+scripts/test-words.js
+scripts/trip-model.js

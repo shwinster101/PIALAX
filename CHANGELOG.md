@@ -12,6 +12,14 @@ heading to the version + date and tag the merge commit (see `CLAUDE.md` → Vers
 
 ## [Unreleased]
 
+### Added (PIA-172) — Pass it on: a message says what it asks, and the last to answer tells the organizer
+- Walking a family trip on three phones ended at a gap between people: the last guest to answer saw "Dates aren’t locked yet" with no way to tell the organizer, who found out only by opening the app; Share and Remind sent a bare link, whose preview always says "Tap to say in / maybe / out", even when the ask was to book.
+- **A trip's link goes with its ask in words**: "🎂 Mom turns 60, 1/15–1/18: are you in?" while someone has not answered, "…dates are set. Time to book." once they are 🔒, to one person or to everyone. The trip's name and its plan's days only: never a price, a note, a key or a token. A guest still sends only the group link; a personal link stays with the organizer's Remind. Rides keep their own words.
+- **"Tell Ashwin".** Once everyone answered, a guest's card says "Everyone’s in" (or "Everyone answered") with one button that hands the group chat "…everyone answered. Ready to lock the dates?". It writes nothing to the trip. After it, that phone says "Waiting on Ashwin", until the plan or the people change. "See flights ↗" stays.
+- **Who organizes a trip** was not in its record. The organizer's own answer now carries a last marker, 🧭: with the In a new trip gives its maker, and on an older trip with their next answer. Until then the button says "Tell the group". When a note needs all of its 280 characters, 🧭 is what goes.
+- `pialax_ui_v1` gains `told` (which trips this phone has passed on). A build before this one shows 🧭 as a symbol in the organizer's note and keeps it byte for byte. No Worker deploy, no new link. ⚙ #172.
+- Tests: the message at every moment and for every role, and what may never be in one; 🧭 through the real Worker, a full note, and typed text that tries to forge it; two phones from Create to "Waiting on Ashwin"; the no-dead-ends walk with "tell" as a step and never on the organizer's phone; the words census re-baselined for the 17 states these words reach.
+
 ### Added (PIA-171) — The watchlist: everyone sees the real total, how it moved and how old it is
 - The New Year's walk ended at the price: only a phone holding the organizer's token could see any fare; everyone else had a 🔑🔍 that opened a settings screen asking for a token, no trip in the list said what it was waiting for, and nothing said the list is your watchlist.
 - **"Ideas" is now "Watchlist"** (its heading too with one trip). Each card says its one next step in words ("Waiting on Mom", "Are you coming?", the trip page's own sentence) and the group's total with its change and its age: "$1,240 ▼$60 · 2d".

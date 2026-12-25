@@ -422,6 +422,8 @@ function makeRooms(IdeaRoom, env, gate) {
     else {
       const a2 = two.api, tap = (name, ds) => a2.ACTS[name]({ dataset: ds || {} });
       a2.DOCS[ID] = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'fixtures', 'idea-diwali.json'), 'utf8')); a2.STAT[ID] = 'ok';
+      // PIA-172: words travel with the trip's link now, so the trip has things they must never carry: a note, a shared price, someone's answer note
+      a2.DOCS[ID].idea.notes = '💲a1b2c3:1240@261016 Aunt Priya pays'; Object.keys(a2.DOCS[ID].responses || {}).forEach((c) => { a2.DOCS[ID].responses[c].note = 'window seat please'; });
       a2.openSheet('edit', { id: ID }); tap('ekey', { id: ID }); a2.closeSheet();       // ✎ → 🔑 the organizer link
       a2.openSheet('organizer', {}); tap('orglink', { id: ID }); tap('devlink'); a2.closeSheet();   // ⚙: the organizer and devices links
       tap('tshare', { id: ID });                                                         // the trip's 📣
@@ -430,8 +432,10 @@ function makeRooms(IdeaRoom, env, gate) {
       a2.openSheet('face', { id: ID }); tap('joinopen'); a2.S.sheet.local.jname = 'Nina Okafor'; a2.S.sheet.local.jap = 'BOS'; tap('joinshare', { id: ID });   // PIA-137: 🙋＋ a join request
       await new Promise((r) => setTimeout(r, 20));
       const secret = (o) => { const s = JSON.stringify(o); return s.indexOf(TOKEN) >= 0 || s.indexOf(KEY) >= 0 || /#k=|#ks=|[#&]t=/.test(s); };
-      check(shares.length === 4 && shares.every((o) => !secret(o) && Object.keys(o).join() === 'url') && /#m=anjo-z5$/.test(shares[2].url) && /&add=Nina%20Okafor\.BOS$/.test(shares[3].url) && copies.filter(secret).length === 3,
-        `A1 app.html: no share-sheet payload carries the token, an edit key, #k=, #ks= or &t= (${shares.length} shared, URL only: the trip and list links, PIA-137's nudge with its #m= hint and the join request; the organizer and devices links went to the clipboard only)`, { shares, copies: copies.length });
+      // (the trip's own link and a person's reminder say its name, days and what is asked, word for word; the list and a join request stay a bare link)
+      const ASK = '🪔 Diwali in Raleigh, 11/6–11/9: are you in?', said = shares.map((o) => o.text), loose = shares.filter((o) => /\$|💲|1240|Priya|pays|window|seat/.test(JSON.stringify(o)) || Object.keys(o).some((k) => k !== 'url' && k !== 'text'));
+      check(shares.length === 4 && shares.every((o) => !secret(o)) && !loose.length && JSON.stringify(said) === JSON.stringify([ASK, undefined, ASK, undefined]) && /#m=anjo-z5$/.test(shares[2].url) && /&add=Nina%20Okafor\.BOS$/.test(shares[3].url) && copies.filter(secret).length === 3,
+        `A1 app.html: no share-sheet payload carries the token, an edit key, #k=, #ks= or &t= (${shares.length} shared: the trip and list links, PIA-137's nudge with its #m= hint and the join request), nor a price, a note or anyone's answer in the words PIA-172 sends with a trip's link (its name, days and what is asked, exactly; the list and the join request stay a bare link; the organizer and devices links went to the clipboard only)`, { shares, copies: copies.length });
     }
   }
   // ── PIA-140: app.html's spend path against the real Worker ─────────────────
