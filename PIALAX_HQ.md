@@ -1004,3 +1004,26 @@ rule of PIA-167 holds, except that one closed untouched is not kept.
 **The word rule.** "Same crew again?", "Go again?" and "Plan again" are the owner's choice,
 inside the card's step words. The census is re-baselined for the 20 states they reach (6 lists,
 6 past trip pages, 6 ⋯ sheets, 2 pages of ⓘ's key).
+
+### PIA-175 amendment: an open tab updates itself (2026-12-25)
+
+**Why.** Every release ended with "close your old tab, then open it again" on each phone,
+because an open tab never learns of a new build. And a trip made before PIA-172 never said who
+organizes it: tapping the In you already have sent nothing, so guests kept "Tell the group".
+
+**Self-update.** `build.txt` holds main's build number. When the page is shown again, the app
+reads it (4 bytes, at most every 3 minutes) and reloads if it is not its own `BUILD`: also an
+earlier number, so a rollback reaches every phone. The reload lands on the same trip or tab and
+says nothing; ⚙ shows the number.
+
+**Never under someone's hands** (`updQuiet`). It waits for the next return while a sheet is
+open, a field is focused, the page was tapped since the return, a write, creation, search or
+quick ±1 taps are out, a Book tap is away or just back, ↩ shows, a link is opening, or a draft
+or the list lives only in memory. One try per build in 10 minutes, remembered in the tab: a
+server still handing out the old page is never asked in a loop.
+
+**What it sends.** A bare GET of one exact address, the one new entry in the CSP: no key,
+token, trip, cookie or referrer. A copy of the app opened anywhere else never checks.
+
+**The organizer's 🧭.** Any change the organizer makes to their own answer, or a tap on the
+answer they already have, adds it while the trip names nobody. Never on someone else's answer.

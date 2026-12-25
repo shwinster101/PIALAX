@@ -111,6 +111,14 @@ last crew's faces and two holidays, above the Archive; a past trip's one step (`
 Plan again. `draftFromTrip` carries name (no year), picture, place and people only, never an
 answer, booking, note, price or old day, and leaves no draft unless it is changed (`D.again`).
 
+An open tab updates itself (PIA-175): shown again after it was hidden, it reads `build.txt`
+(main's build number, the app's one request beside the Worker and the map data; a bare GET,
+at most every 3 minutes, only at the app's own address) and reloads when that is not `BUILD`,
+later or, after a rollback, earlier. `updQuiet` holds it back until the next return while anything is open, typed, sent or
+kept only in memory; whatever a later ticket keeps only in memory belongs there. One try per
+build in 10 minutes, so never a loop. The organizer's own next write of their answer, the
+same In tapped again included, adds 🧭 to a trip that names no organizer yet (`withLead`).
+
 Shared storage keys retain v1 formats: `pialax_idea_keys_v1`,
 `pialax_idea_me_v1`, `pialax_idea_seen_v1`, `pialax_proxy_token`,
 `pialax_proxy_url`, price cache and quota keys. Never delete or replace an edit
@@ -210,7 +218,7 @@ push. Existing user authorization governs publishing; do not repeat approvals.
 A build request can prepare a PR while actual release prerequisites are pending.
 Never declare Pages current without comparing served and committed bytes.
 
-A PIA ticket also bumps `BUILD` and `<meta name="pialax-build">` in `app.html` to
+A PIA ticket also bumps `build.txt`, `BUILD` and `<meta name="pialax-build">` in `app.html` to
 its number (test-app fails otherwise). To check a phone's build against main, open
 ⚙ (ⓘ → ⚙ on any phone): ⚙ #NNN must equal main's `pialax-build`.
 

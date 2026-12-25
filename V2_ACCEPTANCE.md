@@ -245,5 +245,6 @@ that the pending checks below have passed.
 - PIA-172 on real phones (pending, never auto-passed): ⚙ #172; the last guest to answer taps "Tell <organizer>", picks the family chat, and the message arrives with its words and the link's preview; the organizer opens it and locks the dates; Remind after the 🔒 reads "Time to book".
 - PIA-173 on real phones (pending, never auto-passed): ⚙ #173; one person makes a trip for themselves without asking what "Just me" means and books it; then someone joins from the shared link and both see the four stops.
 - PIA-174 on real phones (pending, never auto-passed): ⚙ #174; after a trip ends, the list shows its crew and the next holidays, and Plan again opens setup with them.
+- PIA-175 on real phones (pending, never auto-passed): after one last reload by hand to ⚙ #175, leave the tab open; after the next release, switch away and back in Safari: ⚙ shows the new number, on the same trip, with nothing lost.
 
 No pre-cutover human check is represented as an automated pass.

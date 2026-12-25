@@ -12,6 +12,14 @@ heading to the version + date and tag the merge commit (see `CLAUDE.md` → Vers
 
 ## [Unreleased]
 
+### Added (PIA-175) — An open tab updates itself; an older trip learns who organizes it
+- Every release needed each person to close their old tab: an open tab never learned of a new build. Shown again after it was hidden, the app now reads `build.txt` (main's build number, 4 bytes, at most every 3 minutes) and reloads itself when it is not on that build, later or, after a rollback, earlier. It lands on the same trip with the list, edit keys and token as they were.
+- **Never under someone's hands:** with a sheet open, a field focused, a tap since the return, a write, creation or search still out, a Book tap away or just back, ↩ on screen, or a draft only this page holds, it waits for the next return. One try per build in 10 minutes, so a server still handing out the old page is never asked in a loop.
+- The request is a bare GET of one exact address (the one new entry in the CSP): no key, token, trip, cookie or referrer, and only from the app at its own address.
+- **Fixed:** the organizer's own answer names them to guests ("Tell Ashwin", #172), but on an older trip a tap on the In they already had sent nothing, so guests kept "Tell the group". That tap, or any change to their own answer, now says so once.
+- A ticket now bumps `build.txt` with `BUILD`; the app suite fails when they differ. No word added, no Worker deploy, no new link. ⚙ #175.
+- Tests: 13 reasons to wait, each alone; no answer, a page that is not a number, a creation on its way, a tap while the number travels; and a real browser at the app's own address under its own CSP, from the build before to this one.
+
 ### Added (PIA-174) — Go again: the next trip, with the same crew
 - When the last trip ended, both a family phone and a solo one landed on "Watchlist" and "Archive 1", and the past trip's page had no next step.
 - **Every trip over:** the list asks "What are you planning?" again, with the faces a new trip starts with (the trip added last; PIA-136 already filled them in, unseen) and the next two holidays, above the Archive. A kept draft is still its one tile.

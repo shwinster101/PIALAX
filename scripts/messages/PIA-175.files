@@ -1,0 +1,12 @@
+CHANGELOG.md
+CLAUDE.md
+PIALAX_HQ.md
+RELEASE_V2.md
+V2_ACCEPTANCE.md
+app.html
+build.txt
+scripts/messages/PIA-175.files
+scripts/messages/PIA-175.msg
+scripts/test-app.js
+scripts/test-cutover-browser.js
+scripts/test-words.js

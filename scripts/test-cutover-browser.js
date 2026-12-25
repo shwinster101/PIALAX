@@ -44,7 +44,7 @@ async function main() {
     browser = await pw.chromium.launch({ executablePath });
     const docs = Object.fromEntries(['idea-diwali.json', 'idea-tahoe.json', 'idea-thanksgiving-legacy.json'].map(n => { const d = fx(n); return [d.id, d]; }));
     async function phone(width = 390, colorScheme = 'light', seed = {}, extra = {}) {
-      const ctx = await browser.newContext({ viewport: { width, height: 850 }, colorScheme, ...extra });
+      const { site, ...opts } = extra, ctx = await browser.newContext({ viewport: { width, height: 850 }, colorScheme, ...opts });
       const paid = [], writes = [], leaked = [], errors = [], navigations = [];
       await ctx.addInitScript(({ seed }) => {
         window.__entryURL = location.href;
@@ -59,6 +59,8 @@ async function main() {
         const req = route.request(), u = new URL(req.url());
         if (req.url().includes(KEY) || req.url().includes(TOKEN) || (req.headers().referer || '').includes(KEY) || (u.origin !== M.WORKER_URL && Object.values(req.headers()).some(v => v.includes(KEY) || v.includes(TOKEN)))) leaked.push(u.pathname);
         if (u.origin === origin || u.origin === shortOrigin) return route.continue();
+        if (extra.site && u.origin + u.pathname === APP_HOME.replace('app.html', 'build.txt')) { extra.site.asked.push(req.headers()); return extra.site.down ? route.abort() : route.fulfill({ status: 200, contentType: 'text/plain', body: extra.site.n + '\n' }); }
+        if (extra.site && u.origin + u.pathname === APP_HOME) { extra.site.served++; return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: extra.site.page() }); }
         if (u.origin + u.pathname === APP_HOME) return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(ROOT, 'app.html')) });
         // (PIA-164: the Worker's /i/<id> sends a person to its DASH_URL ?idea=<id>, the app's folder, whose index.html forwards)
         if (u.origin === M.WORKER_URL && /^\/i\/[A-Za-z0-9_-]{22}$/.test(u.pathname)) return route.fulfill({ status: 302, headers: { location: DASH + '?idea=' + u.pathname.slice(3) } });
@@ -69,7 +71,7 @@ async function main() {
         if (/^\/(search|account|extract|alert)/.test(u.pathname)) paid.push(u.pathname);
         if (req.method() !== 'GET') writes.push(u.pathname);
         const doc = docs[u.searchParams.get('id')];
-        return route.fulfill({ status: doc ? 200 : 404, headers, json: doc || { code: 'not_found' } });
+        return route.fulfill({ status: doc ? 200 : 404, headers, json: doc ? (extra.site ? { ok: true, doc, organizer: true } : doc) : { code: 'not_found' } });
       });
       const page = await ctx.newPage();
       page.on('pageerror', e => errors.push(e.message));
@@ -85,6 +87,38 @@ async function main() {
         await ctx.close();
       }
       return { ctx, page, open, finish, navigations };
+    }
+    {
+      // PIA-175: an open tab updates itself, at the app's own address under its own CSP. The site first serves this app as the
+      // build before; main then moves on. Hidden and shown again is what a phone reports when someone comes back to the tab.
+      const src = fs.readFileSync(path.join(ROOT, 'app.html'), 'utf8'), NOW = +/var BUILD = (\d+);/.exec(src)[1], was = src.replace('var BUILD = ' + NOW + ';', 'var BUILD = ' + (NOW - 1) + ';').replace('name="pialax-build" content="' + NOW, 'name="pialax-build" content="' + (NOW - 1));
+      const site = { n: NOW - 1, asked: [], served: 0, down: false, page: () => (site.n === NOW ? src : was) };
+      const t = await phone(390, 'light', { pialax_watchlist_v2: [{ id: A, t: '', e: '', at: 1, pin: false, arch: false }], pialax_ui_v1: { v1read: 1, keySeen: 1 }, pialax_idea_me_v1: { [A]: docs[A].idea.members[0].code }, pialax_idea_keys_v1: { [A]: { edit_key: KEY } }, pialax_proxy_token: TOKEN }, { site }), csp = [];
+      t.page.on('console', m => { if (/Content Security Policy/i.test(m.text())) csp.push(m.text()); });
+      await t.page.addInitScript(() => { window.__vis = 'visible'; Object.defineProperty(document, 'visibilityState', { get: () => window.__vis });
+        window.__show = v => { window.__vis = v; document.dispatchEvent(new Event('visibilitychange')); }; });
+      const build = () => t.page.evaluate(() => +document.querySelector('meta[name="pialax-build"]').content);
+      const later = ms => t.page.evaluate(ms => { const D = Date, off = (window.__off = (window.__off || 0) + ms); window.Date = class extends D { static now() { return D.now() + ms; } }; return off; }, ms);
+      const back = async () => { const n = site.asked.length; await t.page.evaluate(() => window.__show('hidden')); await t.page.evaluate(() => window.__show('visible')).catch(() => {}); return n; };
+      const asked = async n => { for (let i = 0; i < 100 && site.asked.length <= n; i++) await t.page.waitForTimeout(20); await t.page.waitForTimeout(150); };
+      await t.open(APP_HOME + '?idea=' + A); const s0 = site.served, b0 = await build();
+      await asked(await back());
+      check(site.asked.length === 1 && site.served === s0 && !csp.length, 'PIA-175 back on the tab: the build number is read under the page\'s own CSP, and the same number reloads nothing ' + JSON.stringify(csp));
+      site.n = NOW; await later(4 * 60000);
+      await t.page.click('#screen [data-act="stage"]'); await t.page.waitForSelector('#sheet [data-act]'); await asked(await back());
+      check(site.asked.length === 2 && site.served === s0 && await t.page.isVisible('#sheet'), 'PIA-175 a newer build waits while a sheet is open');
+      await t.page.keyboard.press('Escape'); await t.page.waitForSelector('#sheet', { state: 'hidden' }); await later(4 * 60000);
+      const loaded = t.page.waitForEvent('load', { timeout: 15000 }); await back(); await loaded; await t.page.waitForSelector('#screen [data-act="stage"]');
+      const kept = await t.page.evaluate(id => ({ idea: new URLSearchParams(location.search).get('idea') === id, key: JSON.parse(localStorage.getItem('pialax_idea_keys_v1'))[id].edit_key, token: localStorage.getItem('pialax_proxy_token'), list: JSON.parse(localStorage.getItem('pialax_watchlist_v2')).length }), A);
+      check(site.served === s0 + 1 && kept.idea && kept.key === KEY && kept.token === TOKEN && kept.list === 1, 'PIA-175 the next return loads the new build once, on the same trip, with the list, the edit key and the token as they were');
+      check(site.asked.every(h => !JSON.stringify(h).includes(KEY) && !JSON.stringify(h).includes(TOKEN) && !h.referer && !h.cookie), 'PIA-175 the request says nothing about this phone');
+      check(b0 === NOW - 1 && await build() === NOW, 'PIA-175 the page that ran the build before now runs this one');
+      // a server that still hands out the old page is not asked in a loop
+      site.n = NOW + 1; site.page = () => src; await later(4 * 60000);
+      const again = t.page.waitForEvent('load', { timeout: 15000 }); await back(); await again; await t.page.waitForSelector('#screen [data-act="stage"]'); const s2 = site.served;
+      for (let i = 0; i < 3; i++) { await asked(await back()); }
+      check(s2 === s0 + 2 && site.served === s2, 'PIA-175 a page that comes back unchanged is reloaded once, never in a loop');
+      await t.finish();
     }
     const entries = ['', 'index.html', 'pialax.html', 'pialax-mobile.html'];
     // All entry names, deployment prefixes, breakpoints and themes. Direct app also tested below.

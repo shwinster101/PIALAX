@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- PIA-143: exact CDN script paths, with v1's SRI hashes below; map data has an exact version and a runtime digest. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js; style-src 'unsafe-inline'; img-src data:; connect-src https://pialax-proxy.ashwinyedavalli.workers.dev https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js; style-src 'unsafe-inline'; img-src data:; connect-src https://pialax-proxy.ashwinyedavalli.workers.dev https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json https://shwinster101.github.io/PIALAX/build.txt; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="pialax-version" content="2.0.0">
-<meta name="pialax-build" content="174">
+<meta name="pialax-build" content="175">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
@@ -4881,7 +4881,7 @@ function endPrices(model, code, end, fares, now, today) {
 /* PIA-152: the build this file is, as one number: the newest ticket (scripts/messages/PIA-<n>.msg). ⚙ shows it as #<n> (free
    under the word rule), so a phone's build can be checked against main's; <meta name="pialax-build"> says the same. Every
    ticket bumps it: test-app fails while it is not the newest ticket's number, or the meta disagrees. */
-var BUILD = 174;
+var BUILD = 175;
 var APP_LIST_MAX = 50;                        // ids one list or devices link may import
 var POLL_MS = 60000;                          // background GET /idea while the page is visible
 var FOCUS_GAP_MS = 5000;                      // a focus refresh at most this often
@@ -5170,15 +5170,16 @@ function api(method, path, body) {
   var opts = { method: method, headers: headers, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' };
   if (body !== undefined) opts.body = JSON.stringify(body);
   var fail = function () { return { ok: false, status: 0, code: 'network', json: null }; };
-  var p;
+  var p, sends = method !== 'GET', over = function (r) { if (sends) SENDING = Math.max(0, SENDING - 1); return r; };   // (PIA-175: no self-update while it is out)
   try { p = fetch(workerBase() + path, opts); } catch (e) { return Promise.resolve(fail()); }
+  if (sends) SENDING++;
   return Promise.resolve(p).then(function (res) {
     return res.text().then(function (t) {
       var j = null; try { j = JSON.parse(t); } catch (e) { j = null; }
       var ok = !!res.ok && plainObj(j) && j.ok === true;
       return { ok: ok, status: res.status, json: j, code: ok ? '' : errCode(res.status || 500, j) };
     });
-  }).catch(fail);
+  }).catch(fail).then(over);
 }
 
 /* ---- PIA-140: the one spend path. The only requests that carry the organizer token: GET /search and GET /account on the
@@ -5419,6 +5420,49 @@ function onFocus() {
   return refreshAll();
 }
 
+/* ---- PIA-175: an open tab keeps itself up to date ----
+   Shown again after it was hidden, the app reads build.txt (main's build number, nothing else; at most once every UPD_GAP_MS)
+   and reloads itself when that is not BUILD: a later build, or an earlier one after a rollback. Never under someone's hands:
+   not with a sheet open, a field focused, a tap since the return, a write, a creation or a search still out, a draft or a store only this page
+   holds, an ↩ on screen, or the 🎫 a Book tap came back to (updQuiet); it then waits for the next return. It tries one build
+   once in UPD_HOLD_MS (this tab's sessionStorage: a server still handing out the old page is never asked in a loop), and
+   says nothing: the reload lands on the same trip or tab (syncURL, navWrite), and ⚙ shows the number. Only the app at its
+   own address checks (a copy opened anywhere else never does); the request carries no key, token, trip or referrer. */
+var UPD_HOME = 'https://shwinster101.github.io/PIALAX/app.html', UPD_URL = 'https://shwinster101.github.io/PIALAX/build.txt';
+var UPD_GAP_MS = 3 * 60000, UPD_WAIT_MS = 4000, UPD_HOLD_MS = 10 * 60000, UPD_KEY = 'pialax_upd_v2';
+var UPD = { at: 0, to: 0, touched: false };
+var SENDING = 0;    // requests that change something (any but a GET) still out, a creation among them
+function updQuiet() {
+  if (!S || !S.booted || !pageVisible() || UPD.touched) return false;
+  if (S.sheet || S.linkTrip || S.spendBusy || S.acctBusy || S.ret || S.invite || S.undo) return false;
+  if (SENDING || Object.keys(PEND).some(function (id) { return PEND[id] > 0; })) return false;
+  if ([SOON, LIVE, OWED, LS_MEM].some(function (o) { return Object.keys(o).length > 0; })) return false;
+  if (Object.keys(S.drafts).some(function (k) { var d = S.drafts[k]; return !!d && (typeof d !== 'object' || Object.keys(d).length > 0); })) return false;
+  var a = document.activeElement;
+  return !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(String(a.tagName)));
+}
+function updBack() {
+  if (!pageVisible() || appBase() !== UPD_HOME) return null;
+  var at = nowMs(); UPD.touched = false;
+  if (UPD.at && at - UPD.at < UPD_GAP_MS) return Promise.resolve(updGo(at));
+  UPD.at = at;
+  var p; try { p = fetch(UPD_URL, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch (e) { UPD.at = 0; return null; }
+  return p.then(function (r) { return r && r.ok ? r.text() : ''; }).then(function (t) {
+    var m = /^(\d{1,5})\s*$/.exec(String(t)); UPD.to = m ? +m[1] : 0;
+    return updGo(at);
+  }).catch(function () { UPD.at = 0; return false; });   // offline: the next return asks again
+}
+function updGo(at) {
+  if (!UPD.to || UPD.to === BUILD || nowMs() - at > UPD_WAIT_MS || !updQuiet()) return false;
+  try {
+    var was = jparse(sessionStorage.getItem(UPD_KEY));
+    if (plainObj(was) && was.to === UPD.to && Math.abs(nowMs() - was.at) < UPD_HOLD_MS) return false;   // (abs: a clock set back is no loop either)
+    sessionStorage.setItem(UPD_KEY, JSON.stringify({ to: UPD.to, at: nowMs() }));
+  } catch (e) { return false; }   // a try it could not remember could be a loop
+  location.reload();
+  return true;
+}
+
 /* writes: optimistic, one per control, through the model's request builders */
 function beginWrite(id) { PEND[id] = (PEND[id] || 0) + 1; WSEQ[id] = (WSEQ[id] || 0) + 1; }
 function endWrite(id) { PEND[id] = Math.max(0, (PEND[id] || 0) - 1); WSEQ[id] = (WSEQ[id] || 0) + 1; }
@@ -5502,7 +5546,14 @@ function freshWrite(id, build, o) {
 }
 /* one answer (always complete; see respondRequest) */
 function respond(id, code, patch, opts) {
-  return freshWrite(id, function (doc) { var q = respondRequest(doc, code, patch, opts); return q ? [q] : null; });
+  return freshWrite(id, function (doc) { var q = respondRequest(doc, code, withLead(id, code, doc, patch), opts); return q ? [q] : null; });
+}
+/* PIA-175: a trip older than #172 does not say who organizes it (🧭), so a guest's button reads "Tell the group". The organizer's
+   own next write says so, whatever it changes (their answer, days, airport, note, times), while nobody's answer does yet. */
+function withLead(id, code, doc, patch) {
+  if (hasOwn(patch || {}, 'lead') || code !== meFor(id) || !editKeyFor(id) || KEYBAD[id]) return patch;
+  var rs = (doc && doc.responses) || {};
+  return Object.keys(rs).some(function (k) { return rs[k] && parseRespNote(rs[k].note).lead; }) ? patch : Object.assign({}, patch, { lead: true });
 }
 /* 🎫 booked / unbooked (with the complete 'in' answer first when the Worker needs one) */
 function setBooked(id, code, booked, opts) {
@@ -11572,13 +11623,13 @@ var ACTS = {
     if (!code) { ACTS.face({ dataset: { id: id } }); return null; }
     var x = memberIn(m, code), self = !!(m.me && m.me.code === code); if (!x) return null;
     if (!self && !(el.dataset.proxy === '1' && m.org && !m.legacy)) return null;
-    if (x.resp && x.status === v && !(self && x.called)) { if (self && S.ansOpen === id) { S.ansOpen = null; render(true); } return null; }   // (PIA-154: the same answer folds the row back)
+    // (PIA-175: the organizer's same answer is sent again while the trip does not say who organizes it: withLead)
+    if (x.resp && x.status === v && !(self && (x.called || (m.org && !m.lead)))) { if (self && S.ansOpen === id) { S.ansOpen = null; render(true); } return null; }   // (PIA-154: the same answer folds the row back)
     if (v === 'out' && x.booked) { var k = armKey(id, code, 'out'); if (!armed(k)) { arm(k); return null; } }
     disarm();
     if (self) { confirmHinted(id, code); S.ansOpen = null; }   // a hinted face becomes this phone's with its first answer (PIA-154: the chip again)
     S.pulseAns = null; S.keyPulse = false;
-    var ans = { status: v }; if (self && m.org && !m.lead) ans.lead = true;   // (PIA-172: a trip older than #172 learns who organizes it)
-    var p = respond(id, code, ans, { by: self ? 'self' : 'proxy' });
+    var p = respond(id, code, { status: v }, { by: self ? 'self' : 'proxy' });
     if (self && v === 'in') burst(el);
     return p.then(function (r) { if (!r.ok) showError(r.code, r.retry); else toast('✓'); return r; });
   },
@@ -12458,6 +12509,10 @@ function wire() {
   document.addEventListener('visibilitychange', function () { if (!pageVisible()) flushSoon(); else soonResume(); });
   window.addEventListener('pagehide', function () { flushSoon({ type: 'pagehide' }); });
   window.addEventListener('pageshow', function () { soonResume(); });
+  // PIA-175: back on this tab: a newer build is loaded, after everything above has said what is still going on
+  document.addEventListener('visibilitychange', updBack);
+  window.addEventListener('pageshow', function (e) { if (e && e.persisted) updBack(); });
+  ['pointerdown', 'keydown', 'wheel'].forEach(function (k) { window.addEventListener(k, function () { UPD.touched = true; }, { passive: true, capture: true }); });
   // (a sheet someone is typing in is not redrawn: its name is fitted again to the new width all the same)
   window.addEventListener('resize', function () { changed(); if (S && S.sheet) fitHead($('#sheet')); });
   var t = setInterval(poll, POLL_MS);

@@ -68,11 +68,12 @@ or paid search is performed by this build.
 ## Release and rollback
 
 Phone build check (PIA-152): open ⚙ (ⓘ → ⚙ on any phone); ⚙ #NNN must equal `<meta name="pialax-build">` in main's `app.html`.
+Since PIA-175 a tab that is left and shown again loads the build `build.txt` names by itself; a phone on an earlier build needs one last reload by hand.
 
 Follow [PLAN_PIA_147_CUTOVER.md](PLAN_PIA_147_CUTOVER.md). Merge the dependency,
 rebase/retest if its tree changes, complete same-day migration and human checks,
 then merge the verified cutover. Compare served bytes for `/`, `index.html`,
-`pialax.html`, `pialax-mobile.html` and `app.html` against the release commit.
+`pialax.html`, `pialax-mobile.html`, `app.html` and `build.txt` against the release commit.
 Check a member invitation and organizer access before sharing family links.
 Date the release changelog and tag the verified main merge SHA as v2.0.0.
 
