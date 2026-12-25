@@ -2961,14 +2961,15 @@ function tripPath(model, today) {
      mydays    the dates are 🔒 and I am neither booked nor able to book: my own days are gone, missing or reversed
      wait      nothing for me to do: who it waits on                   tell   everyone answered: tell the organizer (PIA-172)
      set       nobody waits                                            update a v1 trip nobody waits on (the nav's ⤒)
-     out       I am out                                                over   paid, removed or past with nothing left to do
+     out       I am out                                                over   paid or removed, nothing left to do
+     again     the trip is over: plan it again (PIA-174; on any phone, never a removed one)
    who: whom the trip still waits on, never me (before the 🔒 who has not answered, even once someone has booked early; after it who
    has not booked). alt, a quiet second line: 'flights' (a traveler who answered can look at Google
    Flights before the 🔒: earlyBook) or 'remind' (the organizer, with a step of his own while others wait), else ''.
    PIA-173, a trip of one: dates → place → book → track / set, never answer, share, lock or wait; its landing time is alt 'times' */
 function nextStep(model, today, hhmm) {
   var me = model.me, pa = primaryAction(model, today, hhmm), org = !!model.org, out = function (k, o) { o = o || {}; return { k: k, who: o.who || [], alt: o.alt || '', also: o.also || '' }; };
-  if (model.closed || model.decision === 'dropped' || tripOver(model, today)) return out(pa === 'track' || pa === 'drive' ? pa : 'over');
+  if (model.closed || model.decision === 'dropped' || tripOver(model, today)) return out(pa === 'track' || pa === 'drive' ? pa : model.decision !== 'dropped' && tripOver(model, today) ? 'again' : 'over');
   var wait = model.members.filter(function (x) { return (model.locked ? waitsOn(model, x) : pathStop(model, x, today) === 'ask') && !(me && x.code === me.code); }).map(function (x) { return x.code; });
   if (model.solo) return pa !== 'none' ? out(pa) : me.booked ? out('set', { alt: timesBy(model, me.code) === 'self' && !me.arrTime ? 'times' : '' })
     : !model.locked && (!model.plan || model.plan.s < today) ? out('dates') : !model.dest ? out('place') : out('mydays');

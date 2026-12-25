@@ -5482,12 +5482,12 @@ function norm(doc) {
     const TG = seedAs(TGX), ids = [PD, DR, PS, TG];
     const o = await boot136({ ls: lsOf(ids, { pialax_idea_keys_v1: keyOf(ids), pialax_idea_me_v1: { [PD]: 'ashwin-p8', [DR]: 'ashwin-p8', [PS]: 'ashwin-p8', [TG]: 'LAX' } }) });
     // (each trip page drew: its board is there, and no key under it)
-    const none = [PD, DR, PS].map((id) => { act(o, 'open', { id }); if (o.api.S.sheet) o.api.closeSheet(); const h = screen(o); act(o, 'back'); return h.indexOf('id="board-' + id + '"') >= 0 && h.indexOf('class="wk"') < 0 && (id === PD ? pathOf(h).now === 'go' : pathOf(h) === null) && stepOf(h) === null; });
+    const none = [PD, DR, PS].map((id) => { act(o, 'open', { id }); if (o.api.S.sheet) o.api.closeSheet(); const h = screen(o); act(o, 'back'); return h.indexOf('id="board-' + id + '"') >= 0 && h.indexOf('class="wk"') < 0 && (id === PD ? pathOf(h).now === 'go' : pathOf(h) === null) && (id === PS ? stepOf(h).k === 'again' && eq(stepOf(h).acts, ['again']) : stepOf(h) === null); });
     const mom = await boot136({ ls: lsOf([TG], { pialax_idea_me_v1: { [TG]: 'PIA' } }) }); act(mom, 'open', { id: TG }); const hm = screen(mom);
     act(o, 'open', { id: TG }); const hv = screen(o);
     check(none.every(Boolean) && eq(short(keyRows(hv)), ['Hosting|PIA']) && eq(short(keyRows(hm)), ['Hosting|PIA']) && keyRows(hm)[0].name === 'Hosting: Mom & Dad' && o.api.modelOf(TG).legacy &&
       eq(marked(hm), ['Hosting']) && stepOf(hm).said === 'Next Are you hosting?' && eq(stepOf(hm).acts, ['answer', 'answer', 'answer']),
-      'PIA-156 A no key and no card on a paid, removed or past trip (PIA-169: a paid one keeps its path, everyone at Go); the family\'s v1 Thanksgiving (both travelers answered, its v1 choice not a 🔒) reads 🏠 Hosting Mom & Dad on his phone and on Mom\'s, under "Are you hosting?" there', { none, v1: short(keyRows(hv)), mom: marked(hm) });
+      'PIA-156 A no key on a paid, removed or past trip, and no card but a past one\'s Plan again (PIA-174; PIA-169: a paid one keeps its path, everyone at Go); the family\'s v1 Thanksgiving (both travelers answered, its v1 choice not a 🔒) reads 🏠 Hosting Mom & Dad on his phone and on Mom\'s, under "Are you hosting?" there', { none, v1: short(keyRows(hv)), mom: marked(hm) });
   }
   {
     // the organizer is a host who has not confirmed, the dates are not 🔒 but someone booked early: their answer is asked first
@@ -5565,6 +5565,27 @@ function norm(doc) {
     const h3 = screen(t), p3 = pathOf(h3), c3 = stepOf(h3), m3 = t.api.modelOf(id);
     check(m3.solo === false && eq(p3.at, ['ask:anjo-z5', 'go:' + made.code]) && c3.k === 'share' && /1\/2/.test(h3) && /class="achip in"/.test(h3) && m3.me.booked && m3.me.status === 'in',
       'PIA-173 someone joins: Ask → Lock → Book → Go again, with my booking and my In as they were, and Share is the next step', { p3, c3: c3 && c3.said });
+  }
+  {
+    // PIA-174: go again. A phone whose trips are all over is asked what is next, with the last crew; a past trip can be planned again
+    const past = (d) => { d.idea.title = '🎉 New Years in Miami 2026'; d.idea.destination = { city: 'Miami', airport: 'MIA' }; d.idea.dates.departure = '2026-09-04'; d.idea.dates.return = '2026-09-07'; d.idea.notes = '📌2026-09-05 💲a1b2c3:1240@260901 Bring coats';
+      d.responses['ashwin-p8'] = Object.assign(RESP('in'), { member: 'ashwin-p8', note: '🛬14:35 window seat', booked: true }); d.responses['anjo-z5'] = Object.assign(RESP('in'), { member: 'anjo-z5' }); };
+    const id = seedAs(DWX, past), t = await boot136({ ls: lsOf([id], { pialax_idea_me_v1: { [id]: 'ashwin-p8' } }) }), list = t.api.renderIdeas().html, names = t.api.modelOf(id).members.map((x) => x.name);
+    check(/What are you planning\?/.test(list) && (list.match(/data-act="newhol"/g) || []).length === 2 && !/Something else/.test(list) && !/class="wlh"/.test(list) && /data-act="new" aria-label="New trip"/.test(list) && list.indexOf('class="crew"') > 0 && list.indexOf('class="crew"') < list.indexOf('class="plans"') && list.indexOf('class="plans"') < list.indexOf('class="shelfrow"') &&
+      names.every((n) => (/class="crew" role="img" aria-label="([^"]*)"/.exec(list)[1].replace(/&amp;/g, '&')).indexOf(n) >= 0),
+      'PIA-174 with every trip over, the list asks "What are you planning?" with the last crew\'s faces and two holidays, above the Archive; ＋ stays in the top row', { crew: /class="crew"[^>]*>/.exec(list), names });
+    act(t, 'open', { id }); const h = screen(t), c = stepOf(h); act(t, 'stage', { id }); const more = sheet(t); t.api.closeSheet();
+    check(c.k === 'again' && c.said === 'Same crew again?' && eq(c.acts, ['again']) && />Plan again</.test(c.html) && /data-act="again"/.test(more), 'PIA-174 a past trip\'s page has one step, Plan again, on a guest\'s phone too; ⋯ More has it as well', { c: [c.said, c.acts] });
+    const q = nPosts(t); act(t, 'again', { id }); const d = t.api.S.sheet.local.d, flat = JSON.stringify(t.api.draftOut ? t.api.draftOut(d) : d);
+    check(t.api.S.sheet.type === 'new' && d.step === 1 && d.name === 'New Years in Miami' && d.scene === '🎉' && d.dest === 'MIA' && eq(d.rows.map((r) => r.name), names) && d.rows.filter((r) => r.me).length === 1 && d.rows.find((r) => r.me).name === 'Ashwin' && eq([d.s, d.e], ['2026-12-30', '2027-01-03']) && d.caption === '' && nPosts(t) === q &&
+      !/window|coats|💲|1240|2026-09|14:35|booked/.test(flat),
+      'PIA-174 Plan again fills setup with the name (without its year), picture, place and people, and the holiday\'s next days; never an answer, booking, note, price or old date, and nothing is written', { name: d.name, dest: d.dest, s: d.s, e: d.e, rows: d.rows.map((r) => r.name) });
+    t.api.closeSheet(); const left = JSON.parse(t.ls.getItem('pialax_ui_v1') || '{}').draft;
+    t.ls.setItem('pialax_ui_v1', JSON.stringify(Object.assign(JSON.parse(t.ls.getItem('pialax_ui_v1') || '{}'), { draft: { step: 1, scene: '🎿', name: 'Ski week', dest: 'DEN', rows: [], mode: 'dates', s: '', e: '', pin: '', nights: 3, ym: '2027-01' } })));
+    const list2 = t.api.renderIdeas().html; act(t, 'again', { id }); t.api.closeSheet(); const kept = JSON.parse(t.ls.getItem('pialax_ui_v1')).draft.name;
+    act(t, 'again', { id }); const prev = (t.api.S.sheet.local.d.prev || {}).name; t.api.S.sheet.local.d.dest = 'ORD'; t.api.closeSheet(); const mine = JSON.parse(t.ls.getItem('pialax_ui_v1')).draft;
+    check(left === undefined && /Your draft, Ski week/.test(list2) && !/class="crew"/.test(list2) && kept === 'Ski week' && prev === 'Ski week' && mine.dest === 'ORD' && mine.name === 'New Years in Miami',
+      'PIA-174 only looked at, Plan again leaves nothing behind and a kept draft as it was (its tile stands on the list); changed and closed, it is the draft', { left, kept, mine: mine.name });
   }
   {
     // PIA-169: the maker's own In did not land (offline right after Create): the trip is there, and its card asks them
@@ -6427,8 +6448,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 173,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #173 (PIA-173)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 174,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #174 (PIA-174)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══

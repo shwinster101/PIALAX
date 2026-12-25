@@ -106,6 +106,10 @@ A trip of one (PIA-173, `model.solo`: its only member is this phone's, travels a
 it) is derived too: Plan → Book → Go, Book before any 🔒, never share, lock, answer or wait;
 its landing time is a quiet line. Someone joining brings the full path back. Create names a
 trip after its city until a name is typed.
+Go again (PIA-174): with no live trip the list is the first screen's question again, with the
+last crew's faces and two holidays, above the Archive; a past trip's one step (`again`) is
+Plan again. `draftFromTrip` carries name (no year), picture, place and people only, never an
+answer, booking, note, price or old day, and leaves no draft unless it is changed (`D.again`).
 
 Shared storage keys retain v1 formats: `pialax_idea_keys_v1`,
 `pialax_idea_me_v1`, `pialax_idea_seen_v1`, `pialax_proxy_token`,
@@ -171,7 +175,8 @@ PIA-170 added the first screen's question and tiles, "City" for "Airport" and "Y
 PIA-171 added "Watchlist" for "Ideas", a card's status line, a price's age and "Watch
 fares", 165 states re-baselined, and the "Add token" label dropped; PIA-172 added "Everyone’s in"
 and "Tell" with a name or "the group", 17 states re-baselined;
-PIA-173 added "Just me" ("Just us"), "Plan", "Ready to book" and "Planning", 6 states re-baselined.
+PIA-173 added "Just me" ("Just us"), "Plan", "Ready to book" and "Planning", 6 states re-baselined;
+PIA-174 added "Same crew again?" ("Go again?") and "Plan again", 20 states re-baselined.
 
 Preserve strict CSP, exact d3/topojson paths and their frozen SRI hashes, exact
 world-atlas@2.0.2 URL and runtime SHA-256, no external fonts/styles/images, and

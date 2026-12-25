@@ -512,7 +512,7 @@ async function main() {
     if (r.s.length) {
       const off = await page.evaluate((inn) => [...document.querySelectorAll('[data-step]')].filter((e) => !e.closest(inn) || !!e.closest('[data-lbl3]')).map((e) => e.textContent), STEP_IN);
       if (off.length) bad('step words outside the trip page\'s path and card: ' + label, off);
-      if (!/^(Ask Lock|Plan) Book Go( |$)/.test(r.s.join(' '))) bad('the step words do not start with the path: ' + label, r.s.join(' '));
+      if (!/^((Ask Lock|Plan) Book Go|(Same crew|Go) again\?)( |$)/.test(r.s.join(' '))) bad('the step words do not start with the path (or a past trip\'s question): ' + label, r.s.join(' '));
       stepScreens++;
     }
     if (r.m.length > LBL3_MAX) bad('screen over ' + LBL3_MAX + ' marked label words: ' + label + ' (' + r.m.length + ')', r.m.join(' '));
@@ -3768,6 +3768,28 @@ async function main() {
     const mine = Object.values(doc().responses || {})[0] || {};
     check(q.set.say === 'You’re all set' && /times|landing|when/i.test(q.set.acts + ' ' + q.set.text) && !q.nag && q.group.path === 'Ask Lock Book Go' && /Share|Waiting on Sam|Lock/i.test(q.group.say + q.group.acts + q.group.text) && mine.booked === true && mine.status === 'in',
       'PIA-173 booked, a trip of one is all set with its landing time a quiet line, and the list does not nag that it is not shared; the moment someone is on it the four stops are back, the booking and the In as they were', { set: q.set, group: q.group, mine });
+    await ctx.close();
+  });
+  defSection('b', 'PIA-174 go again with real taps through the real Worker: every trip over, the list asks what is next with the last crew; a past trip is planned again in one tap, and nothing is written before Create', async () => {
+    const { ctx, page, net } = await phone('organizer', { worker: true, share: true, ls: { pialax_watchlist_v2: listRec([PAST]), pialax_idea_keys_v1: keyRec([PAST]), pialax_idea_me_v1: { [PAST]: DOC[PAST].idea.members[0].code }, pialax_ui_v1: { v1read: 1 } } });
+    const q = {}, names = DOC[PAST].idea.members.map((m) => m.label.replace(/^\S+ /, '')), posts = net.posts;
+    q.scr = await screenId(page); await measureScreen(page, 'PIA-174 › the list with every trip over'); await labelCheck(page, 'PIA-174 › the list with every trip over', 'first', 'screen');
+    q.list = await page.evaluate(() => ({ q: (document.querySelector('#screen .planq') || {}).textContent, tiles: [...document.querySelectorAll('#screen .plan1')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()), crew: (document.querySelector('#screen .crew') || { getAttribute: () => '' }).getAttribute('aria-label'), shelf: !!document.querySelector('#screen [data-act="shelf"]'), plus: !!document.querySelector('#screen [data-act="new"], #tabbar [data-act="new"], .top [data-act="new"]'), wl: !!document.querySelector('#screen .wlh') }));
+    await page.click('#screen [data-act="shelf"]'); await settle(page, 80); await measureScreen(page, 'PIA-174 › its Archive open'); await page.click('#screen .card [data-act="open"]'); await settle(page, 150);
+    await measureScreen(page, 'PIA-174 › a past trip\'s page'); await labelCheck(page, 'PIA-174 › a past trip\'s page', 'first', 'screen');
+    q.say = await page.$eval('#screen .step .sth', (e) => e.textContent.trim()); q.dot = await page.$$eval('#screen [data-act="tshare"].pulse, #screen [data-act="tshare"] .dot', (e) => e.length);
+    await page.click('#screen .step [data-act="again"]'); await settle(page, 120); q.pop = await popupId(page); await measurePopup(page, 'PIA-174 › P-new-what (planned again)');
+    q.was = await page.evaluate(() => [document.querySelector('#new-title').value, document.querySelector('#new-dest').value]);
+    await page.click('#sheet [data-act="nnext"]'); await settle(page, 80); await measurePopup(page, 'PIA-174 › P-new-who (the same crew)'); q.rows = await page.$eval('#sheet', (e) => e.textContent);
+    await page.click('#sheet [data-act="nnext"]'); await settle(page, 80); await measurePopup(page, 'PIA-174 › P-new-when (no old day)'); q.days = await page.evaluate(() => (document.querySelector('#sheet').textContent.match(/\b9\/1[14]\b/g) || []).concat([...document.querySelectorAll('#sheet [data-act="nday"][aria-pressed="true"]')].map((e) => e.dataset.v))); q.posts = net.posts - posts;
+    // made while another trip's draft was kept: that draft is still there afterwards
+    await closeSheet(page);
+    await page.evaluate(() => { const u = JSON.parse(localStorage.getItem('pialax_ui_v1')); u.draft = { step: 1, scene: '🎿', name: 'Ski week', dest: 'DEN', rows: [], mode: 'dates', s: '', e: '', pin: '', nights: 3, ym: '2027-01' }; localStorage.setItem('pialax_ui_v1', JSON.stringify(u)); });
+    await page.click('#screen .step [data-act="again"]'); await settle(page, 100);
+    await page.click('#sheet [data-act="nnext"]'); await settle(page, 60); await page.click('#sheet [data-act="nnext"]'); await settle(page, 60); await page.click('#sheet [data-act="ncreate"]'); await settle(page, 400);
+    q.after = await page.evaluate(() => [(JSON.parse(localStorage.getItem('pialax_ui_v1')).draft || {}).name, JSON.parse(localStorage.getItem('pialax_watchlist_v2')).length]);
+    check(q.scr === 'trips-ideas' && q.list.q === 'What are you planning?' && q.list.tiles.length === 2 && names.every((n) => q.list.crew.indexOf(n) >= 0) && q.list.shelf && !q.list.wl && /again\?$/.test(q.say) && !q.dot && q.pop === 'P-new-what' && q.was[0] === DOC[PAST].idea.title.replace(/^\S+ /, '') && q.was[1] === DOC[PAST].idea.destination.airport && names.slice(1).every((n) => q.rows.indexOf(n) >= 0) && !q.days.length && q.posts === 0 && q.after[0] === 'Ski week' && q.after[1] === 2,
+      'PIA-174 with every trip over the list asks what is next, the last crew\'s faces and two holidays above the Archive; a past trip has one step, and Plan again opens setup with its name, place and people, no old day, and nothing written; made, it leaves another trip\'s kept draft where it was', Object.assign(q, { names, rows: undefined }));
     await ctx.close();
   });
   defSection('serp', 'PIA-171 the watchlist with real taps through the real Worker: a check on two days leaves the group\'s total in the trip; a guest sees it with its age, change and line, watches their own flight on Google, and never searches', async () => {

@@ -12,6 +12,13 @@ heading to the version + date and tag the merge commit (see `CLAUDE.md` → Vers
 
 ## [Unreleased]
 
+### Added (PIA-174) — Go again: the next trip, with the same crew
+- When the last trip ended, both a family phone and a solo one landed on "Watchlist" and "Archive 1", and the past trip's page had no next step.
+- **Every trip over:** the list asks "What are you planning?" again, with the faces a new trip starts with (the trip added last; PIA-136 already filled them in, unseen) and the next two holidays, above the Archive. A kept draft is still its one tile.
+- **Plan again** is a past trip's one step, on every phone that has it, and in ⋯. It opens setup with the trip's name (without its year), picture, place and people; a holiday in the name brings its next days. Never an answer, booking, note, price or old day. Closed as it opened, it leaves nothing behind, and making it leaves another trip's kept draft as it was.
+- A trip that is over no longer shows the "not shared" dot on Share. A removed trip has no Plan again. No Worker deploy, no new storage key or link. ⚙ #174.
+- Tests: the no-dead-ends walk now ends every past trip in "again"; setup planned again carries none of a past trip's answers, notes, prices or days; real taps through the real Worker write nothing before Create, and the layout holds at every width; the words census re-baselined for the 20 states these words reach.
+
 ### Added (PIA-173) — A trip of one: Plan → Book → Go
 - Walking a one-person Denver trip, the app treated a solo traveler as a group: "Add everyone and their city", an "Ask" step ticked with nobody to ask, "Lock dates" with yourself, 1/1, 👪, "Asking", and after booking "When do you land?" though nobody was picking you up. Next stayed grey until a trip name was typed.
 - **The path is Plan → Book → Go** and Book is there as soon as the trip has a place and days: "Ready to book", with Google Flights and "I booked". Nothing to share, answer or lock. Booked is "You’re all set", with the landing time as a quiet line; Track comes on the travel days.
