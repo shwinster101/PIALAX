@@ -2364,7 +2364,7 @@ function makeServer(worker) {
     // PIA) × who has booked × four places in time: 98,304 trip pages
     const T = '2026-10-17', ANS = ['', 'in', 'maybe', 'out'], ME = ['', 'ash-a1', 'sam-b2', 'mom-c3'];
     const MEM = [{ code: 'ash-a1', label: '🦊 Ash', airport: 'LAX', headcount: 1 }, { code: 'sam-b2', label: '🐨 Sam', airport: 'JFK', headcount: 1 }, { code: 'mom-c3', label: '💪 Mom & Dad', airport: 'PIA', headcount: 2 }];
-    const ACT = ['answer', 'face', 'share', 'lock', 'dates', 'place', 'book', 'times', 'track', 'rides', 'drive', 'mydays', 'tell'], END = ['set', 'out', 'over', 'update'];
+    const ACT = ['answer', 'face', 'share', 'lock', 'dates', 'place', 'book', 'times', 'track', 'rides', 'drive', 'mydays', 'tell', 'again'], END = ['set', 'out', 'over', 'update'];
     const seen = {}, bad = []; let n = 0;
     const no = (why, o) => { if (bad.length < 6) bad.push([why, o]); };
     ['MIA', 'PIA', ''].forEach((dest) => [['2026-12-30', '2027-01-03'], ['2026-10-15', '2026-10-20'], ['2026-09-01', '2026-09-05'], ['', '']].forEach(([dep, ret]) => ['proposed', 'chosen', 'booked', 'dropped'].forEach((stage) =>
@@ -2377,6 +2377,7 @@ function makeServer(worker) {
           if (ACT.indexOf(s.k) < 0 && END.indexOf(s.k) < 0 && !(s.k === 'wait' && s.who.length)) no('a dead end', at);
           if (s.k === 'tell' && (org || m.locked)) no('tells the organizer from their own phone', at);
           if (me && s.who.indexOf(me) >= 0) no('waits on me', at);
+          if ((s.k === 'again') !== (m.past && stage !== 'dropped' && !['track', 'drive'].includes(s.k))) no('plan again on a trip that is not over, or not on one that is', at);
           const others = m.members.filter((x) => x.code !== me && (m.locked ? M.waitsOn(m, x) : !x.host && x.status === 'waiting')).map((x) => x.code);
           if (s.who.length && !eq(s.who, others)) no('names the wrong people', at);
           if ((s.k === 'set' || s.k === 'open' || s.k === 'lock') && others.length) no('says all is well while someone is awaited', at);
@@ -2499,13 +2500,13 @@ function makeServer(worker) {
         const m = M.tripModel(doc, { today: T, now: Date.parse(T), me, hasEditKey: org }), s = M.nextStep(m, T, '10:00'), p = M.tripPath(m, T), at = { dest, dep, stage, a, bk, org, me, k: s.k }; n++;
         const want = org && !!me && dest !== 'LAX' && a !== 'out' && !m.legacy; if (m.solo !== want) no('solo is wrong', at);
         if (!m.solo) return; seen[s.k] = (seen[s.k] || 0) + 1;
-        if (['dates', 'place', 'book', 'track', 'set', 'over', 'mydays'].indexOf(s.k) < 0 || s.who.length || s.alt === 'remind' || s.alt === 'flights') no('a group\'s step', at);
+        if (['dates', 'place', 'book', 'track', 'set', 'over', 'mydays', 'again'].indexOf(s.k) < 0 || s.who.length || s.alt === 'remind' || s.alt === 'flights') no('a group\'s step', at);
         if (M.primaryAction(m, T, '10:00') === 'share' || M.primaryAction(m, T, '10:00') === 'lock' || M.awaitsMe(m)) no('asked to share, lock or answer', at);
         if (!p) { if (!(m.decision === 'dropped' || m.past)) no('no path', at); return; }
         if (p.stops.map((x) => x.k).join() !== 'plan,book,go' || p.stops.filter((x) => x.st === 'now').length !== 1 || !eq([].concat(...p.stops.map((x) => x.who)), ['ash-a1'])) no('the path', at);
-        if (s.k !== 'over' && p.now !== ({ dates: 'plan', place: 'plan', mydays: 'plan', book: 'book', track: 'go', set: 'go' })[s.k]) no('the path and the card disagree', Object.assign({ now: p.now }, at));
+        if (s.k !== 'over' && s.k !== 'again' && p.now !== ({ dates: 'plan', place: 'plan', mydays: 'plan', book: 'book', track: 'go', set: 'go' })[s.k]) no('the path and the card disagree', Object.assign({ now: p.now }, at));
       })))))));
-    check(bad.length === 0 && n === 1920 && ['dates', 'place', 'book', 'track', 'set', 'over'].every((k) => seen[k] > 0),
+    check(bad.length === 0 && n === 1920 && ['dates', 'place', 'book', 'track', 'set', 'over', 'again'].every((k) => seen[k] > 0),
       n + ' one-person pages: a trip of one is its organizer\'s own phone, travelling (not at home there, not Out); each has a step of its own (dates, place, book, track, all set), standing where the path says; never share, lock, answer or a wait', { bad, seen });
   }
 

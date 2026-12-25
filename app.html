@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="pialax-version" content="2.0.0">
-<meta name="pialax-build" content="173">
+<meta name="pialax-build" content="174">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
@@ -529,6 +529,8 @@ button.pill { cursor: pointer; text-align: center; color: inherit; }
 /* PIA-170: the first screen's question and its picture tiles; a guided first trip's one line (.coach) */
 .plan { display: grid; gap: var(--sp-4); padding-top: var(--sp-2); }
 .plan .planq { margin: 0; font-size: var(--fs-5); font-weight: 700; text-align: center; text-wrap: balance; }
+.plan .crew { display: flex; justify-content: center; } /* PIA-174 */
+.plan .crew .av + .av { margin-left: -6px; }
 .plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
 .plan1 { min-height: 128px; display: grid; justify-items: center; align-content: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-2); border: 1.5px solid var(--edge); border-radius: var(--r-3); background: var(--surface); font-size: var(--fs-3); font-weight: 700; text-align: center; min-width: 0; overflow-wrap: anywhere; }
 .plan1 .tn { font-size: var(--fs-2); font-weight: 600; color: var(--ink2); }
@@ -4225,14 +4227,15 @@ function tripPath(model, today) {
      mydays    the dates are 🔒 and I am neither booked nor able to book: my own days are gone, missing or reversed
      wait      nothing for me to do: who it waits on                   tell   everyone answered: tell the organizer (PIA-172)
      set       nobody waits                                            update a v1 trip nobody waits on (the nav's ⤒)
-     out       I am out                                                over   paid, removed or past with nothing left to do
+     out       I am out                                                over   paid or removed, nothing left to do
+     again     the trip is over: plan it again (PIA-174; on any phone, never a removed one)
    who: whom the trip still waits on, never me (before the 🔒 who has not answered, even once someone has booked early; after it who
    has not booked). alt, a quiet second line: 'flights' (a traveler who answered can look at Google
    Flights before the 🔒: earlyBook) or 'remind' (the organizer, with a step of his own while others wait), else ''.
    PIA-173, a trip of one: dates → place → book → track / set, never answer, share, lock or wait; its landing time is alt 'times' */
 function nextStep(model, today, hhmm) {
   var me = model.me, pa = primaryAction(model, today, hhmm), org = !!model.org, out = function (k, o) { o = o || {}; return { k: k, who: o.who || [], alt: o.alt || '', also: o.also || '' }; };
-  if (model.closed || model.decision === 'dropped' || tripOver(model, today)) return out(pa === 'track' || pa === 'drive' ? pa : 'over');
+  if (model.closed || model.decision === 'dropped' || tripOver(model, today)) return out(pa === 'track' || pa === 'drive' ? pa : model.decision !== 'dropped' && tripOver(model, today) ? 'again' : 'over');
   var wait = model.members.filter(function (x) { return (model.locked ? waitsOn(model, x) : pathStop(model, x, today) === 'ask') && !(me && x.code === me.code); }).map(function (x) { return x.code; });
   if (model.solo) return pa !== 'none' ? out(pa) : me.booked ? out('set', { alt: timesBy(model, me.code) === 'self' && !me.arrTime ? 'times' : '' })
     : !model.locked && (!model.plan || model.plan.s < today) ? out('dates') : !model.dest ? out('place') : out('mydays');
@@ -4878,7 +4881,7 @@ function endPrices(model, code, end, fares, now, today) {
 /* PIA-152: the build this file is, as one number: the newest ticket (scripts/messages/PIA-<n>.msg). ⚙ shows it as #<n> (free
    under the word rule), so a phone's build can be checked against main's; <meta name="pialax-build"> says the same. Every
    ticket bumps it: test-app fails while it is not the newest ticket's number, or the meta disagrees. */
-var BUILD = 173;
+var BUILD = 174;
 var APP_LIST_MAX = 50;                        // ids one list or devices link may import
 var POLL_MS = 60000;                          // background GET /idea while the page is visible
 var FOCUS_GAP_MS = 5000;                      // a focus refresh at most this often
@@ -6470,17 +6473,24 @@ function ghostCard(scope) {
 /* PIA-170: a phone with no trip yet is asked what it is planning. The next three holidays are tiles (a tap starts setup with that name,
    picture and days), the last one is anything else. A kept draft is never put aside by a tap: its own tile stands in their place, and
    its 🗑 brings them back. */
-function planCard() {
+/* PIA-174 again: every trip on this phone is over (or put away): the same question above the Archive, with the faces a new trip starts
+   with (presetFor's: the trip added last) and two holidays (the list's own words take the third's place; ＋ is in the top row) */
+function crewLine() {
+  var last = seenModels().filter(function (m) { return m.members.some(function (x) { return !!x.norm; }); })[0]; if (!last || last.members.length < 2) return '';
+  var who = last.members.filter(function (x) { return !!x.norm; });
+  return '<div class="crew" role="img" aria-label="' + esc('With ' + andList(who.map(faceLabel))) + '" data-lbl="Last crew">' + who.map(function (x) { return avatar(x, 32, { plain: true }); }).join('') + '</div>';
+}
+function planCard(again) {
   var D = keptDraft(), tile = function (act, v, emoji, name, aria, dates, cls) {
     return '<button class="plan1' + (cls || '') + '" data-act="' + act + '"' + (v ? ' data-v="' + v + '"' : '') + ' aria-label="' + esc(aria) + '" data-lbl="' + (act === 'new' ? 'Your draft' : 'New trip') + '">' + postcard({ emoji: emoji, members: [], locked: false }, 'md') +
       '<span' + (act === 'new' ? ' data-free' : '') + '>' + esc(name) + '</span>' + (dates ? '<span class="tn">' + dates + '</span>' : '') + (act === 'new' ? '<span class="tn">Keep going <span aria-hidden="true">▶</span></span>' : '') + '</button>';
   };
-  var h = '<section class="plan" data-ghost="trips"><h2 class="planq">What are you planning?</h2><div class="plans">';
+  var h = '<section class="plan" data-ghost="trips"><h2 class="planq">What are you planning?</h2>' + (again && !D ? crewLine() : '') + '<div class="plans">';
   if (D) return h + tile('new', '', D.scene, D.name || D.dest || '✎', 'Your draft' + (D.name ? ', ' + D.name : ''), D.s && D.e ? md(D.s) + '–' + md(D.e) : '', ' wide') + '</div></section>';
-  return h + nextHolidays(RT.today, 3).map(function (hd) {
+  return h + nextHolidays(RT.today, again ? 2 : 3).map(function (hd) {
     var n = holidayName(hd), sp = holidaySpan(hd, RT.today), d = md(sp.s) + '–' + md(sp.e);
     return tile('newhol', hd.d, guessScene(n), n, n + ', ' + d, d);
-  }).join('') + '<button class="plan1" data-act="new" aria-label="Something else" data-lbl="New trip" data-k="newtrip"><span class="pl" aria-hidden="true">＋</span><span>Something else</span></button></div></section>';
+  }).join('') + (again ? '' : '<button class="plan1" data-act="new" aria-label="Something else" data-lbl="New trip" data-k="newtrip"><span class="pl" aria-hidden="true">＋</span><span>Something else</span></button>') + '</div></section>';
 }
 /* PIA-170: the guided first trip: one short line at a time beside the control it is about (who → dates → share → lock → book), each
    gone once done and all of them with Skip. Only a phone that starts its first trip has it: no trip in its list, no edit key and no
@@ -6501,7 +6511,7 @@ function renderIdeas() {
   // PIA-153: one pulse at a time: while the cards' ⤒ invites its tap, ⓘ and the list share wait
   S.hush = act.concat(uiRead().shelfOpen ? sh : []).some(function (it) { return !!it.m && migInvite(it.m); }) && !!migCardPulse();
   // [Ideas | Family] appears once the phone holds two trips (one trip has no family view to switch to)
-  var h = topRow(false, true) + (act.length + sh.length >= 2 ? segRow('ideas') : '<h2 class="wlh">Watchlist</h2>');   // (PIA-171: one trip has no Family to switch to, and still says what the list is)
+  var h = topRow(false, true) + (act.length + sh.length >= 2 ? segRow('ideas') : act.length ? '<h2 class="wlh">Watchlist</h2>' : '') + (act.length ? '' : planCard(true));   // (PIA-171: one trip has no Family to switch to, and still says what the list is)
   h += act.map(function (it) { return cardHTML(it); }).join('');
   if (sh.length) {
     var open = !!uiRead().shelfOpen;
@@ -6645,7 +6655,7 @@ function hushed() { return !!(S && S.hush); }
    once he shared this plan in this visit its dot rests (S.sharedNow), even while someone still has to answer: the button he just
    pressed does not ask him again; a plan that moves, or a new visit, brings it back */
 function sharePulse(m) {
-  if (!m.org || m.decision === 'dropped' || m.solo) return false;
+  if (!m.org || m.decision === 'dropped' || m.solo || m.past) return false;   // (PIA-174: nor on a trip that is over)
   if (S && S.sharedNow && S.sharedNow[m.id] === m.planHash) return false;
   return m.waitingAny || readMap(ST.shared)[m.id] !== m.planHash;
 }
@@ -7182,7 +7192,7 @@ function stepSaid(m, ns) {
   if (k === 'tell') return [!toldLead(m) ? (m.members.every(function (x) { return x.status === 'in' || x.status === 'host-default'; }) ? 'Everyone’s in' : 'Everyone answered') :
     leadOf(m) ? 'Waiting on ' + faceLabel(leadOf(m)) : m.plan ? 'Dates aren’t locked yet' : 'No dates yet'];
   return [{ face: 'Which one are you?', lock: m.members.length > 1 ? 'Everyone answered' : 'Dates look good?', dates: m.plan ? 'Pick new dates' : 'Pick the dates', place: 'Where to?', book: m.solo ? 'Ready to book' : 'Dates are set',
-    times: 'When do you land?', track: 'Follow your flight', rides: 'Who’s driving?', drive: 'Your next drive', mydays: 'Check your days', set: 'You’re all set' }[k] || ''];
+    times: 'When do you land?', track: 'Follow your flight', rides: 'Who’s driving?', drive: 'Your next drive', mydays: 'Check your days', set: 'You’re all set', again: m.members.length > 1 ? 'Same crew again?' : 'Go again?' }[k] || ''];
 }
 function remindBtn(m, who, cls, word) {
   var one = who.length === 1 ? memberIn(m, who[0]) : null, aria = esc('Remind' + (one ? ' ' + faceLabel(one) : ''));
@@ -7222,12 +7232,12 @@ function stepCard(m, ns) {
   if (asking || k === 'answer') act = answerRow(m, m.me, { ask: true }) + (ns.also && !asking ? primaryHTML(m, ns.also) : '');
   else {
     act = nag ? '<div class="split prim">' + remindBtn(m, ns.who, 'btn pri share', rem) + '</div>' : k === 'face' ? stepBtn(m, 'face', '👋', 'whoami', 'Pick yourself') : k === 'dates' ? stepBtn(m, 'dates', '🗓', 'dates', 'Dates') :
-      k === 'mydays' ? stepBtn(m, 'dates', '🗓', 'dates', 'Dates', m.me.code) : k === 'place' ? stepBtn(m, 'etitle', '📍', 'dest', 'Place') : k === 'tell' ? (toldLead(m) ? '' : tellBtn(m, used)) : ['share', 'lock', 'book', 'times', 'track', 'rides', 'drive'].indexOf(k) >= 0 ? primaryHTML(m, k) : '';
+      k === 'mydays' ? stepBtn(m, 'dates', '🗓', 'dates', 'Dates', m.me.code) : k === 'place' ? stepBtn(m, 'etitle', '📍', 'dest', 'Place') : k === 'again' ? stepBtn(m, 'again', '＋', 'newtrip', 'Plan again') : k === 'tell' ? (toldLead(m) ? '' : tellBtn(m, used)) : ['share', 'lock', 'book', 'times', 'track', 'rides', 'drive'].indexOf(k) >= 0 ? primaryHTML(m, k) : '';
     quiet = alt ? '<a class="stq" ' + handoffAttrs(h.gf) + ' data-ret="' + m.id + '" data-code="' + esc(m.me.code) + '" aria-label="See flights on Google Flights" data-lbl="Google Flights" data-k="gf"><span data-step>' + alt + '</span> <span aria-hidden="true">↗</span></a>' :
       ns.alt === 'times' ? '<button class="stq" data-act="mytimes" data-id="' + m.id + '" aria-label="Landing time"><span data-k="arrive" aria-hidden="true">🛬</span> <span data-step>Landing time</span></button>' :   // (PIA-173)
       ns.alt === 'remind' ? remindBtn(m, ns.who, 'stq', rem) : '';
   }
-  return '<section class="step" data-stepk="' + (asking ? 'answer' : k) + '" aria-labelledby="step-' + m.id + '"><p class="sth" id="step-' + m.id + '" data-step>' + (k === 'set' && !asking ? '' : '<span class="stn">Next</span> ') + esc(lead + said[0]) + '</p>' + act + coachOf(m, asking ? '' : k) + quiet + '</section>';
+  return '<section class="step" data-stepk="' + (asking ? 'answer' : k) + '" aria-labelledby="step-' + m.id + '"><p class="sth" id="step-' + m.id + '" data-step>' + ((k === 'set' || k === 'again') && !asking ? '' : '<span class="stn">Next</span> ') + esc(lead + said[0]) + '</p>' + act + coachOf(m, asking ? '' : k) + quiet + '</section>';
 }
 function renderTrip(id) {
   var m = modelOf(id), x = listEntry(id) || { id: id, t: '', e: '' };
@@ -9557,6 +9567,7 @@ SHEETS.stage = function (sh) {
   var away = dr || m.past || !!(m.departureOnly && m.departureOnly < RT.today);
   var cal = handoffs(m, '', RT.hctx).calendar, rows = row('star', e.pin ? '⭐' : '☆', 'Pin', { k: 'star', attrs: ' aria-pressed="' + !!e.pin + '"' }) +
     (away ? '' : row('hidehere', '🗄', e.arch ? 'Show on my phone' : 'Hide on my phone', { k: 'hidehere' }));
+  if (!dr && tripOver(m, RT.today)) rows += row('again', '＋', 'Plan again', { k: 'newtrip' });   // PIA-174
   if (!dr) rows += row('tshare', SHARE, 'Share', { k: 'share' });
   if (cal) rows += row('caladd', '📅', 'Calendar', { k: 'ics' });
   if ((m.org && !m.legacy) || m.caption) rows += row('ecap', '📝', 'Note', { k: 'note' });
@@ -10518,7 +10529,22 @@ function openCreate(o) {
   if (!o.draft && !o.legacy) coachStart();   // PIA-170: a phone's first trip is guided
   var kept = o.draft || o.legacy ? null : keptDraft();
   var d = o.draft || (o.legacy ? draftFromLegacy(o.legacy) : (kept || (o.hol ? draftFromHoliday(o.hol) : newDraft(o.start))));
-  openSheet('new', {}, { local: { d: d }, focus: d.step === 1 ? (d.tile ? 'new-dest' : 'new-title') : null });
+  openSheet('new', {}, { local: { d: d }, focus: d.step === 1 && !d.again ? (d.tile ? 'new-dest' : 'new-title') : null });
+}
+/* PIA-174: Plan again: a past trip's name (without its year), picture, place and people in a new trip's draft; a holiday in the name
+   brings its next days. Never its answers, bookings, notes, prices or days. Closed as it opened, it leaves nothing behind (D.again) */
+function draftFromTrip(m) {
+  var D = newDraft(), g = groupPresets([m])[0], chips = presetChips();
+  if (g) {
+    var c = chips.filter(function (x) { return (g.family && x.family) || x.key === 'g:' + g.key; })[0];
+    D.rows = withMe(clone(c ? c.rows : g.rows.map(function (r) { return { face: r.face, name: r.name, name0: r.name, ap: r.airport, n: r.headcount, me: r.me, preset: '' }; })));
+    D.preset = c ? c.key : null;
+  }
+  D.name = spaced(m.name).replace(/ (?:19|20)\d\d$/, ''); D.dest = m.dest || '';
+  if (SCENES.indexOf(m.emoji) >= 0) { D.scene = m.emoji; D.scenePicked = true; } else D.scene = guessScene(D.name);
+  nameHoliday(D); D.again = JSON.stringify(draftOut(D));
+  if (keptDraft()) D.prev = uiRead().draft;   // (another trip's kept draft is still there once this one is made)
+  return D;
 }
 /* PIA-170: a holiday tile's trip: its name, picture and days are in, and the place is what is asked */
 function draftFromHoliday(hd) {
@@ -10529,6 +10555,7 @@ function draftFromHoliday(hd) {
    place a failed Create's draft already had): ＋ reopens it where it was and 🗑 (a second tap) throws it away. A sheet emptied
    again keeps nothing; a Create still on its way decides for itself (kept on a failure, gone once the trip is made) */
 function draftHas(D) {
+  if (D.again && D.again === JSON.stringify(draftOut(D))) return false;   // (PIA-174: only looked at)
   if (D.tile && D.tile === spaced(D.name) && !D.dest && !D.destT && D.step === 1 && !spaced(D.caption) && !D.scenePicked) return false;   // (PIA-170: a tile only looked at: its tile is still there)
   return !!(spaced(D.name) || D.dest || D.destT || D.s || D.step > 1 || spaced(D.caption));
 }
@@ -11051,6 +11078,7 @@ var ACTS = {
   },
   new: function (el) { openCreate({ start: el.dataset.date || '' }); },
   newhol: function (el) { var hd = holidayOn(el.dataset.v); if (hd) openCreate({ hol: hd }); },   // PIA-170: a first-screen tile
+  again: function (el) { var m = modelOf(el.dataset.id); if (!m) return; if (S.sheet) closeSheet(); openCreate({ draft: draftFromTrip(m) }); },   // PIA-174
   coachskip: function () { uiSet({ coach: 'done' }); if (S.sheet) renderSheet(false); else render(true); },
   /* PIA-170: an airport picked for the city typed */
   ncity: function (el) {
@@ -11139,7 +11167,7 @@ var ACTS = {
         if (mine()) renderSheet(false); else showError(D.failed);
         return r;
       }
-      uiSet({ draft: undefined }); coachDone('dates');
+      uiSet({ draft: D.prev || undefined }); coachDone('dates');
       flyIn(r.id);
       // the trip opens over the create sheet (or when nothing is open); a sheet opened meanwhile is left as it is
       if (!S.sheet || mine()) openTrip(r.id); else { changed(); toast(D.scene); }

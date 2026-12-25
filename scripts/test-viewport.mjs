@@ -599,7 +599,14 @@ console.log('▶ test-viewport: mobile layout regression suite');
           const one = await page.evaluate(() => ({ path: [...document.querySelectorAll('#screen .path .pw')].map((e) => e.textContent.trim()).join(' '), say: (document.querySelector('#screen .step .sth') || {}).textContent || '' })), odd = await page.evaluate(PATHCHK);
           if (one.path !== 'Plan Book Go' || !(bk ? /all set/ : /Ready to book/).test(one.say) || odd) fails.push('PIA-173 a trip of one reads Plan Book Go' + (bk ? ', booked' : '') + ': ' + JSON.stringify(one) + ' ' + odd);
         }
-        await page.goto(process.env.PIALAX_TEST_APP_URL || pathToFileURL(path.join(ROOT, 'app.html')).href, { waitUntil: 'load' });
+        // PIA-174: a past trip's page, setup filled from it, and the list once every trip is over (the last crew above two holidays)
+        await seeded(PSV, 'PIA-174 a past trip');
+        await page.click('#screen .step [data-act="again"]'); await page.waitForTimeout(100); await measure('PIA-174 planned again: what');
+        await page.click('#sheet [data-act="nnext"]'); await page.waitForTimeout(100); await measure('PIA-174 planned again: who');
+        await page.click('#sheet [data-act="sh-close"]'); await page.evaluate((id) => { const u = JSON.parse(localStorage.getItem('pialax_ui_v1')); delete u.draft; localStorage.setItem('pialax_ui_v1', JSON.stringify(u)); localStorage.setItem('pialax_watchlist_v2', JSON.stringify([{ id, t: '', e: '', at: 1, pin: false, arch: false }])); }, PSV);
+        await page.goto(process.env.PIALAX_TEST_APP_URL || pathToFileURL(path.join(ROOT, 'app.html')).href, { waitUntil: 'load' }); await page.waitForTimeout(300); await measure('PIA-174 every trip over');
+        const crew = await page.evaluate(() => { const f = [...document.querySelectorAll('#screen .crew .av')].map((e) => e.getBoundingClientRect()), t = document.querySelectorAll('#screen .plan1').length; return { n: f.length, off: f.some((r) => r.left < 0 || r.right > innerWidth), t }; });
+        if (crew.n < 2 || crew.off || crew.t !== 2) fails.push('PIA-174 every trip over: the last crew and two holidays: ' + JSON.stringify(crew));
         await page.evaluate(() => localStorage.clear());   // this test browser's own storage: the seed below starts from an empty phone again
         await page.evaluate((s) => { Object.keys(s).forEach((k) => localStorage.setItem(k, s[k])); }, seed);
         await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(300);

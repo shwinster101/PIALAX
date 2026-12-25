@@ -981,3 +981,26 @@ only row. A trip with no name typed is called by its city, for a group too.
 
 **The word rule.** "Just me", "Plan", "Ready to book" and "Planning" are the owner's choice;
 the path has one step word fewer. The census is re-baselined for 6 states of the people step.
+
+### PIA-174 amendment: go again (2026-12-25)
+
+**Why.** The app went quiet at the end of a trip: an Archive row, and a past page with
+nothing to do. The next trip usually has the same people.
+
+**The list.** With no live trip on this phone (all over, hidden or removed), the first
+screen's question is back above the Archive: the faces `presetFor` starts a new trip with,
+and two holidays (three tiles and the Archive would pass the 14 words). ＋ is in the top row.
+
+**A past trip's page.** `nextStep` gives `again` where it gave `over`, on any phone that has
+the trip, organizer or guest, a paid one too; a removed trip, or one paid and still ahead, keeps
+`over`. Track still comes first on
+the days it applies.
+
+**What Plan again carries** (`draftFromTrip`): the name without its year, the picture, the
+place and the people. A holiday in the name fills its next days. Nothing else: no answers,
+bookings, notes, prices, keys or old days, and nothing is written before Create. The draft
+rule of PIA-167 holds, except that one closed untouched is not kept.
+
+**The word rule.** "Same crew again?", "Go again?" and "Plan again" are the owner's choice,
+inside the card's step words. The census is re-baselined for the 20 states they reach (6 lists,
+6 past trip pages, 6 ⋯ sheets, 2 pages of ⓘ's key).
