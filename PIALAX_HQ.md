@@ -891,3 +891,42 @@ long-press labels that moved behind the face button are dropped by name.
 
 No link, Worker or shared-record change. `pialax_ui_v1` gains `coach`; a draft may hold a
 city still to be picked.
+
+### PIA-171 amendment: the watchlist, and D4 (2026-12-25)
+
+**Why.** Only a phone with the organizer's token could see a price. Everyone else had a
+🔑🔍 that opened a settings screen asking for a token, and the list never said it was a
+watchlist or what each trip was waiting for.
+
+**D4, amended by the owner's choice.** A real fare may be shared; searching stays the
+organizer's, with its cost shown before it is spent. No synthetic price, as before. A
+shared total is always drawn with its age.
+
+**The marker.** After a 🔍 that leaves every unbooked flight with a fresh real fare, the
+organizer's phone writes the group's total and its day into `idea.notes`, after 📌 and 🌙:
+`💲<plan>:<total>@<yymmdd>`, the last 6 checks, one a day. `<plan>` is a short hash of the
+place and each traveler's days, airports and headcount, so any phone can tell whether the
+total is still a price of this trip; an answer, a booking, a name or 🔒 changes nothing.
+The caption wins the 500 characters. A build before this one shows the marker as caption
+text and keeps it. The Worker needs no change: it stores notes as text.
+
+**What every phone shows.** On the card and the trip page: the total, ▼ / ▲ since the check
+before, its age, and (trip page) a small line of the checks. One tap opens P-watch: the
+same for "Everyone’s flights", the checks as a list, and "Watch fares ↗", the traveler's own
+Google Flights search, with one line on the Track prices switch there. Google has no link
+that turns it on, so PIALAX never says a fare is tracked. With no total, a traveler who is
+In has "🔔 Watch fares" on the trip page.
+
+**The list** is "Watchlist", not "Ideas". Each card carries one status line, the trip page's
+own next-step sentence for that phone.
+
+**The word rule.** The status line and the price's age on a card are marked `data-stat`:
+the Watchlist's cards only, at most 6 a card, counted apart. "Watchlist", "Watch fares" and
+the age on the trip page are ordinary words within 14. A trip of 7 or more keeps those
+words for its names: its age is a date and its row without a total is 🔔 alone (its name
+and its long press say "Watch fares"). The census is re-baselined for the 165 states these
+reach (94 lists, 38 trip pages, 14 of P-total, 19 pages of ⓘ's key, 3 of which now run to
+one page more), and one long-press label is dropped by name (the door's "Add token").
+
+**Not built, by choice:** automatic daily checks and emails (they need a Cloudflare cron
+slot, a KV store and Resend, and would spend searches every day).

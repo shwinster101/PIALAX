@@ -322,21 +322,21 @@ function workerKV() {
 // PIA-154: words inside [data-lbl3] are a screen's marked label words (≤5 since PIA-156, from LBL3_OK), counted apart from its ≤14 (PIA-159); the
 // counter returns {w: the ordinary words, m: the marked ones} (a popup has no marked words at all: any is a failure)
 const COUNT = (sels) => {
-  const out = [], marked = [], steps = [], coach = [];
+  const out = [], marked = [], steps = [], coach = [], stat = [];
   const vis = (el) => { for (let e = el; e && e.nodeType === 1; e = e.parentElement) { if (e.hasAttribute('hidden')) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } return true; };
   const push = (s, into) => String(s).split(/\s+/).forEach((t) => { if (/\p{L}/u.test(t)) into.push(t); });
   for (const sel of sels) {
     const root = document.querySelector(sel); if (!root || !vis(root)) continue;
     for (const el of [root, ...root.querySelectorAll('*')]) {
       if (el.closest('[data-free]') || /^(SCRIPT|STYLE)$/.test(el.tagName) || !vis(el)) continue;
-      const into = el.closest('[data-coach]') ? coach : el.closest('[data-step]') ? steps : el.closest('[data-lbl3]') ? marked : out;
+      const into = el.closest('[data-coach]') ? coach : el.closest('[data-stat]') ? stat : el.closest('[data-step]') ? steps : el.closest('[data-lbl3]') ? marked : out;
       if (el.tagName !== 'TEXTAREA') for (const n of el.childNodes) if (n.nodeType === 3) push(n.textContent, into);
       // (PIA-159: generated text counts too, so a CSS "PM" is a word: a ::before / ::after content string)
       for (const ps of ['::before', '::after']) { const c = /^"([\s\S]*)"$/.exec(getComputedStyle(el, ps).content || ''); if (c && c[1]) push(c[1], into); }
       if ((el.tagName === 'INPUT' && !['password', 'hidden', 'checkbox', 'radio'].includes(el.type)) || el.tagName === 'TEXTAREA') push(el.value || el.placeholder || '', into);
     }
   }
-  return { w: out, m: marked, s: steps, c: coach };
+  return { w: out, m: marked, s: steps, c: coach, t: stat };
 };
 // PIA-154: the only label words a screen may mark (data-lbl3); never in a popup. PIA-156 (the owner's "a word or 2"): at most 5 a
 // screen, and the trip page's key adds Booked, Waiting and Hosting
@@ -346,6 +346,8 @@ const STEP_MAX = 12;
 // PIA-170: a first trip's one line (data-coach): at most 6 words, one line on a screen or a sheet, only these lines, counted apart
 const COACH_MAX = 6;
 const COACH_OK = ['Add everyone and their city Skip', 'Tap first day, then last Skip', 'Good dates? Tap Create Skip', 'Everyone answers from one link Skip', 'Then everyone can book Skip', 'Booked? Tick the box Skip', 'Tap your face'];
+// PIA-171: a Watchlist card's one status line and its price's age (data-stat): at most 6 words a card, inside a card of the list only
+const STAT_MAX = 6;
 const STEP_IN = '#screen .path .pw, #screen .step .sth, #screen .step .btn, #screen .step .stq';
 const LBL3_OK = ['Lock dates', 'I booked', 'Landing time', 'Track', 'Lands', 'Leaves', 'Tue', 'Wed', 'Thu', 'Hosting', 'Rides'];
 const LBL3_DAYS = ['Tue', 'Wed', 'Thu'];   // (Calendar's weekday header only)
@@ -393,7 +395,7 @@ async function main() {
     await ctx.close();
   }
 
-  const worst = { screen: { n: -1 }, popup: { n: -1 }, marked: { n: -1 }, step: { n: -1 } }; let stepScreens = 0;
+  const worst = { screen: { n: -1 }, popup: { n: -1 }, marked: { n: -1 }, step: { n: -1 }, stat: { n: -1 } }; let stepScreens = 0, statCards = 0;
   // PIA-160: the words census. PIALAX_CENSUS=capture records every measured screen and popup (its ordinary and marked tokens, by its
   // label and its turn under that label) into PIALAX_CENSUS_OUT (scripts/fixtures/census-159.json by default); otherwise, with that
   // fixture present, each measured state is compared with it as a multiset (an order change, the drive primary's two lines, is no word
@@ -404,11 +406,11 @@ async function main() {
   // test token typed in ⚙ as "<token>", so the fixture holds no checkout path, no test key and no token)
   const census = {}, censusTurn = {}, ctok = (t) => (/^[a-z][a-z0-9+.-]*:\/\/\S*[?#]/i.test(t) ? '<link>' : t === TOKEN ? '<token>' : t);
   // (PIA-165: inside a section a census entry is kept with it and given out in section order after the lanes: censusPut)
-  const censusNote = (kind, label, w, m, st) => { const s = LANE.getStore(); if (s) s.census.push([kind, label, w, m, st]); else censusPut(kind, label, w, m, st); };
-  const censusPut = (kind, label, w, m, st) => {   // (PIA-169: s, a trip page's step words, where it has any)
+  const censusNote = (kind, label, w, m, st, t) => { const s = LANE.getStore(); if (s) s.census.push([kind, label, w, m, st, t]); else censusPut(kind, label, w, m, st, t); };
+  const censusPut = (kind, label, w, m, st, t) => {   // (PIA-169: s, a trip page's step words, where it has any; PIA-171: t, the Watchlist cards' status words)
     if (/^self-test/.test(label)) return;
     const k0 = kind + ' ' + label, n = censusTurn[k0] = (censusTurn[k0] || 0) + 1;
-    census[k0 + (n > 1 ? ' #' + n : '')] = Object.assign({ w: w.map(ctok), m: m.map(ctok) }, st && st.length ? { s: st.map(ctok) } : {});
+    census[k0 + (n > 1 ? ' #' + n : '')] = Object.assign({ w: w.map(ctok), m: m.map(ctok) }, st && st.length ? { s: st.map(ctok) } : {}, t && t.length ? { t: t.map(ctok) } : {});
   };
   const stray = [], consoleErrs = [];
   let screensCounted = 0, popupsCounted = 0, pressed = 0, glyphsPressed = 0, markedScreens = 0;
@@ -485,9 +487,22 @@ async function main() {
     if (c.length > COACH_MAX) bad(kind + ' over ' + COACH_MAX + ' guide words: ' + label + ' (' + c.length + ')', t);
     if (COACH_OK.indexOf(t) < 0) bad(kind + ' with a guide line off the list, or two at once: ' + label, t);
   }
+  // PIA-171: the status words of each card on the Watchlist: at most 6 a card, and none anywhere else
+  async function statGate(page, label) {
+    const g = await page.evaluate((n) => {
+      const vis = (el) => { for (let e = el; e && e.nodeType === 1; e = e.parentElement) { if (e.hasAttribute('hidden')) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } return true; };
+      const all = [...document.querySelectorAll('[data-stat]')].filter(vis), by = new Map(), list = /^trips-ideas/.test(document.querySelector('#screen').getAttribute('data-screen') || '');
+      const off = all.filter((e) => !list || !e.closest('#screen .card') || !!e.closest('[data-lbl3], [data-step]')).map((e) => e.textContent);
+      all.forEach((e) => { const c = e.closest('.card'); by.set(c, (by.get(c) || []).concat(e.innerText.split(/\s+/).filter((t) => /\p{L}/u.test(t)))); });
+      return { off, cards: [...by.values()] };
+    });
+    if (g.off.length) bad('status words outside a Watchlist card: ' + label, g.off);
+    g.cards.forEach((c) => { if (!/^self-test/.test(label)) statCards++; if (c.length > worst.stat.n) worst.stat = { n: c.length, label, words: c.join(' ') }; if (c.length > STAT_MAX) bad('a card over ' + STAT_MAX + ' status words: ' + label + ' (' + c.length + ')', c.join(' ')); });
+  }
   async function measureScreen(page, label) {
     const r = await page.evaluate(COUNT, ['#screen', '#tabbar']), w = r.w; coachGate('screen', label, r.c);
-    screensCounted++; censusNote('screen', label, r.w, r.m, r.s);
+    screensCounted++; censusNote('screen', label, r.w, r.m, r.s, r.t);
+    if (r.t.length) await statGate(page, label);
     if (w.length > worst.screen.n) worst.screen = { n: w.length, label, words: w.join(' ') };
     if (r.m.length > worst.marked.n) worst.marked = { n: r.m.length, label, words: r.m.join(' ') };
     if (w.length > SCREEN_MAX) bad('screen over ' + SCREEN_MAX + ' words: ' + label + ' (' + w.length + ')', w.join(' '));
@@ -531,12 +546,13 @@ async function main() {
       return on('#sheet') ? '#sheet' : on('#lbl') ? '#lbl' : on('#toast') ? '#toast' : null;
     }, only || null);
     if (!sel) { bad('no popup visible to count: ' + label); return []; }
-    const r = await page.evaluate(COUNT, [sel]), w = r.w.concat(r.m, r.s);   // a popup's count is its own text; the screen behind it is not added
+    const r = await page.evaluate(COUNT, [sel]), w = r.w.concat(r.m, r.s, r.t);   // a popup's count is its own text; the screen behind it is not added
     popupsCounted++; censusNote('popup', label, r.w, r.m); coachGate('popup', label, r.c);
     if (w.length > worst.popup.n) worst.popup = { n: w.length, label, words: w.join(' ') };
     if (w.length > POPUP_MAX) bad('popup over ' + POPUP_MAX + ' words: ' + label + ' (' + w.length + ')', w.join(' '));
     // PIA-154: a popup marks nothing (its 20 are all ordinary words)
     if (r.s.length) bad('a popup marks step words (data-step is the trip page\'s only): ' + label, r.s.join(' '));
+    if (r.t.length) bad('a popup marks status words (data-stat is a Watchlist card\'s only): ' + label, r.t.join(' '));
     if (r.m.length) bad('a popup marks label words (data-lbl3 is a screen\'s only): ' + label, r.m.join(' '));
     return w;
   }
@@ -587,6 +603,12 @@ async function main() {
       await run('coachOk', CO('<span>Then everyone can book</span> <button>Skip</button>'), () => measureScreen(page, 'self-test: a guide line'));
       await run('coachOff', CO('Something else here'), () => measureScreen(page, 'self-test: a guide line off the list'));
       await run('coachOver', CO(ws(7, 'c')), () => measureScreen(page, 'self-test: 7 guide words'));
+      // (PIA-171: 6 status words a card pass beside 14 words, on two cards; a 7th fails; on another screen, or off a card, they fail)
+      const SC = (...n) => n.map((k) => '<article class="card"><p class="cst" data-stat>' + ws(k, 't') + '</p></article>').join('');
+      await run('statOk', '<main id="screen" data-screen="trips-ideas"><p>' + ws(14, 'w') + '</p>' + SC(6, 6) + '</main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: two cards of 6 status words'));
+      await run('statOver', '<main id="screen" data-screen="trips-ideas">' + SC(7) + '</main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: 7 status words'));
+      await run('statOff', '<main id="screen" data-screen="trip-portal">' + SC(2) + '</main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: status words off the list'));
+      await run('statPop', '<main id="screen"></main><div id="sheet"><p data-stat>Two words</p></div>', () => measurePopup(page, 'self-test: status words in a popup'));
       // (PIA-157: "Rides" marked in the key's word column or the primary passes; marked anywhere else on the screen fails)
       await run('ridesOk', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p>' + key('Rides') + '<div class="split prim"><b data-lbl3>Rides</b></div></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: Rides in the key and the primary'));
       await run('ridesOff', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p><b data-lbl3>Rides</b></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: Rides marked off the key and primary'));
@@ -595,8 +617,8 @@ async function main() {
     } finally { console.log = log0; }
     failCount = f0; Object.assign(worst, JSON.parse(keep)); [screensCounted, popupsCounted, markedScreens] = c0;
     await ctx.close();
-    check(caught.over === 4 && caught.atLimit === 0 && caught.sixth === 1 && caught.fifth === 0 && caught.offKey === 1 && caught.stepOk === 0 && caught.stepOver === 1 && caught.stepOff === 2 && caught.coachOk === 0 && caught.coachOff === 1 && caught.coachOver === 2 && caught.ridesOk === 0 && caught.ridesOff === 1 && caught.popup === 2 && caught.popupOk === 0,
-      'PIA-154 + PIA-156 + PIA-157 + PIA-159 the gate itself fails what it must: measureScreen on 15 ordinary + 6 marked words (one off the list, Tue off Calendar) fails 4 ways, 14 + 5 on Calendar passes; a trip page with a 6th marked word from the list fails, 14 + 5 passes; a marked "Hosting" outside the key\'s rows fails; PIA-169: 12 step words pass, a 13th fails, and step words off the path and its card fail twice; PIA-170: a guide line from the list passes, one off it fails, 7 words fail twice; "Rides" in the key\'s word column and the primary passes, anywhere else fails; measurePopup on 21 words with a mark fails twice, 20 plain passes', caught);
+    check(caught.over === 4 && caught.atLimit === 0 && caught.sixth === 1 && caught.fifth === 0 && caught.offKey === 1 && caught.stepOk === 0 && caught.stepOver === 1 && caught.stepOff === 2 && caught.coachOk === 0 && caught.coachOff === 1 && caught.coachOver === 2 && caught.statOk === 0 && caught.statOver === 1 && caught.statOff === 1 && caught.statPop === 1 && caught.ridesOk === 0 && caught.ridesOff === 1 && caught.popup === 2 && caught.popupOk === 0,
+      'PIA-154 + PIA-156 + PIA-157 + PIA-159 the gate itself fails what it must: measureScreen on 15 ordinary + 6 marked words (one off the list, Tue off Calendar) fails 4 ways, 14 + 5 on Calendar passes; a trip page with a 6th marked word from the list fails, 14 + 5 passes; a marked "Hosting" outside the key\'s rows fails; PIA-169: 12 step words pass, a 13th fails, and step words off the path and its card fail twice; PIA-170: a guide line from the list passes, one off it fails, 7 words fail twice; PIA-171: 6 status words a card pass, a 7th fails, and they fail off a Watchlist card and in a popup; "Rides" in the key\'s word column and the primary passes, anywhere else fails; measurePopup on 21 words with a mark fails twice, 20 plain passes', caught);
   }
 
   // ⓘ on this screen: every page counted, every glyph on screen explained, ⚙ at the foot. "Every glyph" is read
@@ -1545,8 +1567,8 @@ async function main() {
       const { ctx, page } = await phone(name, { width: 360 });
       if (name === 'widest') {
         const row = await page.$eval('#screen [data-trip="' + WC1 + '"] .card-b', (e) => e.textContent.replace(/\s+/g, ' ').trim());
-        // (PIA-154: no 📌 on a card, one ⚠ whose cause is its long press)
-        if (!/^🗓11\/30–12\/2 ⚠ ⏳409\$123,456 🔍$/.test(row)) misfit.push('widest: the worst-case row B is not drawn as expected: ' + row);
+        // (PIA-154: no 📌 on a card, one ⚠ whose cause is its long press; PIA-171: the total's age after its 🔍)
+        if (!/^🗓11\/30–12\/2 ⚠ ⏳409\$123,456 🔍· 1d$/.test(row)) misfit.push('widest: the worst-case row B is not drawn as expected: ' + row);
         const oj = await page.$eval('#screen [data-trip="' + OJ + '"] .tot', (e) => [e.className, e.textContent.replace(/\s+/g, ' ').trim()]).catch(() => null);
         check(!!oj && oj[0] === 'tot part' && oj[1] === '$459', 'PIA-135 AC1 + PIA-154 a traveler priced by one leg of two (open-jaw into JFK, home from LGA): the card\'s total is outlined as partial (P-total names who is unpriced), never a plain $459', oj);
         for (const w of WIDTHS) { await page.setViewportSize({ width: w, height: 800 }); await settle(page, 120); await measureScreen(page, 'widest @' + w + ' Trips'); }
@@ -3576,7 +3598,7 @@ async function main() {
     try {
       const { ctx, page, net } = await phone('lockorg', { worker: true, paid: true, url: '?idea=' + LK });
       await settle(page, 250);
-      const q = { row0: !!(await page.$('#screen .pricerow')), tok0: !!(await page.$('#screen [data-act="tokdoor"]')) };
+      const q = { row0: !!(await page.$('#screen .pricerow')) };
       await measureScreen(page, 'PIA-155 › a 🔒 trip, nothing priced (no price row)');
       let taps = 0; const tap = async (sel, ms) => { const ok = await fingerTap(page, sel); if (ok) taps++; await settle(page, ms || 200); return ok; };
       const face = '#screen .pb [data-act="person"][data-code="leo-k3"]';
@@ -3593,7 +3615,7 @@ async function main() {
       await closeSheet(page);
       q.row1 = await page.$eval('#screen .pricerow', (e) => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => '');
       await measureScreen(page, 'PIA-155 › the 🔒 trip once a fare is cached (the real total)');
-      check(!q.row0 && !q.tok0 && q.btn && +q.btn.n >= 1 && q.btn.t === '🔍' + q.btn.n && /search/.test(q.btn.lbl) && q.taps === 2 && q.spent === +q.btn.n && q.leg.length >= 1 && /^\$\d/.test(q.row1),
+      check(!q.row0 && q.btn && +q.btn.n >= 1 && q.btn.t === '🔍' + q.btn.n && /search/.test(q.btn.lbl) && q.taps === 2 && q.spent === +q.btn.n && q.leg.length >= 1 && /^\$\d/.test(q.row1),
         'PIA-155 after 🔒 with nothing cached the trip page has no price row; pricing Leo is 2 taps (his face, 🔍1: its cost on it before the tap), spending exactly what it showed through the real Worker (SerpAPI stubbed); then the row is back with the real total', q);
       await ctx.close();
     } finally { globalThis.fetch = offline; }
@@ -3604,7 +3626,7 @@ async function main() {
   {
     // the owner's "P town" on his phone: Anjo stands at Book, Ashwin at Go; the card asks "Who's driving?" (🚗 Rides) and under it the
     // quiet Remind Anjo is 1 tap (before PIA-156: her face, then Share, and her sheet offers none once she is In); the key under the
-    // board and his 🔑🔍 row keeps 🏠 Hosting (and 🚗 Rides, PIA-157's own section)
+    // board keeps 🏠 Hosting (and 🚗 Rides, PIA-157's own section)
     const q = {};
     {
       const { ctx, page, net } = await phone('ptorg', { worker: true, share: true, url: '?idea=' + PT, ls: { pialax_watchlist_v2: listRec([PT]), pialax_idea_keys_v1: keyRec([PT]), pialax_idea_me_v1: { [PT]: 'ashwin-t2' }, pialax_ui_v1: { v1read: 1 } } });
@@ -3613,8 +3635,8 @@ async function main() {
         faces: r.querySelectorAll('.wkf [data-act="person"]').length, h: Math.round(r.getBoundingClientRect().height) })));
       q.key = await keyNow(); q.marked = await markedOf(page, ['#screen']); q.card = await cardNow(page); q.path = await pathNow(page);
       q.said = await page.$$eval('#screen .path .pst', (es) => es.map((e) => e.getAttribute('aria-label')));
-      // (the dates, the path, the card, the board, the rows already under it (his 🔑🔍 here), then the key)
-      q.order = await page.evaluate(() => { const g = ['.daterow', '.path', '.step', '.pb', '[data-act="tokdoor"]', '.wk'].map((x) => document.querySelector('#screen ' + x)); return g.every((e, n) => !!e && (!n || !!(g[n - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING))); });
+      // (the dates, the path, the card, the board, then the key)
+      q.order = await page.evaluate(() => { const g = ['.daterow', '.path', '.step', '.pb', '.wk'].map((x) => document.querySelector('#screen ' + x)); return g.every((e, n) => !!e && (!n || !!(g[n - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING))); });
       await measureScreen(page, 'PIA-156 › P town, the organizer (Booked / Waiting + Remind / Hosting)');
       await keyCheck(page, 'PIA-156 › P town, the organizer');
       // Remind's long press says "Remind Anjo" (a popup of its own, counted) and does nothing
@@ -3665,7 +3687,7 @@ async function main() {
       eq(q.said, ['Ask, done', 'Lock, done', 'Book, now: Anjo', 'Go: Ashwin']) && q.card.k === 'rides' && /Who’s driving\?$/.test(q.card.say) && eq(q.card.acts, ['rides:🚗 Rides', 'nudge:Remind Anjo']) && q.pressRem === 'Remind Anjo' && q.afterPress.pop === null && q.afterPress.shared === 0 &&
       q.remind.taps === 1 && q.remind.shared.length === 1 && new RegExp('/i/' + PT + '#m=anjo-t3$').test(q.remind.shared[0]) && q.remind.shared[0].indexOf(KEY) < 0 && q.remind.posts === 0 && q.remind.pop === null &&
       q.face.pop === 'P-person' && q.face.who === 'Mom & Dad',
-      'PIA-156 + PIA-169 the owner\'s "P town" on his phone, real taps through the real Worker: the dates, the path (Anjo at Book, Ashwin at Go; spoken stop by stop), the card "Who’s driving?" [🚗 Rides] with a quiet Remind Anjo, the board, his 🔑🔍 row, then the key (🏠 Hosting, 44px); a long press on Remind says "Remind Anjo" and does nothing; reminding Anjo, the one unbooked traveler, is 1 tap: her own link, no key, nothing written; the host\'s face in the key opens their sheet', q);
+      'PIA-156 + PIA-169 the owner\'s "P town" on his phone, real taps through the real Worker: the dates, the path (Anjo at Book, Ashwin at Go; spoken stop by stop), the card "Who’s driving?" [🚗 Rides] with a quiet Remind Anjo, the board, then the key (🏠 Hosting, 44px); a long press on Remind says "Remind Anjo" and does nothing; reminding Anjo, the one unbooked traveler, is 1 tap: her own link, no key, nothing written; the host\'s face in the key opens their sheet', q);
     check(eq(q.guest.marked, ['I booked', 'Rides', 'Hosting']) && q.guest.rem === 0 && q.guest.card.k === 'book' && q.guest.path === 'ask✓: lock✓: book*:anjo-t3 go:ashwin-t2' && q.guest.tk === '☐ I booked|false' && q.guest.w.length <= SCREEN_MAX &&
       eq(q.busy.marked, ['Hosting']) && q.busy.card.k === 'answer' && /Are you hosting\?$/.test(q.busy.card.say) && eq(q.busy.card.acts.map((a) => a.split(':')[0]), ['answer', 'answer', 'answer']) && eq(q.busy.rows, ['Hosting: Mom & Dad']) && q.busy.w.length <= SCREEN_MAX,
       'PIA-156 + PIA-169 Anjo\'s phone shows the same path and her own card ([✈ Book ↗ | ☐ I booked], no Remind for a guest); an organizer who has not said whether they host is asked that alone, before 🔒 Lock dates', { guest: q.guest, busy: q.busy });
@@ -3719,6 +3741,54 @@ async function main() {
     await k.ctx.close(); await ctx.close();
   });
   const ktype = (page, t) => page.keyboard.type(t, { delay: 0 });
+  defSection('serp', 'PIA-171 the watchlist with real taps through the real Worker: a check on two days leaves the group\'s total in the trip; a guest sees it with its age, change and line, watches their own flight on Google, and never searches', async () => {
+    const SERP = fx('serp-flights.json'), offline = globalThis.fetch, serp = []; let price = 230;
+    globalThis.fetch = async (u) => {
+      const sU = String(u);
+      if (/^https:\/\/serpapi\.com\/account\.json\?/.test(sU)) return new Response(JSON.stringify({ plan_searches_left: 900, total_searches_left: 900, this_month_usage: 41, searches_per_month: 1000 }), { status: 200 });
+      if (/^https:\/\/serpapi\.com\/search\.json\?/.test(sU)) { serp.push(sU); const j = JSON.parse(JSON.stringify(SERP)); j.best_flights.concat(j.other_flights).forEach((o) => { o.price = price; }); return new Response(JSON.stringify(j), { status: 200 }); }
+      throw new Error('test-words: no network for ' + sU);
+    };
+    try {
+      const until = async (f) => { for (const end = performance.now() + 30000; performance.now() < end;) { if (await f()) return true; await new Promise((r) => setTimeout(r, 25)); } return false; };
+      const mine = { pialax_watchlist_v2: listRec([A, B]), pialax_idea_keys_v1: keyRec([A]), pialax_idea_me_v1: { [A]: 'ashwin-p8' }, pialax_ui_v1: { v1read: 1 } }, q = {};
+      const org = await phone('organizer', { worker: true, paid: true, ls: Object.assign({}, mine, { pialax_proxy_token: TOKEN }), url: '?idea=' + A });
+      const map = org.net.kv.map, notes = () => JSON.parse(map.get('idea:' + A)).idea.notes, checks = () => ((/💲\w+:(\S+)/u.exec(notes()) || [])[1] || '').split(',').filter(Boolean);
+      const search = async (n) => { await org.page.click('#screen .pricerow'); await settle(org.page, 150); await org.page.waitForSelector('#sheet [data-act="search"]:not([aria-busy="true"])', { timeout: 30000 }); await org.page.click('#sheet [data-act="search"]'); await until(() => checks().length === n); };
+      await search(1); await org.page.waitForSelector('#sheet [data-act="watch"]', { timeout: 30000 }).catch(() => {});
+      await measurePopup(org.page, 'PIA-171 › P-total once everyone is priced (Watch fares)'); q.n1 = checks();
+      // two days later: the Worker's cache is a day old, the fares fell; one more check
+      price = 200; [...map.keys()].filter((k) => k.indexOf('idea:') !== 0).forEach((k) => map.delete(k));
+      await closeSheet(org.page); await org.page.clock.setFixedTime(new Date(Date.parse(NOW_ISO) + 2 * 864e5)); await org.page.reload(); await settle(org.page, 400);
+      await search(2); q.n2 = checks(); await closeSheet(org.page); await measureScreen(org.page, 'PIA-171 › the organizer\'s trip page, checked today');
+      const paid0 = org.net.paid.filter((x) => x.path === '/search').length;
+      // Anjo's phone, on the same Worker data, no key and no token
+      const g = await phone('guest', { worker: true, ls: { pialax_watchlist_v2: listRec([A, B]), pialax_idea_me_v1: { [A]: 'anjo-z5' }, pialax_ui_v1: { v1read: 1 } } }), p = g.page;
+      map.forEach((v, k) => g.net.kv.map.set(k, v)); { const d = JSON.parse(map.get('idea:' + A)); d.responses['anjo-z5'] = { member: 'anjo-z5', status: 'in', origin: 'LGA', available_from: '', available_to: '', note: '', arrive_at: '', leave_from: '', updated_at: NOW_ISO }; g.net.kv.map.set('idea:' + A, JSON.stringify(d)); }   // (she is In)
+      await p.clock.setFixedTime(new Date(Date.parse(NOW_ISO) + 3 * 864e5)); await p.reload(); await settle(p, 500);
+      q.card = await p.evaluate((id) => { const c = document.querySelector('#screen [data-trip="' + id + '"]').closest('.card'); return { st: c.querySelector('.cst').textContent, tot: c.querySelector('.totb').textContent.replace(/\s+/g, ' ').trim(), aria: c.querySelector('.totb').getAttribute('aria-label') }; }, A);
+      await measureScreen(p, 'PIA-171 › a guest\'s Watchlist, a shared total'); await keyCheck(p, 'PIA-171 › a guest\'s Watchlist'); await labelCheck(p, 'PIA-171 › a guest\'s Watchlist', 'watch-list', 'screen');
+      await p.click('#screen .card .totb'); await settle(p, 150); q.fromCard = await popupId(p); await closeSheet(p);
+      await openCard(p, A); await settle(p, 250); q.row = await p.$eval('#screen .pricerow', (e) => ({ t: e.textContent.replace(/\s+/g, ' ').trim(), aria: e.getAttribute('aria-label'), line: e.querySelectorAll('.spark path').length }));
+      await measureScreen(p, 'PIA-171 › a guest\'s trip page, a shared total'); await keyCheck(p, 'PIA-171 › a guest\'s trip page'); await freeze23(p, 'a guest\'s trip page with the shared total');
+      let taps = 0; if (await fingerTap(p, '#screen .pricerow')) taps++; await settle(p, 200);
+      q.watch = { pop: await popupId(p), w: await measurePopup(p, 'PIA-171 › P-watch (two checks, my own search)'), list: await p.$$eval('#sheet .checks li', (es) => es.map((e) => e.textContent.trim())), href: await p.$eval('#sheet a.pri', (e) => e.href).catch(() => ''), taps };
+      await labelCheck(p, 'PIA-171 › P-watch', 'watch', 'sheet'); const kw = await sheetKey(p, 'PIA-171 › P-watch'); q.watch.key = ['total', 'checked', 'trend'].filter((k) => !kw.has(k)); await closeSheet(p);
+      // the dates move: the total belongs to the old ones, so the row is 🔔 Watch fares and the card has no price
+      { const d = JSON.parse(g.net.kv.map.get('idea:' + A)); d.idea.dates.return = '2026-11-10'; g.net.kv.map.set('idea:' + A, JSON.stringify(d)); } await p.reload(); await settle(p, 500);
+      q.moved = await p.$eval('#screen .pricerow', (e) => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => ''); await measureScreen(p, 'PIA-171 › a guest\'s trip page, no total (Watch fares)');
+      await p.click('#screen .pricerow'); await settle(p, 150); q.bare = await measurePopup(p, 'PIA-171 › P-watch (no total yet)'); await closeSheet(p);
+      q.guestPaid = g.net.paid.length; q.guestPosts = g.net.posts; q.orgPaid = paid0;
+      const tot = q.n2.map((x) => +x.split('@')[0]);
+      check(q.n1.length === 1 && q.n2.length === 2 && q.n2[1] === q.n1[0] && tot[0] < tot[1] && q.orgPaid === serp.length && !/anjo|ashwin|mom/i.test((/💲\S+/u.exec(notes()) || [''])[0]),
+        'PIA-171 the organizer\'s two checks, two days apart, leave two totals and their days in the trip (no names), the newest first', { n1: q.n1, n2: q.n2, paid: q.orgPaid, serp: serp.length });
+      check(q.card.tot === '$' + tot[0].toLocaleString('en-US') + '▼$' + (tot[1] - tot[0]) + '· 1d' && /checked yesterday$/.test(q.card.aria) && q.card.st.length > 3 && q.fromCard === 'P-watch' && q.row.t === q.card.tot && q.row.line === 1,
+        'PIA-171 a guest reads the total, its change and its age on the card (with the trip\'s one status line) and on the trip page (with the line of checks); no tap needed', { card: q.card, row: q.row });
+      check(q.watch.pop === 'P-watch' && q.watch.taps === 1 && q.watch.list.length === 2 && q.watch.w.length <= POPUP_MAX && /^https:\/\/www\.google\.com\/travel\/flights/.test(q.watch.href) && !q.watch.key.length && /Watch fares$/.test(q.moved) && q.bare.join(' ') === 'Google can email you price changes. Turn on “Track prices” there. Watch fares' && q.guestPaid === 0 && q.guestPosts === 0,
+        'PIA-171 one more tap (P-watch) shows each check and the way to their own flight on Google, where Track prices is; with other dates the old total is gone; the guest\'s phone never searched and never wrote', q);
+      await org.ctx.close(); await g.ctx.close();
+    } finally { globalThis.fetch = offline; }
+  });
   defSection('b', 'PIA-157 rides with real taps through the real Worker: Mom & Dad claim a run in 2 taps (from the link and from the list), the organizer\'s ask, cover, remind and ✓, 🚌 / 🚙 in 2, ↩ in 1; PIA-159: Anjo\'s Midway times in 6, Ashwin\'s 3:47 PM in 3, the airport-only fix in 4; every state ≤14 + 5 and P-rides ≤20, unmarked', async () => {
   {
     const q = {}, momNote = (net, id) => (JSON.parse(net.kv.map.get('idea:' + id)).responses['momdad-t1'] || {}).note || '';
@@ -4046,6 +4116,7 @@ async function main() {
   // PIA-170: every line of the guide was seen by the walk but the two that need an answered trip (Lock dates, I booked: test-app and the
   // guided job), and no phone that already holds a trip, a key or a token ever showed one of the organizer's
   check(Object.keys(coachSeen).length >= 4 && Object.keys(coachSeen).every((t) => COACH_OK.indexOf(t) >= 0), 'PIA-170 the guide\'s lines are at most ' + COACH_MAX + ' words, one at a time, on first-trip phones only: ' + Object.keys(coachSeen).join(' · '), coachSeen);
+  check(worst.stat.n > 0 && worst.stat.n <= STAT_MAX && statCards > 20, 'PIA-171 the most status words on one Watchlist card: ' + worst.stat.n + ' of ' + STAT_MAX + ' (' + worst.stat.words + '), on ' + statCards + ' cards measured');
   check(worst.step.n > 0 && worst.step.n <= STEP_MAX && stepScreens > 0, 'PIA-169 the most step words on one screen: ' + worst.step.n + ' of ' + STEP_MAX + ' (' + worst.step.label + ': ' + worst.step.words + '), on ' + stepScreens + ' trip pages, each inside the path and its card');
   check(worst.marked.n <= LBL3_MAX && markedScreens > 0, 'PIA-154 the most marked label words on one screen: ' + worst.marked.n + ' (' + worst.marked.label + ': ' + worst.marked.words + '), on ' + markedScreens + ' screens with any; each one from the list (' + LBL3_OK.join(', ') + ')');
   check(freezeLog.length >= 10 && freezeLog.every((f) => f.ok),
@@ -4065,11 +4136,11 @@ async function main() {
     const lblKey = (k) => { const m = /^(popup \S+ @\d+) .* › P-label "([^"]*)"(?: #\d+)?$/.exec(k); return m ? m[1] + '|' + m[2] : null; };
     const byLbl = {}; Object.keys(census).forEach((k) => { const l = lblKey(k); if (l && !byLbl[l]) byLbl[l] = k; });
     const at = (k) => (census[k] ? k : lblKey(k) && byLbl[lblKey(k)] ? byLbl[lblKey(k)] : null);
-    const seen = keys.filter((k) => at(k)), moved = seen.filter((k) => at(k) !== k), diff = seen.filter((k) => !(same(census[at(k)].w, fx[k].w) && same(census[at(k)].m, fx[k].m) && same(census[at(k)].s || [], fx[k].s || [])));
+    const seen = keys.filter((k) => at(k)), moved = seen.filter((k) => at(k) !== k), diff = seen.filter((k) => !(same(census[at(k)].w, fx[k].w) && same(census[at(k)].m, fx[k].m) && same(census[at(k)].s || [], fx[k].s || []) && same(census[at(k)].t || [], fx[k].t || [])));
     // (every recorded state must be measured again: one the walk no longer reaches is named in the detail and fails the check)
     check(keys.length >= 100 && seen.length === keys.length && !diff.length,
       'PIA-160 the words census: ' + seen.length + ' of the ' + keys.length + ' screens and popups recorded at #159 measured again (' + moved.length + ' long-press labels on another screen of the same phone), each with the same ordinary and marked words (as a multiset: polish moves no word)',
-      diff.slice(0, 12).map((k) => k + ': ' + fx[k].w.concat(fx[k].m, fx[k].s || []).join(' ') + ' → ' + census[at(k)].w.concat(census[at(k)].m, census[at(k)].s || []).join(' ')).concat(diff.length > 12 ? ['… ' + (diff.length - 12) + ' more'] : [], keys.filter((k) => !at(k)).slice(0, 8).map((k) => 'not measured: ' + k)));
+      diff.slice(0, 12).map((k) => k + ': ' + fx[k].w.concat(fx[k].m, fx[k].s || [], fx[k].t || []).join(' ') + ' → ' + census[at(k)].w.concat(census[at(k)].m, census[at(k)].s || [], census[at(k)].t || []).join(' ')).concat(diff.length > 12 ? ['… ' + (diff.length - 12) + ' more'] : [], keys.filter((k) => !at(k)).slice(0, 8).map((k) => 'not measured: ' + k)));
   }
   await browser.close();
   return failCount ? 1 : 0;

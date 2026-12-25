@@ -374,20 +374,64 @@ function noteMark(s) {
   return null;
 }
 function parseNotes(notes) {
-  var s = typeof notes === 'string' ? notes : '', pin = '', nights = null, m;
+  var s = typeof notes === 'string' ? notes : '', pin = '', nights = null, fare = null, m;
   for (;;) {
     if ((m = /^📌(\d{4}-\d{2}-\d{2})(?: |$)/u.exec(s)) && isIso(m[1])) { pin = m[1]; s = s.slice(m[0].length); continue; }
     if ((m = /^🌙(\d{1,3})(?: |$)/u.exec(s)) && +m[1] > 0) { nights = +m[1]; s = s.slice(m[0].length); continue; }
+    if (!fare && (m = FARE_MARK_RE.exec(s)) && (fare = readFareMark(m[1], m[2]))) { s = s.slice(m[0].length); continue; }
     break;
   }
-  return { pin: pin, nights: nights, caption: s };
+  return { pin: pin, nights: nights, caption: s, fare: fare };
 }
-function buildNotes(pin, nights, caption) {
-  var parts = [];
+/* PIA-171: 💲<plan>:<total>@<yymmdd>,… after 📌 and 🌙: the group's real total at the organizer's last checks, newest first, one a day.
+   <plan> (fareSig) is what was priced: the place, and each traveler's days, airports and headcount, so a total is never shown for
+   another plan. Totals only: no name, flight or token. An older build reads it as the start of the caption and sends it back
+   byte for byte. */
+var FARE_MARK_RE = /^💲([0-9a-z]{1,8}):(\d{1,6}@\d{6}(?:,\d{1,6}@\d{6}){0,5})(?: |$)/u, FARE_CHECKS = 6;
+function readFareMark(k, list) {
+  var h = list.split(',').map(function (x) { var q = x.split('@'), d = '20' + q[1].slice(0, 2) + '-' + q[1].slice(2, 4) + '-' + q[1].slice(4); return { t: +q[0], d: d }; });
+  for (var i = 0; i < h.length; i++) if (!isIso(h[i].d) || !(h[i].t > 0) || (i && h[i].d >= h[i - 1].d)) return null;
+  return { k: k, h: h };
+}
+function fareMark(f) { return '💲' + f.k + ':' + f.h.map(function (x) { return x.t + '@' + x.d.slice(2).replace(/-/g, ''); }).join(','); }
+/* one more check {k, t, d}: the day's latest total, before the earlier ones of the same plan; another plan starts over */
+function addFare(old, add) {
+  var t = add && Math.round(+add.t); if (!add || !/^[0-9a-z]{1,8}$/.test(add.k) || !(t > 0 && t < 1e6) || !isIso(add.d)) return old || null;
+  var h = old && old.k === add.k ? old.h : [];
+  if (h[0] && h[0].d > add.d) return old;
+  return { k: add.k, h: [{ t: t, d: add.d }].concat(h.filter(function (x) { return x.d < add.d; })).slice(0, FARE_CHECKS) };
+}
+/* the notes as they are stored. The caption wins: a fare that does not fit loses its oldest checks, then goes whole (never clipped) */
+function buildNotes(pin, nights, caption, fare) {
+  var parts = [], cap = caption && String(caption).trim() ? String(caption).trim() : '';
   if (pin && isIso(pin)) parts.push('📌' + pin);
   if (nights && +nights > 0) parts.push('🌙' + Math.round(+nights));
-  if (caption && String(caption).trim()) parts.push(String(caption).trim());
-  return clip(parts.join(' '), TEXT_MAX.notes);
+  for (var h = fare && fare.h ? fare.h.slice() : []; h.length; h.pop()) {
+    var all = parts.concat(fareMark({ k: fare.k, h: h }), cap || []).join(' ');
+    if (all.length <= TEXT_MAX.notes) return all;
+  }
+  return clip(parts.concat(cap || []).join(' '), TEXT_MAX.notes);
+}
+/* what a group total is a price of: the place, and each traveler's own days, airports and headcount (never who has answered or booked) */
+function fareSig(model) {
+  return fnv1a([model.dest].concat(model.travelers.map(function (x) { return [x.code, x.d1, x.d2, x.origin, x.A, x.H, x.headcount].join('/'); }).sort()).join('|')).toString(36);
+}
+/* the group's shared total for the plan as it stands: {t, d, age in days, delta since the check before (null with none), h}; null
+   once the place, the days or the people have changed since it was checked */
+function sharedFare(f, model, today) {
+  if (!f || !model.travelers.length || f.k !== fareSig(model)) return null;
+  var a = f.h[0], b = f.h[1];
+  return { t: a.t, d: a.d, age: Math.max(0, diffD(a.d, today)), delta: b ? a.t - b.t : null, h: f.h };
+}
+/* what the organizer's phone may share after a check (a delta's fare, less its day): every unbooked leg has a fare under a day old
+   and every booked one a real fare; someone who needs no flight costs nothing; else null. at: when its oldest fresh fare was fetched */
+function fareToShare(model, now) {
+  var p = model.price; if (!model.org || !model.prices || model.legacy || model.closed || !p || p.total == null) return null;
+  var n = 0, ok = model.travelers.every(function (x) {
+    var L = p.per[x.code] ? p.per[x.code].legs : []; if (!L.length) return x.why === 'local';
+    n += L.length; return L.every(function (l) { return l.p != null && (x.booked || l.st === 'fresh'); });
+  });
+  return ok && n ? { k: fareSig(model), t: Math.round(p.total), at: now - p.oldest } : null;
 }
 var LEGACY_PROXY_RE = /\s*\(entered by [^()]*\)\s*$/;
 /* → {called, arr, dep, claims [{code, kind, ap, day 'MMDD'}], bus, rent, pet ('' | 'a' | 'd' | 'ad'), dish [], arrAp, depAp (PIA-159: the raw
@@ -767,6 +811,7 @@ function tripModel(doc, ctx) {
     planHash: plan ? plan.s + '|' + plan.e : (win ? 'w' + win.s + '|' + win.e : '')
   };
   model.price = prices ? priceTrip(model, ctx.fares || {}, now) : null;
+  model.fare = sharedFare(N.fare, model, today);   // PIA-171: on every phone
   model.best = bestWindow(model, today);
   model.range = boardRange(model);
   return model;
@@ -1966,7 +2011,7 @@ function bookedRequests(doc, code, booked, opts) {
   out.push({ method: 'POST', path: reqPath('/idea/booked', doc.id), body: { member: code, booked: !!booked } });
   return out;
 }
-var IDEA_DELTA_KEYS = ['title', 'destination', 'dates', 'pin', 'nights', 'caption', 'members'];
+var IDEA_DELTA_KEYS = ['title', 'destination', 'dates', 'pin', 'nights', 'caption', 'members', 'fare'];   // (fare, PIA-171: one more check {k, t, d})
 /* the next idea: a fresh record's idea plus a delta, with recommendation:null. Member codes, labels and every
    part of the notes the delta does not touch are kept. */
 function nextIdea(fresh, delta, rand) {
@@ -1985,7 +2030,7 @@ function nextIdea(fresh, delta, rand) {
   return {
     title: hasOwn(delta, 'title') ? clip(delta.title, TEXT_MAX.title) : clip(I.title, TEXT_MAX.title),
     destination: destination, dates: dates, members: members,
-    notes: buildNotes(hasOwn(delta, 'pin') ? delta.pin : N.pin, hasOwn(delta, 'nights') ? delta.nights : N.nights, hasOwn(delta, 'caption') ? delta.caption : N.caption),
+    notes: buildNotes(hasOwn(delta, 'pin') ? delta.pin : N.pin, hasOwn(delta, 'nights') ? delta.nights : N.nights, hasOwn(delta, 'caption') ? delta.caption : N.caption, hasOwn(delta, 'fare') ? addFare(N.fare, delta.fare) : N.fare),
     recommendation: null
   };
 }
@@ -3505,7 +3550,7 @@ if (typeof module !== 'undefined' && module.exports) {
     fnv1a: fnv1a, clip: clip, splitLabel: splitLabel, normName: normName, isMeLabel: isMeLabel, shortName: shortName, oneWord: oneWord, slugOf: slugOf,
     hashedFace: hashedFace, colorOf: colorOf, memberLabel: memberLabel, titleOf: titleOf,
     normIata: normIata, isIata: isIata, airportInfo: airportInfo, hubPair: hubPair, altOf: altOf, metroOf: metroOf, localSet: localSet, originSet: originSet,
-    parseNotes: parseNotes, buildNotes: buildNotes, parseRespNote: parseRespNote, buildRespNote: buildRespNote,
+    parseNotes: parseNotes, buildNotes: buildNotes, addFare: addFare, fareSig: fareSig, fareToShare: fareToShare, parseRespNote: parseRespNote, buildRespNote: buildRespNote,
     gfTfs: gfTfs, gfSearchUrl: gfSearchUrl, gfDecode: gfDecode, legPlan: legPlan, fareKey: fareKey, legKeys: legKeys, fareState: fareState, legTotal: legTotal,
     legWhy: legWhy, docDest: docDest, docPlan: docPlan, docLegacy: docLegacy, memberOf: memberOf, personDatesIn: personDatesIn,
     tripModel: tripModel, priceRows: priceRows, priceTrip: priceTrip, hostDay: hostDay, presentOn: presentOn, dotsOn: dotsOn, bestWindow: bestWindow, boardRange: boardRange,

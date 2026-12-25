@@ -52,6 +52,8 @@ No framework, package.json or build step. GitHub Pages serves
 - **D4:** real fares only, explicit organizer search, shown cost before spending.
   At most 4 searches per tap and 8 per visit. Daily locks lift next UTC day;
   monthly locks follow their reset. Cached HITs preserve age and spend nothing.
+  Amended by PIA-171 (the owner's choice): the group's real total may be shared, always
+  with its age; searching stays the organizer's, and no guest path calls `/search`.
 - **D5:** the same app and behaviors serve phone and centered desktop.
 
 `familyForDate` uses JAX before 2026-09-01, then LGA with JFK in its alternate
@@ -80,6 +82,15 @@ its days, never over days someone picked. Create's airport fields take a city
 (`destT`, `apT`), never dropped. `pialax_ui_v1.coach` is the guide's next line (who,
 dates, share, lock, book, then `done`), started only on a phone with no trip, no edit
 key and no token, so the family's phones never have it.
+
+The Watchlist's price (PIA-171) lives in `idea.notes` after 📌 and 🌙:
+`💲<plan>:<total>@<yymmdd>,…`, newest first, one a day, at most 6. `<plan>` is `fareSig`
+(place, each traveler's days, airports and headcount); a total of another plan is never
+shown. Only `shareFare` writes it, after the organizer's own 🔍, when `fareToShare` says
+every unbooked leg is fresh and real; every caption edit goes through `buildNotes`, which
+keeps it. The caption wins the 500 characters: oldest checks go first, then the marker,
+never clipped. Totals only: no names, flights or token. PIALAX links to the traveler's own
+Google Flights search and never claims a fare is tracked.
 
 The trip page has one call to action (PIA-169): the model's `tripPath` (Ask → Lock →
 Book → Go, travelers standing at the stop they still have to do; hosts and Out stand
@@ -112,7 +123,9 @@ Track, Lands, Leaves; Tue, Wed, Thu on Calendar only; Hosting in the trip page's
 rows only; Rides in the trip page's key rows and card only), plus, on the trip page
 alone, at most 12 step words (`data-step`, PIA-169: the path's Ask Lock Book Go and its
 next-step card). A first trip's guide line (`data-coach`, PIA-170) is counted apart, one
-at a time and at most 6 words, Skip among them, on a screen or a popup. Popups at most 20
+at a time and at most 6 words, Skip among them, on a screen or a popup. A Watchlist card's
+status line and its price's age (`data-stat`, PIA-171) are counted apart, at most 6 a card,
+on that list's cards only. Popups at most 20
 and mark none. ✈ alone means booked. Count visible
 whitespace-separated tokens with a Unicode letter, including names, airport
 codes, labels, placeholders, typed values and a time's AM / PM. Trip names and the pet travel and at-home reference folds marked `data-free`,
@@ -145,7 +158,9 @@ Calendar), 48 states re-baselined at #166; PIA-167 added "Next" on ▶ (steps 1 
 and "Dates" / "Flexible" on step 3's modes, 241 states re-baselined at #167; PIA-169
 added the path and its card, 151 states re-baselined and 5 that no longer exist dropped;
 PIA-170 added the first screen's question and tiles, "City" for "Airport" and "Your name",
-45 states re-baselined, and 4 long-press labels now behind the face button dropped.
+45 states re-baselined, and 4 long-press labels now behind the face button dropped;
+PIA-171 added "Watchlist" for "Ideas", a card's status line, a price's age and "Watch
+fares", 165 states re-baselined, and the "Add token" label dropped.
 
 Preserve strict CSP, exact d3/topojson paths and their frozen SRI hashes, exact
 world-atlas@2.0.2 URL and runtime SHA-256, no external fonts/styles/images, and

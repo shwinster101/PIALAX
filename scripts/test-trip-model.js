@@ -730,6 +730,45 @@ function makeServer(worker) {
     'holidays: Memorial Day (last Monday of May), Labor Day (first Monday of September), Thanksgiving (4th Thursday of November)');
   check(eq(M.nextHolidays(TODAY, 3).map((h) => h.g + h.d), ['🦃2026-11-26', '🎄2026-12-25', '🎉2027-01-01']) && M.holidayOn('2026-11-26').g === '🦃' && M.holidayOn('2026-11-27') === null,
     'after 10/17 the next holidays are 🦃 11/26, 🎄 12/25 and 🎉 1/1');
+  // PIA-171: the group's real total in the trip's own notes: 💲<plan>:<total>@<yymmdd>,… after 📌 and 🌙
+  {
+    const F = { k: 'a1b2c3', h: [{ t: 1240, d: '2026-12-25' }, { t: 1300, d: '2026-12-23' }] }, n = M.buildNotes('2027-01-01', 4, 'Bring coats', F), P = M.parseNotes(n);
+    // build #168's reader and writer, as they were: the marker is caption text to them, and goes back byte for byte
+    const old = (t) => { let s = t, pin = '', nights = null, m; for (;;) { if ((m = /^📌(\d{4}-\d{2}-\d{2})(?: |$)/u.exec(s))) { pin = m[1]; s = s.slice(m[0].length); continue; } if ((m = /^🌙(\d{1,3})(?: |$)/u.exec(s)) && +m[1] > 0) { nights = +m[1]; s = s.slice(m[0].length); continue; } break; } return { pin, nights, caption: s }; };
+    const oldBuild = (o) => [o.pin ? '📌' + o.pin : '', o.nights ? '🌙' + o.nights : '', o.caption.trim()].filter(Boolean).join(' '), o = old(n);
+    check(n === '📌2027-01-01 🌙4 💲a1b2c3:1240@261225,1300@261223 Bring coats' && eq(P, { pin: '2027-01-01', nights: 4, caption: 'Bring coats', fare: F }) && oldBuild(o) === n && oldBuild(Object.assign(o, { pin: '2027-01-02' })) === n.replace('01-01', '01-02'),
+      'PIA-171 the total sits after 📌 and 🌙 and before the caption, reads back whole, and an older build keeps it byte for byte (as text) when it edits the trip', { n, P });
+    const odd = ['💲', '💲a:0@261225', '💲a:12@261340', '💲a:12@261223,13@261225', '💲a:12@261225,13@261225', '💲A!:12@261225', '💲a:1,240@261225', 'Taxi 💲a:12@261225'];
+    check(odd.every((t) => eq(M.parseNotes(t), { pin: '', nights: null, caption: t, fare: null })), 'PIA-171 anything else is caption text, untouched: no total, a day that does not exist, checks out of order, a marker after the caption', odd.map(M.parseNotes));
+    const long = 'x'.repeat(476), full = { k: 'a1b2c3', h: [6, 5, 4, 3, 2, 1].map((d) => ({ t: 1000 + d, d: '2026-12-0' + d })) }, mid = M.buildNotes('', null, 'y'.repeat(440), full);
+    check(M.buildNotes('2027-01-01', null, long, full) === '📌2027-01-01 ' + long && M.parseNotes(mid).caption === 'y'.repeat(440) && M.parseNotes(mid).fare.h.length === 4 && mid.length <= 500 && M.buildNotes('', null, 'z'.repeat(600), full) === 'z'.repeat(500),
+      'PIA-171 the caption wins: with little room the oldest checks go first, then the whole total; the caption is never cut for it', { mid: mid.length });
+    const a1 = M.addFare(null, { k: 'k1', t: 900.4, d: '2026-12-01' }), a2 = M.addFare(a1, { k: 'k1', t: 850, d: '2026-12-01' }), a3 = M.addFare(a2, { k: 'k1', t: 800, d: '2026-12-03' }), a4 = M.addFare(a3, { k: 'k2', t: 700, d: '2026-12-04' });
+    let a9 = null; for (let d = 1; d <= 9; d++) a9 = M.addFare(a9, { k: 'k1', t: 100 + d, d: '2026-12-0' + d });
+    check(eq(a1.h, [{ t: 900, d: '2026-12-01' }]) && eq(a2.h, [{ t: 850, d: '2026-12-01' }]) && eq(a3.h.map((x) => x.t), [800, 850]) && eq(a4, { k: 'k2', h: [{ t: 700, d: '2026-12-04' }] }) && a9.h.length === 6 && a9.h[0].t === 109 && M.addFare(a3, { k: 'k1', t: 1, d: '2026-12-02' }) === a3 && M.addFare(a3, { k: 'k1', t: 0, d: '2026-12-05' }) === a3 && M.addFare(null, { k: 'k1', t: 5, d: 'soon' }) === null,
+      'PIA-171 one total a day (the latest), the last 6, another plan starts over; an older or impossible check changes nothing', { a2, a3, a4, n: a9.h.length });
+    // the plan it is a price of: place, days, airports and headcounts; not answers, bookings, names or the caption
+    const D = (f) => { const d = { id: 'fareTrip00000000000001', idea: { title: '🎉 New Year', destination: { airport: 'MIA', city: 'Miami' }, dates: { departure: '2026-12-30', return: '2027-01-03' }, members: [{ code: 'ash-1', label: '🦊 Ash', airport: 'LAX', headcount: 1 }, { code: 'mom-2', label: '🐻 Mom & Dad', airport: 'PIA', headcount: 2 }], notes: '' }, responses: {}, decision: { stage: 'proposed' } }; if (f) f(d); return d; };
+    const org = { today: '2026-12-25', now: Date.parse('2026-12-25T18:00:00Z'), hasEditKey: true, hasToken: true, me: 'ash-1' }, mk = (f, c) => M.tripModel(D(f), Object.assign({}, org, c)), k0 = M.fareSig(mk());
+    const same = [(d) => { d.idea.notes = 'x'; d.idea.title = 'y'; }, (d) => { d.responses['ash-1'] = { status: 'in' }; }, (d) => { d.responses['ash-1'] = { status: 'in', booked: true }; }, (d) => { d.idea.members.reverse(); }, (d) => { d.decision = { stage: 'chosen', chosen: { airport: 'MIA', city: 'Miami', departure: '2026-12-30', return: '2027-01-03' } }; }];
+    const other = [(d) => { d.idea.dates.return = '2027-01-04'; }, (d) => { d.idea.destination = { airport: 'FLL', city: 'Fort Lauderdale' }; }, (d) => { d.idea.members[1].headcount = 1; }, (d) => { d.idea.members[1].airport = 'ORD'; }, (d) => { d.idea.members.pop(); }, (d) => { d.responses['mom-2'] = { status: 'out' }; }, (d) => { d.responses['ash-1'] = { status: 'in', available_from: '2026-12-31', available_to: '2027-01-03' }; }];
+    check(same.every((f) => M.fareSig(mk(f)) === k0) && other.every((f) => M.fareSig(mk(f)) !== k0) && M.fareSig(mk(null, { hasToken: false, hasEditKey: false, me: 'mom-2', multiAirport: true })) === k0,
+      'PIA-171 the plan a total is for is the place, the days, the airports and the headcount, the same on every phone: an answer, a booking, a name or 🔒 keeps it, anything that changes a flight drops it', { same: same.map((f) => M.fareSig(mk(f)) === k0), other: other.map((f) => M.fareSig(mk(f)) !== k0) });
+    const put = (f) => mk((d) => { d.idea.notes = '💲' + k0 + ':1240@261223,1300@261220 hi'; if (f) f(d); }, { hasToken: false, hasEditKey: false }), g = put();
+    check(eq(g.fare, { t: 1240, d: '2026-12-23', age: 2, delta: -60, h: [{ t: 1240, d: '2026-12-23' }, { t: 1300, d: '2026-12-20' }] }) && g.price === null && g.prices === false && g.caption === 'hi' && other.every((f) => put(f).fare === null),
+      'PIA-171 every phone reads the total, its age and its change with no key and no token; once the place, the days or the people change it is not shown', g.fare);
+    // what may be shared: every unbooked leg fresh and real
+    const keys = mk().travelers.map((x) => x.keys.map((k) => k.key)), fares = (o) => { const r = {}; keys.forEach((K, i) => K.forEach((k) => { r[k] = Object.assign({ p: 300 * (i + 1), f: org.now - 36e5 * (i + 1) }, o && o[i]); })); return r; }, share = (o, f, c) => { const m = mk(f, Object.assign({ fares: fares(o) }, c)); return M.fareToShare(m, org.now); };
+    const booked = (d) => { d.responses['ash-1'] = { status: 'in', booked: true }; }, old30 = { f: org.now - 30 * 36e5 };
+    check(eq(share(), { k: k0, t: 900, at: org.now - 2 * 36e5 }) && share({ 0: old30 }) === null && share({ 1: { p: null, none: true } }) === null && share({ 0: old30 }, booked).t === 900 && share({ 0: { p: null } }, booked) === null && share(null, null, { hasToken: false }) === null && share(null, null, { hasEditKey: false }) === null &&
+      share(null, (d) => { d.decision = { stage: 'dropped' }; }) === null,
+      'PIA-171 the token phone shares a total only when every unbooked leg has a fare under a day old and every booked one a real fare, dated by its oldest', { all: share(), stale: share({ 0: old30 }) });
+    // the organizer edit that carries it: the rest of the trip as it stands, and nothing else moves
+    const doc = D((d) => { d.idea.notes = '📌2027-01-01 Bring coats'; }), up = M.organizerEdit(doc, KEY, { fare: { k: k0, t: 900, d: '2026-12-25' } });
+    check(up && up.length === 1 && /\/idea\/update/.test(up[0].path) && up[0].body.idea.notes === '📌2027-01-01 💲' + k0 + ':900@261225 Bring coats' && !up[0].body.decision && eq(up[0].body.idea.members, doc.idea.members) && eq(up[0].body.idea.dates.departure, '2026-12-30') &&
+      M.parseNotes(M.organizerEdit(Object.assign({}, doc, { idea: up[0].body.idea }), KEY, { caption: 'Sunscreen' })[0].body.idea.notes).fare.h[0].t === 900,
+      'PIA-171 the check is one organizer edit of the trip\'s notes alone, and a later caption edit keeps it', up && up[0] && up[0].body.idea.notes);
+  }
   // PIA-170: the holiday a trip's name says, and its days off (never before today)
   const named = (t, d) => { const h = M.holidayNamed(t, d); return h ? h.g + h.d : null; }, D25 = '2026-12-25';
   const said = [['New Years in Miami', D25, '🎉2027-01-01'], ['New Year’s', D25, '🎉2027-01-01'], ['NYE Vegas', D25, '🎉2027-01-01'], ['New Year 2028 cruise', D25, '🎉2028-01-01'],

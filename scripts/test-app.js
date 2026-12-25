@@ -61,7 +61,7 @@ const EXPECT = ['S', 'DOCS', 'STAT', 'FAIL', 'PEND', 'WSEQ', 'KEYBAD', 'ST', 're
   'ACTS', 'renderIdeas', 'renderTabbar', 'renderSelected', 'activeItems', 'shelfItems', 'tripsBadge', 'unsharedIds', 'shareModels', 'sharedWl', 'recordShared', 'saveState',
   'SAVED_NEW', 'freshCodes', 'myFace', 'dirBase', 'shareBase', 'seenFor', 'readFares', 'listAdd', 'uiSet',
   // PIA-136
-  'uiRead', 'openCreate', 'presetChips', 'cityMatches', 'onTyped', 'keptDraft', 'requestDraft', 'whoMode', 'whoWords', 'profileLabel', 'renderTrip', 'popupName', 'openTrip', 'renderSheet', 'meFor',
+  'uiRead', 'openCreate', 'presetChips', 'shareFare', 'cityMatches', 'onTyped', 'keptDraft', 'requestDraft', 'whoMode', 'whoWords', 'profileLabel', 'renderTrip', 'popupName', 'openTrip', 'renderSheet', 'meFor',
   'sheetName', 'OWED',
   // PIA-137
   'whoFor', 'meCode', 'listEntry', 'sharePulse', 'faceCheck',
@@ -1912,10 +1912,10 @@ function norm(doc) {
     const priced = await boot136({ ls: lsOf([id], { pialax_idea_me_v1: { [id]: 'grandmajosephine-nf' }, pialax_idea_keys_v1: keyOf([id]), pialax_proxy_token: TOKEN, pialax_fares_v2: fares }) });
     act(priced, 'open', { id }); const ph = screen(priced);
     act(guest, 'person', { id, code: 'samlee-sb' }); const gs = sheet(guest), ownGf = (gs.match(/href="https:\/\/www\.google\.com\/travel[^"]*"/g) || []); guest.api.closeSheet();
-    check(gh.indexOf('$') < 0 && !/class="pricerow|class="tot|class="pr/.test(gh) && gfs.length === 1 && gfs[0] === ownGf[0] && /class="stq" href="[^"]+"[^>]*><span data-step>See flights<\/span>/.test(gh) && ownGf.length === 1 && ownGf[0] === 'href="' + mineGf.replace(/&/g, '&amp;') + '"' && gs.indexOf('$') < 0 &&
+    check(gh.indexOf('$') < 0 && !/class="tot|class="pr[ "]/.test(gh) && /<button class="pricerow" data-act="watch"[^>]*aria-label="Watch fares" data-lbl="Watch fares"><span><span data-k="watch" aria-hidden="true">🔔<\/span><\/span><\/button>/.test(gh) && gfs.length === 1 && gfs[0] === ownGf[0] && /class="stq" href="[^"]+"[^>]*><span data-step>See flights<\/span>/.test(gh) && ownGf.length === 1 && ownGf[0] === 'href="' + mineGf.replace(/&/g, '&amp;') + '"' && gs.indexOf('$') < 0 &&
       !/class="pr"|class="pr /.test(oh) && /<button class="pricerow" data-act="total" data-id="[^"]+" aria-label="Price Bartholomew Montgomery-Fitzgerald’s, Anastasia Konstantinopoulou’s, Maximilian Oyelaran-Whitfield’s and 2 more flights" data-lbl="Price Bartholomew Montgomery-Fitzgerald’s, Anastasia Konstantinopoulou’s, Maximilian Oyelaran-Whitfield’s and 2 more flights"><span class="chipq w"><span aria-hidden="true" data-k="search">🔍<\/span> Price <span class="uf" data-k="unpriced">🦊🐻🐼\+2<\/span><\/span><\/button>/.test(oh) &&
       !/\$\d|\$—/.test(oh) && /<button class="pricerow"[\s\S]*?<span class="tot[^"]*" data-k="total">\$\d[\s\S]*?<span class="stack"/.test(ph),
-      'PIA-137 AC4 a guest (even one holding the token) sees no price anywhere, and no flight link but their own (PIA-169: before 🔒 a quiet "See flights ↗" on the trip page, never Book), the same in their sheet; the organizer\'s token phone shows no $ until a leg has a cached fare (then its total over the stack of who is priced), and before that (PIA-155) the price row says whose flights are not searched yet, "🔍 Price 🦊🐻🐼+2", named in its label (the way into P-total, whose 🔍N shows the cost), no $— anywhere', { gfs: gfs.length, own: ownGf.length, blk: (/<button class="pricerow[\s\S]*?<\/button>/.exec(oh) || [])[0] });
+      'PIA-137 AC4 a guest (even one holding the token) sees no price anywhere (PIA-171: none was checked yet, so the price row is 🔔, named Watch fares: 8 names take the page\'s words), and no flight link but their own (PIA-169: before 🔒 a quiet "See flights ↗" on the trip page, never Book), the same in their sheet; the organizer\'s token phone shows no $ until a leg has a cached fare (then its total over the stack of who is priced), and before that (PIA-155) the price row says whose flights are not searched yet, "🔍 Price 🦊🐻🐼+2", named in its label (the way into P-total, whose 🔍N shows the cost), no $— anywhere', { gfs: gfs.length, own: ownGf.length, blk: (/<button class="pricerow[\s\S]*?<\/button>/.exec(oh) || [])[0] });
     act(guest, 'person', { id, code: 'bartholomewmontgomeryfitzgera-dj' });
     const s1 = sheet(guest), acts1 = (s1.match(/data-act="[a-z-]+"/g) || []).map((x) => x.slice(10, -1));
     guest.api.closeSheet(); act(guest, 'person', { id, code: 'anastasiakonstantinopoulou-x1' });
@@ -3377,11 +3377,13 @@ function norm(doc) {
     const ptotal = (t, id) => { t.api.render(true); return t.api.SHEETS.total({ type: 'total', p: { id }, local: {} }); };   // drawn as a render would (its clock)
     const wipeWorkerFares = () => { [...srv.map.keys()].filter((k) => /^fare:|^quota:/.test(k)).forEach((k) => srv.map.delete(k)); };
     const boot140 = async (ls) => { const t = loadApp({ fetch: pfetch, ls }); await t.api.refreshAll(true); await tick(); t.api.render(); return t; };
+    // a 🔍 run to its end: the searches, then the check's own write of the group's total (PIA-171), so a later count of writes is Move's alone
+    const searched = async (t) => { await until(() => !t.api.S.spendBusy); await tick(20); await until(() => !Object.keys(t.api.PEND).some((k) => t.api.PEND[k] > 0)); await tick(); };
     // the organizer's phone as v1 left it: the token, the trip's key, and pialax_multi_airport_v1 (v1 read it from /account)
     const orgLs = (id, extra) => lsOf([id], Object.assign({ pialax_idea_keys_v1: keyOf([id]), pialax_proxy_token: TOKEN, pialax_idea_me_v1: { [id]: 'ashwin-p8' }, pialax_multi_airport_v1: '1' }, extra || {}));
     // PIA-154: an end's ±1 days (and their 🔍2) appear in a person's sheet once that end's own fare is cached: the sheet's one 🔍N
     // (data-v person) prices their legs first
-    const endSearch = async (t, end) => { if (!ctl(sheet(t), 'search', { end: String(end) })) { await tap(t, sheet(t), 'search', { v: 'person' }); await tick(20); } return tap(t, sheet(t), 'search', { end: String(end) }); };
+    const endSearch = async (t, end) => { if (!ctl(sheet(t), 'search', { end: String(end) })) { await tap(t, sheet(t), 'search', { v: 'person' }); await searched(t); } return tap(t, sheet(t), 'search', { end: String(end) }); };
     CLOCK = NOW;
 
     // AC4 nothing is fetched by itself: open, render, poll, focus, P-person, even with day-old fares → zero /search
@@ -3392,7 +3394,7 @@ function norm(doc) {
     act(q0, 'person', { id: DQ, code: 'ashwin-p8' }); await tick(); const pq = sheet(q0); q0.api.closeSheet();
     q0.api.render(true); const tq = screen(q0), cq = q0.api.cardHTML({ id: DQ, x: q0.api.listEntry(DQ), m: q0.api.modelOf(DQ) });
     const tqRow = (/<button class="pricerow[\s\S]*?<\/button>/.exec(tq) || [''])[0];
-    check(searches(q0).length === 0 && /<span class="tot stale" data-k="total">\$900 <span data-k="search">🔍<\/span><\/span>/.test(cq) && /<button class="pricerow"[^>]*aria-label="Group total \$900, not complete, some fares a day old"[\s\S]*?<span class="tot stale" data-k="total">\$900 <span data-k="search">🔍<\/span><\/span>/.test(tqRow) && !/data-k="unpriced"|class="chipq/.test(tqRow) &&
+    check(searches(q0).length === 0 && /<span class="tot stale" data-k="total">\$900 <span data-k="search">🔍<\/span><\/span>/.test(cq) && /<button class="pricerow"[^>]*aria-label="Group total \$900, not complete, some fares a day old, checked yesterday"[\s\S]*?<span class="tot stale" data-k="total">\$900 <span data-k="search">🔍<\/span><\/span>/.test(tqRow) && !/data-k="unpriced"|class="chipq/.test(tqRow) &&
       /class="lgp stale"[^>]*data-lbl="Old fare"/.test(pq) && /data-act="search"[^>]*data-v="person" data-code="ashwin-p8" data-n="1"/.test(pq) && /data-act="search"[^>]*data-code="ashwin-p8" data-end="0"/.test(pq),
       'PIA-140 AC4 nothing is fetched by itself: opening, a redraw, the 60s poll and a focus with three day-old fares make 0 /search; the fares turn grey with 🔍 (the card, and the trip\'s price row: PIA-155 no faces, every flight was searched; P-total offers the refresh with its cost), a person\'s legs read "Old fare" with their own 🔍1, and 🔍 for their ±1 days', { searches: searches(q0).length, cq: (/<span class="tot[\s\S]*?<\/button>/.exec(cq) || [])[0], tq: tqRow });
 
@@ -3406,7 +3408,7 @@ function norm(doc) {
     const want1 = a.api.modelOf(DA).travelers.map((x) => x.keys[0].key);
     await tap(a, ptotal(a, DA), 'search');
     const q1 = quotaOf(a), m1 = a.api.modelOf(DA);   // before the /account sync that follows the run (SerpAPI's own count then replaces it)
-    await tick(20);
+    await searched(a);
     const s1 = searches(a, 0).slice(pre);
     check(/aria-label="Price Mom &amp; Dad’s, Ashwin’s and Anjo’s flights"[^>]*>[\s\S]*?<span class="uf" data-k="unpriced">🌽🌴🗽<\/span>/.test(blk0) && s1.length === 3 && s1.every((f, i) => f.headers['X-Pialax-Token'] === TOKEN && f.url === W + '/search?' + TM.searchQuery(want1[i]) && f.url.indexOf(',') < 0 && f.url.indexOf(TOKEN) < 0) &&
       q1 && q1.used === 3 && a.api.spentRead() === 3 && m1.price.complete && serpLog.length === 3,
@@ -3417,7 +3419,7 @@ function norm(doc) {
       'PIA-140 AC3 /account after the run: v1\'s pialax_multi_airport_v1 = "1" (the Worker takes nearby airports), the month\'s usage from SerpAPI\'s own count (41); from now on each leg is the nearby search, sorted (BUR,LAX,LGB,ONT,SNA), and the single-airport fares no longer price it');
     act(a, 'total', { id: DA });
     const pt0 = ptotal(a, DA);
-    await tap(a, pt0, 'search'); await tick(20);
+    await tap(a, pt0, 'search'); await searched(a);
     const m3 = a.api.modelOf(DA), pt1 = ptotal(a, DA), s2 = searches(a).slice(-3);
     const legPrices = (h) => [...h.matchAll(/<span class="lgp[^"]*" role="img" aria-label="([^"]*)"/g)].map((x) => x[1]);
     check(/<button class="btn pri wide" data-act="search" data-id="[^"]+" data-v="total" data-n="3" aria-label="Search 3 fares, 3 searches" data-lbl="Search 3 fares"><span aria-hidden="true" data-k="search">🔍<\/span><span class="tn">3<\/span><\/button>/.test(pt0) &&
@@ -3454,11 +3456,12 @@ function norm(doc) {
       'PIA-140 AC4 a day later every fare is grey ("a day old") and P-total offers the one-tap refresh (🔍3; on the phone that spent 6 this session, 🔍2/3: the visit\'s 8 cut it short, and it says so); no ▼ / ▲ yet (one fetch each)', { a8 });
     wipeWorkerFares(); SM.bias = -20;
     const sa = searches(aa).length;
-    await tap(aa, day, 'search'); await tick(20);
+    // (a tap while /account is still out searches once it answers: read the outcome, never after a fixed number of ticks)
+    await tap(aa, day, 'search'); await searched(aa);
     const pt5 = ptotal(aa, DA), m5 = aa.api.modelOf(DA);
     check(searches(aa).length === sa + 3 && /<span class="dl dn" data-k="down">▼\$60<\/span>/.test(pt5) && (pt5.match(/class="tn dl dn">▼\$20</g) || []).length === 3 && m5.price.complete &&
       /<span class="dl dn" data-k="down">▼\$60<\/span>/.test(aa.api.totalRow(m5)),
-      'PIA-140 AC5 the refresh (3 real searches) finds each fare $20 lower: each leg reads ▼$20 and the total ▼$60, on P-total and on the trip view');
+      'PIA-140 AC5 the refresh (3 real searches) finds each fare $20 lower: each leg reads ▼$20 and the total ▼$60, on P-total and on the trip view', { searches: searches(aa).length - sa, total: m5.price.total, row: aa.api.totalRow(m5).slice(0, 400) });
     // A3 a HIT on another phone keeps the first fetch's time, moves no counter, and (the same fetch) keeps its ▼
     const b = await boot140(orgLs(DA, { pialax_fares_v2: JSON.parse(aa.ls.getItem('pialax_fares_v2')) }));
     CLOCK = NOW + 27 * 36e5;
@@ -3469,7 +3472,7 @@ function norm(doc) {
     const sb = searches(b).length, nSerp = serpLog.length;
     await tap(b, ptotal(b, DA), 'search');
     const fb1 = JSON.parse(b.ls.getItem('pialax_fares_v2'))[bk[0]], qb = quotaOf(b);
-    await tick(20);
+    await searched(b);
     check(searches(b).length === sb + 1 && serpLog.length === nSerp && fb1.f === fb0[bk[0]].f && fb1.p === fb0[bk[0]].p && (!qb || qb.used === 0) && b.api.spentRead() === 0 &&
       /fetched 2 hours ago/.test(ptotal(b, DA)),
       'PIA-140 A3 a Worker cache HIT (another phone, 2h later): one /search, no SerpAPI call, the fare keeps its first fetch time ("fetched 2 hours ago", not just now), and neither v1\'s month counter nor the session moves', { fb1, qb });
@@ -3485,7 +3488,7 @@ function norm(doc) {
       const out = !!r.api.S.acctBusy, s0 = searches(r).length;
       const run = tap(r, ptotal(r, DR), 'search');
       const waiting = !!(r.api.S.spendBusy && r.api.S.spendBusy.wait) && /data-act="search"[^>]*aria-busy="true"[^>]*>◷</.test(ptotal(r, DR)) && searches(r).length === s0;
-      await run; await tick(20);
+      await run; await searched(r);
       const sr = searches(r).slice(s0), mr = r.api.modelOf(DR);
       check(out && waiting && sr.length === 3 && sr.every((f) => /departure_id=[A-Z]{3},[A-Z,]+&/.test(f.url)) && mr.price.complete && r.api.spentRead() === 3 && !r.api.S.spendBusy,
         'PIA-140 AC3 a 🔍 tap while P-total\'s /account read is out waits for it (◷, nothing sent yet), then searches the nearby sets the Worker says it takes: 3 searches, the total complete', { out, waiting, urls: sr.map((f) => f.url) });
@@ -3496,9 +3499,9 @@ function norm(doc) {
     const c = await boot140(orgLs(DP, { pialax_multi_airport_v1: '1' }));
     act(c, 'open', { id: DP }); act(c, 'person', { id: DP, code: 'ashwin-p8' });
     const ps0 = sheet(c), cs0 = searches(c).length;
-    await tap(c, ps0, 'search', { v: 'person' }); await tick(20);
+    await tap(c, ps0, 'search', { v: 'person' }); await searched(c);
     const psA = sheet(c), csA = searches(c).length;
-    await tap(c, psA, 'search', { end: '0' }); await tick(20);
+    await tap(c, psA, 'search', { end: '0' }); await searched(c);
     const ps1 = sheet(c), s3 = searches(c).slice(csA), mc = c.api.modelOf(DP), x0 = mc.travelers.find((x) => x.code === 'ashwin-p8');
     const ep = TM.endPrices(mc, 'ashwin-p8', 0, c.api.readFares(), CLOCK, '2026-10-17');
     const chips = [...ps1.matchAll(/<(?:button|span) class="dch([^"]*)"[^>]*aria-label="([^"]*)"/g)].map((x) => x[2]).slice(0, 3);
@@ -3545,7 +3548,7 @@ function norm(doc) {
     // AC4 a search that found no fares: $∅, not offered again within 24h, offered a day later
     const DN = seedAs(DWX, (dd) => { dd.idea.members = dd.idea.members.filter((x) => x.code === 'ashwin-p8'); dd.responses = { 'ashwin-p8': dd.responses['ashwin-p8'] }; });
     const e = await boot140(orgLs(DN));
-    wipeWorkerFares(); SM.mode = 'none'; await tap(e, ptotal(e, DN), 'search'); await tick(20); SM.mode = 'ok';
+    wipeWorkerFares(); SM.mode = 'none'; await tap(e, ptotal(e, DN), 'search'); await searched(e); SM.mode = 'ok';
     const ne = ptotal(e, DN); CLOCK = NOW + 25 * 36e5; const ne2 = ptotal(e, DN); CLOCK = NOW;
     check(/<span class="lgp none" role="img" aria-label="Round trip, no fares found" data-lbl="No fares" data-k="nofare">[\s\S]*?\$∅<\/span>/.test(ne) && !/data-act="search"/.test(ne) && /aria-label="Search 1 fare, 1 search"/.test(ne2) &&
       /<span class="lgp none stale" role="img" aria-label="Round trip, no fares found, a day old" data-lbl="No fares" data-k="nofare">[\s\S]*?\$∅<\/span>/.test(ne2) && !/\$—/.test(ne2.replace(/<span class="tot[^>]*>\$—/, '')),
@@ -3559,7 +3562,7 @@ function norm(doc) {
     wipeWorkerFares();
     const f = await boot140(orgLs(DV, { pialax_multi_airport_v1: '', pialax_prices_v1: { 'LAX|RDU|2026-11-06|2026-11-09': v1e, 'LAX|RDU|2026-11-07|2026-11-09': { data: { ow: 99, live: false }, ts: NOW } } }));
     const absorbed = JSON.parse(f.ls.getItem('pialax_fares_v2') || '{}')[ashKey], mf = f.api.modelOf(DV);
-    await tap(f, ptotal(f, DV), 'search'); await tick(20);
+    await tap(f, ptotal(f, DV), 'search'); await searched(f);
     const v1after = JSON.parse(f.ls.getItem('pialax_prices_v1') || '{}');
     check(absorbed && absorbed.f === NOW - 2 * 36e5 && absorbed.p === Math.min(...v1e.data.offers.map((o) => o.price)) && mf.price.per['ashwin-p8'].complete && mf.price.need === 2 &&
       v1after['LGA|RDU|2026-11-06|2026-11-09'] && v1after['LGA|RDU|2026-11-06|2026-11-09'].data.live === true && v1after['LGA|RDU|2026-11-06|2026-11-09'].ts === NOW && !Object.keys(v1after).some((k) => /^PIA/.test(k)) &&
@@ -3582,11 +3585,42 @@ function norm(doc) {
     act(g, 'open', { id: DA }); act(g, 'total', { id: DA }); await act(g, 'search', { id: DA, v: 'total', n: '4' }); act(g, 'person', { id: DA, code: 'ashwin-p8' }); const gs = sheet(g); g.api.closeSheet(); await tick(5);
     const nt = await boot140(lsOf([DA], { pialax_idea_keys_v1: keyOf([DA]), pialax_idea_me_v1: { [DA]: 'ashwin-p8' }, pialax_fares_v2: JSON.parse(a.ls.getItem('pialax_fares_v2')) }));
     act(nt, 'open', { id: DA }); act(nt, 'total', { id: DA }); await act(nt, 'search', { id: DA, v: 'total', n: '4' }); act(nt, 'settings'); await tick(5);
-    const ntv = screen(nt), door = ctl(ntv, 'tokdoor');
-    nt.api.closeSheet(); act(nt, 'tokdoor'); const ntSh = nt.api.S.sheet;
-    check(paidOf(g).length === 0 && paidOf(nt).length === 0 && !g.api.S.sheet && !/\$/.test(screen(g) + gs) && !/\$/.test(ntv) && !/data-act="total"/.test(screen(g) + ntv) &&
-      !!door && /data-lbl="Add token" data-k="tokdoor">🔑🔍<\/button>/.test(ntv) && !/tokdoor/.test(screen(g)) && ntSh && ntSh.type === 'organizer' && ntSh.focus === 'org-token' && paidOf(nt).length === 0,
-      'PIA-140 AC7 a guest (holding the token) and the organizer\'s phone without the token show no $ at all and make no /search or /account call, whatever is tapped; the organizer\'s phone without it shows one muted 🔑🔍 ("Add token") that opens ⚙ at the token field (a guest sees none)');
+    const ntv = screen(nt), only = (h) => [...new Set(((/<button class="pricerow[\s\S]*?<\/button>/.exec(h) || [''])[0].replace(/ (aria-label|data-lbl)="[^"]*"/g, '')).match(/\$[\d,]+/g) || [])], sf = TM.parseNotes(srv.read(DA).idea.notes).fare, sum = '$' + sf.h[0].t, off0 = sf.h[1] ? ['$' + Math.abs(sf.h[0].t - sf.h[1].t)] : [];
+    check(paidOf(g).length === 0 && paidOf(nt).length === 0 && g.api.S.sheet === null && !/\$/.test(gs) && eq(only(screen(g)), [sum].concat(off0)) && eq(only(ntv), [sum].concat(off0)) && !/data-act="total"|data-act="search"|tokdoor|🔑/.test(screen(g) + ntv) && nt.api.S.sheet && nt.api.S.sheet.type === 'organizer',
+      'PIA-140 AC7 a guest (holding the token) and the organizer\'s phone without the token make no /search or /account call, whatever is tapped, and see no fare of their own; PIA-171: the only $ they show is the group\'s total, and its change, that the organizer\'s checks left in the trip; the muted 🔑🔍 left the trip page (the token\'s field is in ⚙)', { g: only(screen(g)), nt: only(ntv), sum });
+    nt.api.closeSheet();
+
+    // PIA-171: the watchlist: what the check wrote, what every phone shows of it, and when it goes
+    {
+      const DF = seedAs(DWX), a = await boot140(orgLs(DF)); act(a, 'open', { id: DF }); await tap(a, ptotal(a, DF), 'search'); await until(() => !(a.api.PEND[DF] > 0)); await tick(20);
+      const g = await boot140(lsOf([DF], { pialax_idea_me_v1: { [DF]: 'ashwin-p8' }, pialax_proxy_token: TOKEN })); act(g, 'open', { id: DF });
+      const notesOf = () => srv.read(DF).idea.notes, mark = () => (/💲(\S+)/u.exec(notesOf()) || [])[1] || '', sharesOf = (t) => t.fetches.filter((f) => /\/idea\/update/.test(f.url) && /💲/u.test(String(f.body || (f.opts && f.opts.body) || ''))).length;
+      const m = a.api.modelOf(DF), k = TM.fareSig(m), day = '261017', first = mark();
+      const card = (t) => t.api.cardHTML({ id: DF, x: t.api.listEntry(DF), m: t.api.modelOf(DF) });
+      const row = (t) => (/<button class="pricerow[\s\S]*?<\/button>/.exec(screen(t)) || [''])[0];
+      check(first === k + ':' + m.price.total + '@' + day && TM.parseNotes(notesOf()).caption === TM.parseNotes(DWX.idea.notes).caption && TM.parseNotes(notesOf()).pin === TM.parseNotes(DWX.idea.notes).pin,
+        'PIA-171 a check that priced everyone leaves the total and its day in the trip\'s own notes; 📌 and the caption stay as they were', { first, want: k + ':' + m.price.total + '@' + day });
+      check(/data-stat data-act="watch"/.test(card(g)) && card(g).indexOf(sum) > 0 && /· today<\/span>/.test(card(g)) && /aria-label="Group total \$[\d,]+, checked today"/.test(row(g)) && !/data-k="trend"/.test(row(g)) && /class="cst" data-stat>[^<]+<\/p>/.test(card(g)),
+        'PIA-171 a guest\'s card says its one status line and the total with its age; the trip page\'s row the same; one check draws no line', { card: card(g).slice(-900), row: row(g) });
+      act(g, 'watch', { id: DF }); await tick(); const pw = sheet(g);
+      check(/data-popup="P-watch"/.test(pw) || g.api.S.sheet.type === 'watch', 'PIA-171 the row opens P-watch', g.api.S.sheet);
+      check(/Everyone’s flights/.test(pw) && !/data-act="search"|data-act="total"/.test(pw) && (g.api.modelOf(DF).me.booked || !g.api.modelOf(DF).me.answered || /Turn on “Track prices” there\.<\/p><a class="btn pri wide" href="https:\/\/www\.google\.com\/travel\/flights/.test(pw)) && !/tracked|tracking/i.test(pw),
+        'PIA-171 P-watch shows the total for everyone\'s flights and the traveler\'s own Google Flights search with the switch to turn on there; it never claims a fare is tracked and offers no search', pw.slice(0, 900));
+      g.api.closeSheet();
+      // the same prices again: nothing to write; a later day's drop: one more check, ▼ and a line
+      const posts0 = nPosts(a); a.api.shareFare(DF); await tick(10); const again = nPosts(a) - posts0;
+      const drop = JSON.parse(a.ls.getItem('pialax_fares_v2')), twoDays = 2 * 864e5; CLOCK = NOW + twoDays;
+      Object.keys(drop).forEach((q) => { if (drop[q] && typeof drop[q].p === 'number') { drop[q].p -= 20; drop[q].f = CLOCK - 36e5; } });
+      a.ls.setItem('pialax_fares_v2', JSON.stringify(drop)); a.api.render(true); const r2 = await a.api.shareFare(DF); await tick(10);
+      const h2 = TM.parseNotes(notesOf()).fare; await g.api.refresh(DF); g.api.render(true); const off = m.price.total - h2.h[0].t;
+      check(again === 0 && r2 && r2.ok && h2.h.length === 2 && h2.h[1].t === m.price.total && off > 0 && row(g).indexOf('▼$' + off) > 0 && /data-k="trend"/.test(row(g)) && row(g).indexOf('down $' + off + ', checked today') > 0,
+        'PIA-171 the same total on the same day writes nothing; a later day\'s adds one check, and a guest sees ▼ since the last one and the line of checks', { again, h2, row: row(g) });
+      // someone moves the dates: the total is of another trip, on every phone; put back, it is true again
+      const keep = srv.read(DF).idea.dates.return; { const d = srv.read(DF); d.idea.dates.return = TM.addD(keep, 1); srv.write(d); } await g.api.refresh(DF); g.api.render(true); const gone = row(g) + card(g);
+      { const d = srv.read(DF); d.idea.dates.return = keep; srv.write(d); } await g.api.refresh(DF); g.api.render(true); const back = row(g);
+      check(gone.indexOf('$') < 0 && back.indexOf('$') > 0 && paidOf(g).length === 0, 'PIA-171 a total is never shown for other dates than it was checked for, and no guest phone ever called /search', { gone: gone.slice(-400) });
+      CLOCK = NOW;
+    }
 
     // ⚙ the organizer's month cap (v1's budget) and today's Worker searches
     const h = await boot140(orgLs(DA));
@@ -3615,9 +3649,9 @@ function norm(doc) {
       const t = await boot140o({ ls: orgLs(DB, { pialax_multi_airport_v1: '', pialax_fares_v2: fr }), rec: ['#toast'] });
       act(t, 'open', { id: DB }); act(t, 'total', { id: DB });   // P-total opens: its /account read goes out
       const busy = !!t.api.S.acctBusy, pt = ptotal(t, DB), s0 = searches(t).length, shown = (ctl(pt, 'search') || {}).n;
-      await tap(t, pt, 'search'); await tick(20);
+      await tap(t, pt, 'search'); await searched(t);
       const after = ptotal(t, DB), sNone = searches(t).length - s0, said = toastOf(t);
-      await tap(t, after, 'search'); await tick(20);
+      await tap(t, after, 'search'); await searched(t);
       const sNext = searches(t).length - s0;
       check(busy && shown === '1' && sNone === 0 && /data-n="3" aria-label="Search 3 fares, 3 searches"/.test(after) && /🔍3\?/.test(said) && sNext === 3 && t.api.spentRead() === 3,
         'PIA-140 a tap never spends more than its control showed: P-total drew 🔍1 (two single-airport fares fresh), and the /account read still out when it was tapped switched nearby airports on (3 legs to search): that tap spent nothing, P-total is drawn again with 🔍3 ("🔍3?"), and only the next tap spends the 3', { shown, sNone, sNext, said });
@@ -3634,7 +3668,7 @@ function norm(doc) {
       act(t, 'person', { id: DK, code: 'anjo-z5' }); const as = sheet(t); t.api.closeSheet();
       const s0 = searches(t).length;
       const forged = await t.api.runSearch([anjoKey], { id: DK, n: 4 });
-      await tap(t, pt, 'search'); await tick(20);
+      await tap(t, pt, 'search'); await searched(t);
       const sent = searches(t).slice(s0);
       check(anjo.booked && /data-n="2" aria-label="Search 2 fares, 2 searches"/.test(pt) && /class="lgp miss"[^>]*data-k="unsearched">[\s\S]*?—<\/span>/.test(pt) && !/\$—/.test(pt) && !/data-act="search"/.test(as) && forged.asked === 0 &&
         sent.length === 2 && sent.every((f) => f.url !== W + '/search?' + TM.searchQuery(anjoKey)),
@@ -3662,7 +3696,7 @@ function norm(doc) {
       await tap(t, p0, 'newvisit'); const p1 = ptotal(t, DV2);
       await tap(t, p1, 'newvisit'); const p2 = ptotal(t, DV2), said = toastOf(t);
       const sMid = searches(t).length - s0;
-      await tap(t, p2, 'search'); await tick(20);
+      await tap(t, p2, 'search'); await searched(t);
       check(/<button class="btn pri wide" data-act="newvisit" aria-label="Visit limit: 8 searches used\. Tap twice to start a new visit of 8" data-lbl="New visit" data-k="newvisit">⛔ ↻<\/button>/.test(p0) && !/data-act="search"/.test(p0) &&
         /<button class="tool wordy" data-act="newvisit"/.test(st0) && !/data-k="month"[\s\S]*⛔/.test(st0) &&
         /class="btn pri wide arm" data-act="newvisit"[^>]*>↻<span class="tn">8<\/span>\?<\/button>/.test(p1) && /data-n="3" aria-label="Search 3 fares, 3 searches"/.test(p2) && /↻ 8/.test(said) && sMid === 0 &&
@@ -3675,7 +3709,7 @@ function norm(doc) {
       const DM = seedAs(DWX); wipeWorkerFares();
       const t = await boot140o({ ls: orgLs(DM), rec: ['#toast'] });
       await opened(t, DM);
-      SM.mode = '429'; await tap(t, ptotal(t, DM), 'search'); await tick(20); SM.mode = 'ok';
+      SM.mode = '429'; await tap(t, ptotal(t, DM), 'search'); await searched(t); SM.mode = 'ok';
       await until(() => !t.api.S.acctBusy); await tick();
       const q1 = quotaOf(t), lk1 = t.api.lockNow(), p1 = ptotal(t, DM), told = toastOf(t), sent1 = searches(t).length;
       CLOCK = NOW + 2 * 60000; const a0 = acctN(t);
@@ -3712,10 +3746,10 @@ function norm(doc) {
       const DS = seedAs(DWX); wipeWorkerFares();
       const t = await boot140o({ ls: orgLs(DS), rec: ['#toast'] });
       await opened(t, DS);
-      SM.mode = '401'; await tap(t, ptotal(t, DS), 'search'); await tick(20); SM.mode = 'ok';
+      SM.mode = '401'; await tap(t, ptotal(t, DS), 'search'); await searched(t); SM.mode = 'ok';
       const t401 = toastOf(t), sp1 = t.api.spentRead(), bad1 = t.api.S.acctBad;
       await until(() => !t.api.S.acctBusy); await tick();
-      srv.failNext = 'network'; await tap(t, ptotal(t, DS), 'search'); await tick(20);
+      srv.failNext = 'network'; await tap(t, ptotal(t, DS), 'search'); await searched(t);
       const tNet = toastOf(t), sp2 = t.api.spentRead();
       check(/<span class="tt">⚠<\/span>/.test(t401) && !/🔑/.test(t401) && bad1 === false && sp1 === 1 && /<span class="tt">📶⚠<\/span>/.test(tNet) && sp2 === sp1,
         'PIA-140 a run\'s stop is read from the Worker\'s own code: SerpAPI\'s 401 passed through on a MISS toasts ⚠ (not 🔑⚠: the organizer\'s token is fine) and counts against the visit (the Worker spent it); no answer at all toasts 📶⚠ and counts nothing', { t401, tNet, sp1, sp2 });
@@ -3740,13 +3774,13 @@ function norm(doc) {
       const DD = seedAs(DWX); wipeWorkerFares();
       const t = await boot140o({ ls: orgLs(DD), rec: ['#toast'] });
       act(t, 'open', { id: DD }); act(t, 'person', { id: DD, code: 'ashwin-p8' }); await until(() => !t.api.S.acctBusy); await tick();
-      await endSearch(t, 0); await tick(20);
+      await endSearch(t, 0); await searched(t);
       const before = ctl(sheet(t), 'legshift', { day: '2026-11-05' });
       t.api.ACTS.legshift({ dataset: before }); t.api.ACTS.legshift({ dataset: before });   // two taps on "11/5 $…" before a redraw
       await settleWrites(t, DD);
       const ashD1 = t.api.modelOf(DD).travelers.find((x) => x.code === 'ashwin-p8').d1, ashRec = srv.read(DD).responses['ashwin-p8'].available_from;
       t.api.closeSheet(); act(t, 'person', { id: DD, code: 'momdad-k3' });
-      await endSearch(t, 0); await tick(20);
+      await endSearch(t, 0); await searched(t);
       const md0 = sheet(t), after = ctl(md0, 'legshift', { day: '2026-11-07' });
       t.api.ACTS.legshift({ dataset: after }); const said = toastOf(t), movedTo = t.api.modelOf(DD).travelers.find((x) => x.code === 'momdad-k3').d1;
       act(t, 'undo'); await settleWrites(t, DD);
@@ -3832,7 +3866,7 @@ function norm(doc) {
       const c2 = sheet(t), btn = ctl(c2, 'search', { v: 'week' });
       check(btn && btn.day === '2026-11-22' && btn.n === '2' && /aria-label="Search 2 fares, 2 searches" data-lbl="Search 2 fares"><span aria-hidden="true" data-k="search">🔍<\/span><span class="tn">2<\/span><\/button>/.test(c2) && searches(t).length === sp0,
         'PIA-141 AC4 the cost is shown before the spend: selecting 11/22 draws its one 56px button 🔍2 ("Search 2 fares, 2 searches"), and nothing has gone yet', btn);
-      await tap(t, c2, 'search', { v: 'week' }); await until(() => !t.api.S.spendBusy); await tick(20);
+      await tap(t, c2, 'search', { v: 'week' }); await searched(t);
       const s2 = searches(t).slice(sp0), c3 = sheet(t), q3 = quotaOf(t);
       check(s2.length === 2 && eq(s2.map((f) => f.url), w22.need.map((k) => W + '/search?' + TM.searchQuery(k))) && s2.every((f) => f.headers['X-Pialax-Token'] === TOKEN && f.url.indexOf(TOKEN) < 0) &&
         s1Serp.length === 2 && t.api.spentRead() === 2 && q3 && q3.used >= 2,
@@ -3853,8 +3887,9 @@ function norm(doc) {
         t.api.S.sheet && t.api.S.sheet.type === 'dates' && t.api.S.sheet.local.s === '2026-11-22' && t.api.S.sheet.local.e === '2026-12-01' && /📉 11\/22–12\/1/.test(toastOf(t)) && /data-act="undo"/.test(toastOf(t)) && after.price.total === 890 && after.price.complete,
         'PIA-141 AC6 Move: the new plan is drawn at once (Ashwin\'s Google Flights link reads 11/22 → 12/01 in the same render; Anjo\'s, her own days, unchanged; Move ◷ while it is out), then written ONCE (one /idea/update, 📌 11/26 kept); ‹ back to P-dates on the new plan, a toast with ↩; the trip\'s total is the bar\'s $890', ps.map((x) => x.path));
       const priceNums = [890, 955, 440, 450, 280, 160, 305, 290, 200];
-      const leak = posts(t, 0).filter((x) => { const s = JSON.stringify(x.body); return priceNums.some((n) => new RegExp('[^0-9]' + n + '[^0-9]').test(s)) || /fare|price|total/i.test(s.replace(/"notes":"[^"]*"/, '')); });
-      check(leak.length === 0, 'PIA-141 no price leaves the phone: the Move (and the 🔓 before it) carry no fare, total or price field and none of the week\'s amounts', leak.map((x) => x.path));
+      const leak = posts(t, 0).filter((x) => { const s = JSON.stringify(x.body).replace(/💲[^ "]+/gu, '');   // (PIA-171: the plan\'s own group total, which the check wrote, stays in the notes)
+        return priceNums.some((n) => new RegExp('[^0-9]' + n + '[^0-9]').test(s)) || /fare|price|total/i.test(s.replace(/"notes":"[^"]*"/, '')); });
+      check(leak.length === 0, 'PIA-141 no price leaves the phone: the Move (and the 🔓 before it) carry no fare, total or price field and none of the week\'s amounts (PIA-171: but the group total the check left in the notes)', leak.map((x) => x.path));
       // ↩ puts the plan back as it was (one more organizer edit)
       const p1 = posts(t).length, undoFn = t.api.S.undo; if (typeof undoFn === 'function') await undoFn(); await until(() => !(t.api.PEND[TS] > 0)); await tick();
       check(typeof undoFn === 'function' && posts(t).slice(p1).length === 1 && srv.read(TS).idea.dates.departure === '2026-11-20' && srv.read(TS).idea.dates.return === '2026-11-29', 'PIA-141 ↩ in Move\'s toast puts the 11/20–11/29 plan back (one edit)');
@@ -3864,7 +3899,7 @@ function norm(doc) {
         const S2 = await s1Doc(); wipeWorkerFares();
         const u = await boot140o({ ls: s1Ls(S2.id) });
         await openCheap(u, S2.id); act(u, 'cbar', { v: '2026-11-19' });
-        await tap(u, sheet(u), 'search', { v: 'week' }); await until(() => !u.api.S.spendBusy); await tick(20);
+        await tap(u, sheet(u), 'search', { v: 'week' }); await searched(u);
         const pp = posts(u).length, before = sheet(u);
         await tap(u, before, 'cmove', { v: '2026-11-19' });
         const armedH = sheet(u), sent1 = posts(u).length - pp;
@@ -3877,7 +3912,7 @@ function norm(doc) {
         const b = await boot140o({ ls: s1Ls(S3.id) });
         await openCheap(b, S3.id); act(b, 'cbar', { v: '2026-11-22' });
         const bh = sheet(b);
-        await tap(b, bh, 'search', { v: 'week' }); await until(() => !b.api.S.spendBusy); await tick(20);
+        await tap(b, bh, 'search', { v: 'week' }); await searched(b);
         const bp = posts(b).length; await tap(b, sheet(b), 'cmove', { v: '2026-11-22' }); const ba = sheet(b), bs1 = posts(b).length - bp;
         await tap(b, ba, 'cmove', { v: '2026-11-22' }); await until(() => !(b.api.PEND[S3.id] > 0)); await tick();
         const bs2 = posts(b).slice(bp);
@@ -3900,7 +3935,7 @@ function norm(doc) {
         const SH = await s1Doc(); wipeWorkerFares();
         const w = await boot140o({ ls: s1Ls(SH.id) });
         await openCheap(w, SH.id); act(w, 'cbar', { v: '2026-11-22' });
-        await tap(w, sheet(w), 'search', { v: 'week' }); await until(() => !w.api.S.spendBusy); await tick(20);
+        await tap(w, sheet(w), 'search', { v: 'week' }); await searched(w);
         const dl = srv.read(SH.id); dl.decision = Object.assign({}, dl.decision, { stage: 'chosen', chosen: { airport: 'PIA', city: 'Peoria', departure: '2026-11-20', return: '2026-11-29' } }); srv.write(dl);   // 🔒 on another phone
         const wp = posts(w).length; await tap(w, sheet(w), 'cmove', { v: '2026-11-22' }); await until(() => !(w.api.PEND[SH.id] > 0)); await tick();
         const after2 = sheet(w);
@@ -3948,7 +3983,7 @@ function norm(doc) {
         const u = await boot140o({ ls: orgLs(SU, { pialax_idea_me_v1: { [SU]: 'ashwin-c3' } }) });
         await openCheap(u, SU);
         const uc = sheet(u), first = bars(uc)[0];
-        await tap(u, uc, 'search', { v: 'week' }); await until(() => !u.api.S.spendBusy); await tick(20);
+        await tap(u, uc, 'search', { v: 'week' }); await searched(u);
         await tap(u, sheet(u), 'cmove', { v: first }); await tap(u, sheet(u), 'cmove', { v: first }); await until(() => !(u.api.PEND[SU] > 0)); await tick();
         const ru = srv.read(SU), mu = u.api.modelOf(SU);
         check(first === '2026-12-18' && /data-k="leaves">⚠🌴🗽<\/span>/.test(uc) && /data-n="3"/.test(uc) && ru.idea.dates.departure === '2026-12-18' && ru.idea.dates.return === '2026-12-22' && ru.idea.dates.searchStart === '2026-12-18' &&
@@ -3985,7 +4020,7 @@ function norm(doc) {
         const SB = await s1Doc(); wipeWorkerFares();
         const u = await boot140o({ ls: s1Ls(SB.id), rec: ['#toast'] });
         await openCheap(u, SB.id); act(u, 'cbar', { v: '2026-11-22' });
-        await tap(u, sheet(u), 'search', { v: 'week' }); await until(() => !u.api.S.spendBusy); await tick(20);
+        await tap(u, sheet(u), 'search', { v: 'week' }); await searched(u);
         const pb = posts(u).length, hold = deferred(); srv.hold = hold.p;
         const mv = tap(u, sheet(u), 'cmove', { v: '2026-11-22' }); await tap(u, sheet(u), 'cmove', { v: '2026-11-22' });
         u.api.ACTS['sh-back']();
@@ -4006,7 +4041,7 @@ function norm(doc) {
         const SF = await s1Doc(); wipeWorkerFares();
         const u = await boot140o({ ls: s1Ls(SF.id) });
         await openCheap(u, SF.id); act(u, 'cbar', { v: '2026-11-19' });
-        await tap(u, sheet(u), 'search', { v: 'week' }); await until(() => !u.api.S.spendBusy); await tick(20);
+        await tap(u, sheet(u), 'search', { v: 'week' }); await searched(u);
         const pf = posts(u).length;
         await tap(u, sheet(u), 'cmove', { v: '2026-11-19' });
         srv.failNext = 'network'; await tap(u, sheet(u), 'cmove', { v: '2026-11-19' }); await until(() => !(u.api.PEND[SF.id] > 0)); await tick();
@@ -4040,7 +4075,7 @@ function norm(doc) {
         const SK = await s1Doc(); wipeWorkerFares();
         const u = await boot140o({ ls: s1Ls(SK.id) });
         await openCheap(u, SK.id); act(u, 'cbar', { v: '2026-11-22' });
-        await tap(u, sheet(u), 'search', { v: 'week' }); await until(() => !u.api.S.spendBusy); await tick(20);
+        await tap(u, sheet(u), 'search', { v: 'week' }); await searched(u);
         const bd = srv.read(SK.id); bd.responses.LGA.booked = true; bd.responses.LGA.booked_at = '2026-10-17T10:00:00.000Z'; srv.write(bd);   // Anjo books on her phone
         const pk = posts(u).length, bookedHere = u.api.modelOf(SK.id).anyBooked;
         await tap(u, sheet(u), 'cmove', { v: '2026-11-22' }); await until(() => !(u.api.PEND[SK.id] > 0)); await tick();
@@ -5306,8 +5341,8 @@ function norm(doc) {
     const p3 = await boot136({ ls: tok([TWO], { pialax_fares_v2: fares }) });   // (Anjo's fare cached, Ashwin's not)
     act(p3, 'open', { id: TWO }); const r3 = rowOf(screen(p3));
     // (Ashwin's flight is bought: never searched, so the sum stays outlined, "not complete", with no face to price)
-    check(/<span class="tot part" data-k="total">\$321<\/span>/.test(r2) && !/data-k="unpriced"|chipq/.test(r2) && /aria-label="Group total \$321, not complete"/.test(r2) && /\$321/.test(c2) &&
-      /<span class="tot part" data-k="total">\$321<\/span>[\s\S]*?<span class="chipq" data-lbl="Price Ashwin’s flight"><span aria-hidden="true" data-k="search">🔍<\/span><span class="uf" data-k="unpriced">🌴<\/span><\/span><\/button>$/.test(r3) && /aria-label="Group total \$321, not complete, price Ashwin’s flight" data-lbl="Group total"/.test(r3),
+    check(/<span class="tot part" data-k="total">\$321<\/span>/.test(r2) && !/data-k="unpriced"|chipq/.test(r2) && /aria-label="Group total \$321, not complete, checked today"/.test(r2) && /\$321/.test(c2) &&
+      /<span class="tot part" data-k="total">\$321<\/span>[\s\S]*?<span class="chipq" data-lbl="Price Ashwin’s flight"><span aria-hidden="true" data-k="search">🔍<\/span><span class="uf" data-k="unpriced">🌴<\/span><\/span><\/button>$/.test(r3) && /aria-label="Group total \$321, not complete, checked today, price Ashwin’s flight" data-lbl="Group total"/.test(r3),
       'PIA-155 C after 🔒 a cached fare brings the row (and the card\'s $) back with the real total; with one traveler still unsearched it reads "$321 🔍🌴", the faces naming themselves ("Price Ashwin’s flight"), the row "Group total $321, not complete, price Ashwin’s flight"; the cost is P-total\'s 🔍N', { r2, r3 });
     // D: my own booked bar carries no 🛬? while my primary is 🛬 Landing time; another booked traveler's keeps it on the organizer's phone
     const BOTH = seedAs(DWX, (d) => { town(d); d.responses['anjo-z5'].booked = true; chosenAt(d, '2026-11-06', '2026-11-09', 'PIA'); });
@@ -5365,9 +5400,9 @@ function norm(doc) {
     const pp = pathOf(ho), pc = stepOf(ho);
     check(eq(pp.at, ['book:anjo-z5', 'go:ashwin-p8']) && pp.now === 'book' && eq(pp.done, ['ask', 'lock']) && eq(pp.said, ['Ask, done', 'Lock, done', 'Book, now: Anjo', 'Go: Ashwin']) &&
       pc.k === 'rides' && pc.said === 'Next Who’s driving?' && pc.rem === 'quiet|nudge|anjo-z5|Remind Anjo' && eq(short(ro), ['Hosting|momdad-k3']) && ro[0].name === 'Hosting: Mom & Dad' && ro[0].lbl === 'Hosting' && ro[0].g + ro[0].k === '🏠host' &&
-      at('class="daterow"') < at('<ol class="path"') && at('<ol class="path"') < at('<section class="step"') && at('<section class="step"') < at('id="board-') && at('id="board-') < at('data-act="tokdoor"') && at('data-act="tokdoor"') < at('<div class="wk"') && !/class="pricerow|data-act="paidopen"|data-act="tokdoor"/.test(ho.slice(at('<div class="wk"'))) &&
+      at('class="daterow"') < at('<ol class="path"') && at('<ol class="path"') < at('<section class="step"') && at('<section class="step"') < at('id="board-') && at('id="board-') < at('<div class="wk"') && !/class="pricerow|data-act="paidopen"|data-act="tokdoor"/.test(ho) &&
       org.api.primaryAction(org.api.modelOf(PT), '2026-10-17') === 'rides' && eq(marked(ho), ['Rides', 'Hosting']) && stepWords(ho) <= org.api.STEP_MAX && !/🎫/.test(ho),
-      'PIA-169 the owner\'s "P town" on his phone: under the dates the path, Ask ✓ Lock ✓, Anjo at Book (now) and him at Go, each stop named with who stands there; then the one next step, "Who’s driving?" with 🚗 Rides and a quiet "Remind Anjo"; the board, his 🔑🔍 and the key (🚗 Rides, 🏠 Hosting 🌽) follow; no 🎫 on the page', { pp, pc, ro, marked: marked(ho), sw: stepWords(ho) });
+      'PIA-169 the owner\'s "P town" on his phone: under the dates the path, Ask ✓ Lock ✓, Anjo at Book (now) and him at Go, each stop named with who stands there; then the one next step, "Who’s driving?" with 🚗 Rides and a quiet "Remind Anjo"; the board and the key (PIA-171: no 🔑🔍; he booked, so no fares to watch) (🚗 Rides, 🏠 Hosting 🌽) follow; no 🎫 on the page', { pp, pc, ro, marked: marked(ho), sw: stepWords(ho) });
     // Remind is one tap: Anjo's own link (she is In, so her sheet offers no Share); no key in it; nothing written
     const p0 = nPosts(org), remD = ctl(pc.html, 'nudge', { v: 'remind' });
     await org.api.ACTS.nudge({ dataset: remD }); await tick();
@@ -6344,8 +6379,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 170,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #170 (PIA-170)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 171,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #171 (PIA-171)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══

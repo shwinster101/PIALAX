@@ -86,6 +86,11 @@ no trips to a 4-person New Year's trip in 9 (the 🎉 tile, Next, ＋ for each o
 a tap for each of two cities with several airports, Next, Create). The Tahoe job of PIA-136
 AC9 is 18, one under the spec's 19 (step 2 opens on my own row).
 
+PIA-171 gives every phone the price, counted by `test-words` with real taps on two phones: a
+guest reads the group's total, its change and its age on the card in 0 taps (before, never),
+its last checks and their own Google Flights search in 1. The organizer's check is as
+before: 2 taps, its cost shown first.
+
 PIA-157 adds rides, each counted by `test-words` with real taps through the real
 Worker: Mom & Dad claim a run in 2 taps from the list (the card's 🚗?, then
 "☐ 🚗 Drive" in P-rides) and in 2 from their own link (the "🚗 Rides" primary,
@@ -124,7 +129,7 @@ Retirements below are explicit design choices under D1/D4, not claims of parity.
 
 | v1 purpose / controls | Disposition in v2 |
 |---|---|
-| Find, create and revisit trips; watchlist stages and quick-add | Covered by Ideas, the create flow, stage controls, shelf and shared trip links; PIA-155: ⋯ More's 🗄 Hide on my phone (this phone) and 🗑 Remove for everyone (a v1 trip too, before ⤒ Update trip), both undone from the shelf |
+| Find, create and revisit trips; watchlist stages and quick-add | Covered by the Watchlist (Ideas until PIA-171), the create flow, stage controls, shelf and shared trip links; PIA-155: ⋯ More's 🗄 Hide on my phone (this phone) and 🗑 Remove for everyone (a v1 trip too, before ⤒ Update trip), both undone from the shelf |
 | Keep each trip's decisions coherent across surfaces | Covered by the shared `/idea` record and derived trip model; no second local trip-facts store |
 | Coordinate arbitrary people, family defaults and party sizes | Covered by create/edit presets and members; date-aware JAX/LGA transition, Mom & Dad ×2 retained |
 | Solo travel versus family meetups | Covered by the same one-person/multi-person trip model; separate app modes retired |
@@ -137,7 +142,7 @@ Retirements below are explicit design choices under D1/D4, not claims of parity.
 | Search nearby origin airports and identify the real winner | Covered by capability-gated multi-airport searches, winner facts and editable origin; no synthetic saving claims |
 | Book a traveler's flight with correct party size and dates | Covered by Google Flights handoffs, per-leg links and golden-link tests |
 | Standalone global one-way search mode | Deliberately retired; dated shared trips and their one-way leg handoffs are retained |
-| See a single family cost and who is still unpriced | Covered by the shared priceRows/priceTrip rule, total/parts and partial-fare faces |
+| See a single family cost and who is still unpriced | Covered by the shared priceRows/priceTrip rule, total/parts and partial-fare faces; PIA-171: the group total on every phone, with its age |
 | Know price age, quality, source and movement | Covered by age, stops, Google price level, real previous-fetch delta and unsearched/no-fare states |
 | Synthetic price charts and long-term sample-price history | Deliberately retired; no estimated history masquerades as a real offer |
 | Trigger live pricing while controlling spend | Covered by the single explicit runSearch path, shown cost, cache, visit/day/month caps and token gate |
@@ -226,5 +231,6 @@ that the pending checks below have passed.
 - PIA-161 checks not automated (pending): Chromium on Linux draws Inter and Noto emoji, so iPhone widths (SF, SF Rounded, Apple emoji, ①) are estimates (text ×1.03); the moved (⚠🌽) and two-driver legs, the three-line tail ([code] over [time driver]) on a joined run with a two-digit hour at 320 with a 23px root, the organizer's candidate faces and 🚌 🚙 rows (their right edge is checked on Ashwin's own P-rides at each context's own size only), Anjo's own P-rides (her legs with 🚌 🚙, the others' 🚗?) and her own editable P-person rows (including the read row beside an open edit row, where a tap can move the time to the line above: HQ §12), and dark mode beyond each context's own size are not walked by the matrix; nor is the tapped "☐ 🚗 Drive" keeping its place on Mom & Dad's first claim (at 390×844 it moves up 87px, #160 56px; with a 19px root 46px at 375–402px, where #160 moved it 0–13px; HQ §12 has the table).
 - PIA-169 on real phones (pending, never auto-passed): ⚙ #169; a new organizer goes create → Share → Lock dates and a guest opens the link → In → Book without asking anyone what to do next; the path's words and faces read without glasses in dark mode; the face's slide to its next stop is seen (and its still ring with Reduce Motion on).
 - PIA-170 on real phones (pending, never auto-passed): ⚙ #170; someone who has never seen the app makes a trip from a holiday tile without asking anything; the iPhone keyboard leaves a typed city's airport chips in view and tappable; autocorrect does not rewrite a city; the tips read as help, and Skip is found; a guest opening their first link taps their face.
+- PIA-171 on real phones (pending, never auto-passed): ⚙ #171; the organizer checks prices once and Mom, on her own phone, says what the number on the card is, whose flights it covers and how old it is; "Watch fares ↗" opens her own search in Google Flights (or its app) with the Track prices switch in sight; a phone still on an older build shows the 💲 marker as note text until it reloads.
 
 No pre-cutover human check is represented as an automated pass.
