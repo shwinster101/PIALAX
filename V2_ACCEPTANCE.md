@@ -91,6 +91,9 @@ guest reads the group's total, its change and its age on the card in 0 taps (bef
 its last checks and their own Google Flights search in 1. The organizer's check is as
 before: 2 taps, its cost shown first.
 
+PIA-173 shortens a trip of one: from the first screen to its Book button in 7 taps and 3
+typed fields (8 and 4 before), with no share, answer or lock on the way.
+
 PIA-172 closes the gap between phones: once everyone answered, a guest tells the organizer in
 1 tap and Send (before, not possible), checked by `test-app` on two phones through the real
 Worker.
@@ -237,5 +240,6 @@ that the pending checks below have passed.
 - PIA-170 on real phones (pending, never auto-passed): ⚙ #170; someone who has never seen the app makes a trip from a holiday tile without asking anything; the iPhone keyboard leaves a typed city's airport chips in view and tappable; autocorrect does not rewrite a city; the tips read as help, and Skip is found; a guest opening their first link taps their face.
 - PIA-171 on real phones (pending, never auto-passed): ⚙ #171; the organizer checks prices once and Mom, on her own phone, says what the number on the card is, whose flights it covers and how old it is; "Watch fares ↗" opens her own search in Google Flights (or its app) with the Track prices switch in sight; a phone still on an older build shows the 💲 marker as note text until it reloads.
 - PIA-172 on real phones (pending, never auto-passed): ⚙ #172; the last guest to answer taps "Tell <organizer>", picks the family chat, and the message arrives with its words and the link's preview; the organizer opens it and locks the dates; Remind after the 🔒 reads "Time to book".
+- PIA-173 on real phones (pending, never auto-passed): ⚙ #173; one person makes a trip for themselves without asking what "Just me" means and books it; then someone joins from the shared link and both see the four stops.
 
 No pre-cutover human check is represented as an automated pass.

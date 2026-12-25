@@ -207,6 +207,10 @@ console.log('▶ test-viewport: mobile layout regression suite');
   const PT9O = 'p9ViewportPTownOpenRd1';
   docs[PT9O] = (() => { const d = JSON.parse(JSON.stringify(docs[PT9V])); d.id = PT9O; d.responses['momdad-k3'].note = ''; return d; })();
   const PSV = 'psViewportPastTahoe007', DRV = 'drViewportDroppedTr008';
+  // PIA-173: a trip of one, on its organizer's own phone (seeded where it is measured, so the list below keeps its trips)
+  const SOLO = 'soTripOfOneDenver00s01', oneOf = (d) => { d.idea.members = d.idea.members.filter((x) => x.code === 'ashwin-l2'); d.responses = Object.fromEntries(Object.entries(d.responses || {}).filter(([k]) => k === 'ashwin-l2')); return d; };
+  docs[SOLO] = oneOf(Object.assign(JSON.parse(JSON.stringify(docs.thTahoeSkiWeekend26b02)), { id: SOLO }));
+  docs[SOLO].decision = { stage: 'proposed' };
   docs[PSV] = (() => { const d = JSON.parse(JSON.stringify(docs.thTahoeSkiWeekend26b02)); d.id = PSV; d.idea.dates.departure = '2026-09-11'; d.idea.dates.return = '2026-09-14'; return d; })();
   docs[DRV] = (() => { const d = JSON.parse(JSON.stringify(docs.lxBeachWeekendLAX00d05)); d.id = DRV; d.decision.stage = 'dropped'; return d; })();
   const ids = Object.keys(docs).filter((id) => id !== E8V && id !== PTV && id !== R8V && id !== PTN && id !== PT9V && id !== PT9A && id !== PT9O), KEY = 'pialax-test-edit-key-0123456789abcdefghijk', DW = 'dwDiwaliRaleigh2026a01', M8 = 'm8GrandmaNinetieth0c03', CYV = 'cyCaryShowerUndated004';
@@ -487,7 +491,7 @@ console.log('▶ test-viewport: mobile layout regression suite');
     if (!st) return 'no card'; if (!pa) return 'no path';
     if (!(row && R(row).bottom <= R(pa).top + 0.5 && R(pa).bottom <= R(st).top + 0.5 && (!pb || R(st).bottom <= R(pb).top + 0.5))) bad.push('not between the dates and the board');
     const stops = [...pa.querySelectorAll('.pst')], words = stops.map((x) => x.querySelector('.pw')), over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-    if (words.map((w) => w.textContent.trim()).join(' ') !== 'Ask Lock Book Go') bad.push('stops ' + words.map((w) => w.textContent.trim()).join(' '));
+    if (['Ask Lock Book Go', 'Plan Book Go'].indexOf(words.map((w) => w.textContent.trim()).join(' ')) < 0) bad.push('stops ' + words.map((w) => w.textContent.trim()).join(' '));
     words.forEach((w, n) => { const g = document.createRange(); g.selectNodeContents(w); const T = R(g); if (T.left < -0.5 || T.right > W + 0.5 || parseFloat(getComputedStyle(w).fontSize) < 12.95) bad.push('word ' + w.textContent); if (n && over(R(words[n - 1]), T)) bad.push('words meet at ' + w.textContent); });
     const av = stops.map((x) => [...x.querySelectorAll('.pfs .av')].map(R)); av.forEach((l, n) => { l.forEach((a) => { if (a.left < -0.5 || a.right > W + 0.5) bad.push('a face off the screen at stop ' + n); av.forEach((k, m) => { if (m > n && k.some((b) => over(a, b))) bad.push('faces of stops ' + n + ' and ' + m + ' meet'); }); }); });
     const C = R(st), sth = st.querySelector('.sth'); if (C.left < -0.5 || C.right > W + 0.5) bad.push('the card is wider than the screen'); if (sth.scrollWidth > sth.clientWidth + 1 || parseFloat(getComputedStyle(sth).fontSize) < 14.95) bad.push('its sentence is cut or small');
@@ -544,7 +548,7 @@ console.log('▶ test-viewport: mobile layout regression suite');
           return route.fulfill({ status: 200, headers: Object.assign({ 'x-proxy-cache': 'MISS', 'x-fetched-at': '2026-10-17T19:00:00.000Z' }, cors), body: JSON.stringify(serpFor(u)) });
         }
         if (!docs[id]) return route.fulfill({ status: 404, headers: cors, body: '{"code":"not_found"}' });
-        return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ok: true, doc: docs[id], organizer: (id === DW || id === M8 || id === LKV || id === CYV || id === BKV || id === BKP || id === DWJ || id === CHV || id === E8V || id === PTV) && q.headers()['x-idea-key'] === KEY }) });
+        return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ok: true, doc: docs[id], organizer: (id === DW || id === M8 || id === LKV || id === CYV || id === BKV || id === BKP || id === DWJ || id === CHV || id === E8V || id === PTV || id === SOLO) && q.headers()['x-idea-key'] === KEY }) });
       });
       const page = await ctx.newPage();
       const fails = [];
@@ -581,6 +585,21 @@ console.log('▶ test-viewport: mobile layout regression suite');
         if (!(await page.$('#sheet .coach'))) fails.push('first trip: no tip on the days');
         await page.click('#sheet [data-act="sh-close"]'); await page.waitForTimeout(100); await measure('first trip: the kept draft\'s tile');
         if ((await page.$$('#screen .plan1')).length !== 1) fails.push('first trip: a kept draft should be the first screen\'s one tile');
+        // PIA-173: "Just me" on my own row, and a trip of one's page (a seeded record, booked or not: this suite's Worker takes no writes)
+        await page.evaluate(() => localStorage.clear()); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(150);
+        await page.click('#screen .plan [data-act="new"]'); await page.fill('#new-dest', 'west palm beach'); await page.waitForTimeout(60); await measure('PIA-173 a city names the trip'); await page.click('#sheet [data-act="ncity"]'); await page.waitForTimeout(60);
+       
+        await page.click('#sheet [data-act="nnext"]'); await page.fill('#mem-name', 'Bartholomew'); await page.waitForTimeout(60); await measure('PIA-173 just me');
+        if (!/Just me/.test(await page.$eval('#sheet [data-act="nnext"]', (e) => e.textContent))) fails.push('PIA-173: the one row\'s button should read Just me');
+        const seeded = async (id, s) => { await page.evaluate(([i, k]) => { localStorage.clear(); localStorage.setItem('pialax_idea_keys_v1', JSON.stringify({ [i]: { edit_key: k, title: '', created_at: '2026-10-10T00:00:00.000Z' } })); localStorage.setItem('pialax_idea_me_v1', JSON.stringify({ [i]: 'ashwin-l2' })); localStorage.setItem('pialax_ui_v1', '{"v1read":1}'); }, [id, KEY]);
+          await page.goto((process.env.PIALAX_TEST_APP_URL || pathToFileURL(path.join(ROOT, 'app.html')).href) + '?idea=' + id, { waitUntil: 'load' }); await page.waitForTimeout(300); if (await page.$('#sheet:not([hidden])')) await page.$eval('#sheet [data-act="sh-close"]', (e) => e.click()); await page.waitForTimeout(100); await measure(s); };
+        for (const bk of [false, true]) {
+          docs[SOLO].responses = { 'ashwin-l2': { member: 'ashwin-l2', status: 'in', origin: 'LAX', available_from: '', available_to: '', note: '', arrive_at: '', leave_from: '', updated_at: '2026-10-16T00:00:00.000Z', booked: bk } };
+          await seeded(SOLO, 'PIA-173 a trip of one' + (bk ? ', booked' : ''));
+          const one = await page.evaluate(() => ({ path: [...document.querySelectorAll('#screen .path .pw')].map((e) => e.textContent.trim()).join(' '), say: (document.querySelector('#screen .step .sth') || {}).textContent || '' })), odd = await page.evaluate(PATHCHK);
+          if (one.path !== 'Plan Book Go' || !(bk ? /all set/ : /Ready to book/).test(one.say) || odd) fails.push('PIA-173 a trip of one reads Plan Book Go' + (bk ? ', booked' : '') + ': ' + JSON.stringify(one) + ' ' + odd);
+        }
+        await page.goto(process.env.PIALAX_TEST_APP_URL || pathToFileURL(path.join(ROOT, 'app.html')).href, { waitUntil: 'load' });
         await page.evaluate(() => localStorage.clear());   // this test browser's own storage: the seed below starts from an empty phone again
         await page.evaluate((s) => { Object.keys(s).forEach((k) => localStorage.setItem(k, s[k])); }, seed);
         await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(300);

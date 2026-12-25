@@ -12,6 +12,15 @@ heading to the version + date and tag the merge commit (see `CLAUDE.md` → Vers
 
 ## [Unreleased]
 
+### Added (PIA-173) — A trip of one: Plan → Book → Go
+- Walking a one-person Denver trip, the app treated a solo traveler as a group: "Add everyone and their city", an "Ask" step ticked with nobody to ask, "Lock dates" with yourself, 1/1, 👪, "Asking", and after booking "When do you land?" though nobody was picking you up. Next stayed grey until a trip name was typed.
+- **The path is Plan → Book → Go** and Book is there as soon as the trip has a place and days: "Ready to book", with Google Flights and "I booked". Nothing to share, answer or lock. Booked is "You’re all set", with the landing time as a quiet line; Track comes on the travel days.
+- **"Just me ▶"** is the people step's button while your row is the only one ("Just us" when it counts two); "Next ▶" once someone is added. The tip reads "Your city, then others".
+- **A trip names itself** after the city picked for it, for a group too, so Next works at once. Another city renames it; a name someone typed stays.
+- No 1/1, 👪, In chip or share reminder on a trip of one, and ⋯ says "Planning".
+- It is worked out from who is on the trip, never stored: add someone, or let someone join from the shared link, and Ask → Lock → Book → Go is back with your booking and answer as they were. Only on the phone that organizes the trip. Prices are as before: that phone searches with a token, every phone has Watch fares. No Worker deploy, no new storage key or link. ⚙ #173.
+- Tests: 1,920 one-person pages, none asked to share, lock, answer or wait, each standing where its path says; the walk from the first screen to booked and then joined, with real taps through the real Worker, and its layout at every width; the words census re-baselined for the 6 states "Just me" reaches.
+
 ### Added (PIA-172) — Pass it on: a message says what it asks, and the last to answer tells the organizer
 - Walking a family trip on three phones ended at a gap between people: the last guest to answer saw "Dates aren’t locked yet" with no way to tell the organizer, who found out only by opening the app; Share and Remind sent a bare link, whose preview always says "Tap to say in / maybe / out", even when the ask was to book.
 - **A trip's link goes with its ask in words**: "🎂 Mom turns 60, 1/15–1/18: are you in?" while someone has not answered, "…dates are set. Time to book." once they are 🔒, to one person or to everyone. The trip's name and its plan's days only: never a price, a note, a key or a token. A guest still sends only the group link; a personal link stays with the organizer's Remind. Rides keep their own words.

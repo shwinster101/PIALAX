@@ -957,3 +957,27 @@ needs its 280 characters.
 **The word rule.** "Everyone’s in" and "Tell" with a name (or "the group") are step words,
 within the trip page's 12. The census is re-baselined for the 17 states they reach (8 trip
 pages, 6 lists, 3 pages of ⓘ's key, one of which now runs to a page more).
+
+### PIA-173 amendment: a trip of one (2026-12-25)
+
+**Why.** A solo traveler was walked through a group's steps: asked to add everyone, shown an
+"Ask" with nobody to ask, made to lock dates with themselves.
+
+**What it is.** `model.solo`: the trip's only member is this phone's, travels (a host at
+home does not) and organizes it, on a v2 trip. Derived on each render, never stored. "Solo"
+is a family member traveling alone, by the owner's choice: prices, keys and the token work
+as they did, and nothing is opened to strangers.
+
+**The path** has three stops, Plan → Book → Go. `primaryAction` gives 'book' as soon as the
+trip has a place and days still ahead (`/idea/booked` takes a booking at any stage), and
+`nextStep` never gives answer, share, lock or wait. The landing time is a quiet line, since
+nobody waits on it. A trip locked before this build keeps its 🔒 and shows Book or Go.
+
+**A group again** the moment someone is added or joins: the four stops, with every answer
+and booking as they were.
+
+**Create.** "Just me ▶" ("Just us" for a row of two) is step 2's button while mine is the
+only row. A trip with no name typed is called by its city, for a group too.
+
+**The word rule.** "Just me", "Plan", "Ready to book" and "Planning" are the owner's choice;
+the path has one step word fewer. The census is re-baselined for 6 states of the people step.

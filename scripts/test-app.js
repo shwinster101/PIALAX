@@ -1185,9 +1185,9 @@ function norm(doc) {
     const who2 = t.api.SHEETS.new(t.api.S.sheet); act(t, 'nadd'); d2.rows[0].name = 'Priya'; d2.rows[0].ap = 'DEN'; act(t, 'nnext');
     const when2 = t.api.SHEETS.new(t.api.S.sheet);
     const NEXT = /data-act="nnext" data-why="1" aria-label="Next"[^>]*>Next <span aria-hidden="true">▶<\/span><\/button>/;
-    check(d2.step === 3 && NEXT.test(what1) && NEXT.test(who2) && !/>▶<\/button>/.test(what1 + who2) &&
+    check(d2.step === 3 && NEXT.test(what1) && /data-act="nnext" data-why="1" aria-label="Just me"[^>]*>Just me <span aria-hidden="true">▶<\/span><\/button>/.test(who2) && !/>▶<\/button>/.test(what1 + who2) &&
       when2.indexOf('<span class="tg2 wordy" role="group" aria-label="Dates or flexible"><button data-act="nmode" data-v="dates" aria-pressed="true" aria-label="Dates"><span aria-hidden="true">🗓</span> Dates</button><button data-act="nmode" data-v="window" aria-pressed="false" aria-label="Flexible"><span aria-hidden="true">⟦⟧</span> Flexible</button></span>') >= 0,
-      'PIA-167 ▶ reads "Next ▶" on steps 1 and 2 (named "Next"); step 3\'s modes read "🗓 Dates" and "⟦⟧ Flexible" (named the same) in the worded toggle', { when2: when2.slice(0, 500) });
+      'PIA-167 ▶ reads "Next ▶" on step 1 (named "Next"), and "Just me ▶" on step 2 while I am its only row (PIA-173); step 3\'s modes read "🗓 Dates" and "⟦⟧ Flexible" (named the same) in the worded toggle', { when2: when2.slice(0, 500) });
     // PIA-168: on the Calendar screen the plan is a band under the numerals and the presence caps (31px down, to the cell's foot), so it
     // never crosses a numeral or stacks with the next week's; the pickers in a sheet keep their outline (seen on an iPhone in dark mode)
     check(/\n#screen \.dc \.plan \{ top: 31px; bottom: 0; \}\n/.test(html) && /\.dc \.caps \{ position: absolute; left: 0; right: 0; top: 24px; \}/.test(html) && /\.dc \.cp \{[^}]*height: 6px;/.test(html),
@@ -1226,7 +1226,7 @@ function norm(doc) {
       'PIA-170 the place takes a city: "Chicago" offers ORD O\'Hare and MDW Midway and Next waits for the pick; "Miami" has one airport, which Next takes', { held, stay, pickd, dest: d.dest, chips: (/id="dest-sug">[\s\S]*?<\/span><\/div>/.exec(wc) || [''])[0].slice(0, 400) });
     // the people: my own row first; two names count two; the face button holds the rest
     d.rows = []; d.ed = null; act(t, 'nprev'); act(t, 'nnext'); const w2 = sheet();
-    check(d.rows.length === 1 && d.rows[0].me && d.ed === 0 && /placeholder="Your name"/.test(w2) && !/data-act="(ndel|nface|ncount|nme)"/.test(w2) && whoLine === 'Add everyone and their city' && line(w2) === '',
+    check(d.rows.length === 1 && d.rows[0].me && d.ed === 0 && /placeholder="Your name"/.test(w2) && !/data-act="(ndel|nface|ncount|nme)"/.test(w2) && whoLine === 'Your city, then others' && line(w2) === '',
       'PIA-170 step 2 opens on my own row ("Your name", a city), with the face, the headcount and 🙋 behind the face button; the guide says what to add, once', { rows: d.rows, whoLine, line: line(w2) });
     typeIn('mem-name', 'Ash'); typeIn('mem-ap', 'boston'); act(t, 'nadd'); const settled = d.rows[0].ap;
     const ns = []; for (const v of ['Mom', 'Mom &', 'Mom & Dad', 'Mom', 'Mom and Dad']) { typeIn('mem-name', v); ns.push(d.rows[1].n); }
@@ -5513,10 +5513,10 @@ function norm(doc) {
       waitTwo: await see((d) => { inAll(d); delete d.responses['momdad-k3']; delete d.responses['ashwin-p8']; }, 'anjo-z5', false), set: await see(all, 'anjo-z5', false),
       outs: await see((d) => { inAll(d); d.responses['anjo-z5'].status = 'out'; }, 'anjo-z5', false) };
     const line = (x) => x.k + '|' + x.said + '|' + x.acts.join() + (x.fly ? '|fly' : ''), want = {
-      face: 'face|Next Which one are you?|face', dates: 'dates|Next Pick the dates|dates', begun: 'dates|Next Pick new dates|dates', place: 'place|Next Where to?|etitle', solo: 'lock|Next Dates look good?|lockdates|fly', lock: 'lock|Next Everyone answered|lockdates|fly',
+      face: 'face|Next Which one are you?|face', dates: 'dates|Next Pick the dates|dates', begun: 'dates|Next Pick new dates|dates', place: 'place|Next Where to?|etitle', solo: 'book|Next Ready to book|mybook', lock: 'lock|Next Everyone answered|lockdates|fly',
       open: 'tell|Next Everyone’s in|tell|fly', openUndated: 'tell|Next Everyone’s in|tell', wait: 'wait|Next You’re in. Waiting on Ashwin||fly', waitLong: 'wait|Next Waiting on Mom & Dad||fly', waitTwo: 'wait|Next You’re in. Waiting on 2||fly', set: 'set|You’re all set|', outs: 'null||' };
     const off = Object.keys(want).filter((k) => line(got[k]) !== want[k] || got[k].n > got[k].max);
-    check(off.length === 0, 'PIA-169 every other card on the phone that sees it: "Which one are you?" (👋), "Pick the dates" / "Pick new dates" (🗓), "Where to?" (📍), "Dates look good?" for a trip of one, "Everyone answered" (🔒), and for a guest who is In "Everyone’s in" (Tell, PIA-172) / "Waiting on Ashwin" / "Waiting on 2" (the lead gives way when the words run out: "Waiting on Mom & Dad"), "See flights ↗" wherever there are days to fly; "You’re all set"; none for someone Out; ≤12 step words each', off.map((k) => k + ': ' + line(got[k]) + ' (' + got[k].n + ')'));
+    check(off.length === 0, 'PIA-169 every other card on the phone that sees it: "Which one are you?" (👋), "Pick the dates" / "Pick new dates" (🗓), "Where to?" (📍), "Ready to book" for a trip of one (PIA-173), "Everyone answered" (🔒), and for a guest who is In "Everyone’s in" (Tell, PIA-172) / "Waiting on Ashwin" / "Waiting on 2" (the lead gives way when the words run out: "Waiting on Mom & Dad"), "See flights ↗" wherever there are days to fly; "You’re all set"; none for someone Out; ≤12 step words each', off.map((k) => k + ': ' + line(got[k]) + ' (' + got[k].n + ')'));
   }
   {
     // PIA-172: pass it on. The organizer makes a trip on one phone, everyone answers on theirs, and the last one tells them
@@ -5536,6 +5536,35 @@ function norm(doc) {
     const g2 = await boot136({ ls: g.ls }); act(g2, 'open', { id }); act(o, 'open', { id }); await o.api.refresh(id); await tick();
     check(stepOf(screen(g2)).k === 'tell' && eq(stepOf(screen(g2)).acts, ['tell']) && stepOf(screen(o)).k === 'lock' && !/data-act="tell"/.test(screen(o)),
       'PIA-172 new dates make Tell come back; the organizer\'s own card is Lock dates, never Tell', [stepOf(screen(g2)).acts, stepOf(screen(o)).k]);
+  }
+  {
+    // PIA-173: a trip of one, from the first screen to the airport, on the phone that makes it
+    const t = await boot136({ ls: lsOf([]) }), D = () => t.api.S.sheet.local.d, sh = () => t.api.SHEETS.new(t.api.S.sheet), NX = (h) => { const m = /<button class="btn pri wide stick( dis)?" data-act="nnext"[^>]*aria-label="([^"]+)"/.exec(h); return m && [m[2], !m[1]]; };
+    act(t, 'new'); const n0 = NX(sh()); D().destT = 'DENVER'; const n1 = NX(sh()); act(t, 'nnext');
+    const named = [D().step, D().name, D().dest]; act(t, 'nprev'); act(t, 'nrecent', { v: 'MIA' }); const moved = D().name; D().name = 'Beach week'; act(t, 'nrecent', { v: 'DEN' }); const kept = D().name; D().name = ''; act(t, 'nrecent', { v: 'ORD' }); act(t, 'nrecent', { v: 'DEN' });
+    check(eq(n0, ['Next', false]) && eq(n1, ['Next', true]) && eq(named, [2, 'Denver', 'DEN']) && moved === 'Miami' && kept === 'Beach week' && D().name === 'Denver',
+      'PIA-173 a trip names itself after the city picked for it, so Next works at once; another city renames it, a name someone typed stays', { n0, n1, named, moved, kept });
+    act(t, 'nnext'); const w0 = NX(sh()); D().rows[0].name = 'Ashwin'; D().rows[0].ap = 'LAX'; const w1 = NX(sh()); act(t, 'nadd'); const w2 = NX(sh()); D().rows.pop(); D().ed = null; D().rows[0].n = 2; const w3 = NX(sh()); D().rows[0].n = 1;
+    check(eq(w0, ['Just me', false]) && eq(w1, ['Just me', true]) && w2[0] === 'Next' && w3[0] === 'Just us',
+      'PIA-173 step 2 says "Just me" while I am its only row ("Just us" when my row counts two), "Next" once someone is added', { w0, w1, w2, w3 });
+    t.api.closeSheet(); t.ls.removeItem('pialax_ui_v1');
+    const made = await t.api.createTrip({ emoji: '🎿', name: 'Denver', dest: { airport: 'DEN' }, dates: { departure: '2027-01-15', return: '2027-01-18' }, members: [{ name: 'Ashwin', face: '💪', airport: 'LAX', heads: 1 }] }, { me: 0 });
+    const id = made.id; await until(() => (srv.read(id).responses[made.code] || {}).status === 'in'); await tick(); act(t, 'open', { id });
+    const h1 = screen(t), p1 = pathOf(h1), c1 = stepOf(h1);
+    check(t.api.modelOf(id).solo === true && t.api.modelOf(id).locked === false && p1.now === 'book' && eq(p1.said, ['Plan, done', 'Book, now: Ashwin', 'Go']) && c1.k === 'book' && c1.said === 'Next Ready to book' && /google\.com\/travel/.test(c1.html) && eq(c1.acts, ['mybook']) && stepWords(h1) <= t.api.STEP_MAX,
+      'PIA-173 a trip of one opens on Plan ✓ → Book → Go with Book and "I booked" at once: nobody to ask, nothing to lock', { p1, c1: [c1.said, c1.acts] });
+    check(!/Lock dates|>1\/1<|👪|class="achip|Ask who| share dot"/.test(h1), 'PIA-173 and none of the group\'s words: no Ask, no Lock dates, no 1/1, no 👪, no In chip, no dot on Share', (h1.match(/Lock dates|>1\/1<|👪|class="achip|Ask who| share dot"/g) || []));
+    act(t, 'stage', { id }); const more = sheet(t); t.api.closeSheet(); act(t, 'back'); const list = t.api.renderIdeas().html; act(t, 'open', { id });
+    check(/class="sword">Planning</.test(more) && !/Asking/.test(more) && />Ready to book<\/p>/.test(list) && !/class="heads"/.test(list) && !/not shared/.test(list), 'PIA-173 ⋯ More says "Planning", the card says "Ready to book" with no head count, and the list does not count it as not shared', { sword: /class="sword">[^<]*/.exec(more) });
+    await tap(t, screen(t), 'mybook'); await until(() => (srv.read(id).responses[made.code] || {}).booked === true); await tick(); if (t.api.S.sheet) t.api.closeSheet();
+    const h2 = screen(t), p2 = pathOf(h2), c2 = stepOf(h2);
+    check(p2.now === 'go' && c2.k === 'set' && c2.said === 'You’re all set' && eq(c2.acts, ['mytimes']) && /class="stq" data-act="mytimes"/.test(c2.html) && srv.read(id).decision.stage === 'proposed',
+      'PIA-173 once booked: "You’re all set", the landing time a quiet line (nobody is picking me up), and nothing was written to the trip but the booking', { p2, c2: c2 && [c2.said, c2.acts] });
+    // someone joins: the whole path is back, and nothing of the solo trip is lost
+    const d = srv.read(id); d.idea.members.push({ code: 'anjo-z5', label: '🗽 Anjo', airport: 'LGA', headcount: 1 }); srv.write(d); await t.api.refresh(id); await tick();
+    const h3 = screen(t), p3 = pathOf(h3), c3 = stepOf(h3), m3 = t.api.modelOf(id);
+    check(m3.solo === false && eq(p3.at, ['ask:anjo-z5', 'go:' + made.code]) && c3.k === 'share' && /1\/2/.test(h3) && /class="achip in"/.test(h3) && m3.me.booked && m3.me.status === 'in',
+      'PIA-173 someone joins: Ask → Lock → Book → Go again, with my booking and my In as they were, and Share is the next step', { p3, c3: c3 && c3.said });
   }
   {
     // PIA-169: the maker's own In did not land (offline right after Create): the trip is there, and its card asks them
@@ -6398,8 +6427,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 172,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #172 (PIA-172)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 173,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #173 (PIA-173)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══
