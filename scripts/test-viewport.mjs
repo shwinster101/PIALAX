@@ -572,6 +572,16 @@ console.log('▶ test-viewport: mobile layout regression suite');
           }
         };
         await measure('empty');
+        // PIA-170: a first trip from a holiday tile, on the empty phone: a city typed for the place, my own row, a tip beside each, the days
+        await page.click('#screen [data-act="newhol"]'); await page.waitForTimeout(100); await measure('first trip: P-new-what from a tile');
+        await page.fill('#new-dest', 'new york'); await page.waitForTimeout(60); await measure('first trip: a city typed');
+        await page.click('#sheet [data-act="ncity"]'); await page.click('#sheet [data-act="nnext"]'); await page.waitForTimeout(100); await measure('first trip: my own row');
+        await page.fill('#mem-name', 'Bartholomew'); await page.fill('#mem-ap', 'west palm beach'); await page.waitForTimeout(60); await measure('first trip: my city typed');
+        await page.click('#sheet [data-act="ncity"]'); await page.click('#sheet [data-act="nnext"]'); await page.waitForTimeout(100); await measure('first trip: the days, filled in');
+        if (!(await page.$('#sheet .coach'))) fails.push('first trip: no tip on the days');
+        await page.click('#sheet [data-act="sh-close"]'); await page.waitForTimeout(100); await measure('first trip: the kept draft\'s tile');
+        if ((await page.$$('#screen .plan1')).length !== 1) fails.push('first trip: a kept draft should be the first screen\'s one tile');
+        await page.evaluate(() => localStorage.clear());   // this test browser's own storage: the seed below starts from an empty phone again
         await page.evaluate((s) => { Object.keys(s).forEach((k) => localStorage.setItem(k, s[k])); }, seed);
         await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(300);
         await measure('list');
@@ -797,6 +807,8 @@ console.log('▶ test-viewport: mobile layout regression suite');
         await page.fill('#new-title', 'Grandma Josephine ninetieth birthday weekend in Savannah with everyone'); await page.fill('#new-dest', 'ZZQ'); await page.waitForTimeout(60); await measure('P-new-what (typed, unknown code)');
         await page.click('#sheet [data-act="nnext"]'); await page.waitForTimeout(100); await measure('P-new-who');
         await page.click('#sheet [data-act="nedit"] >> nth=0'); await page.fill('#mem-name', 'Bartholomew Montgomery Fitzgerald'); await page.waitForTimeout(60); await measure('P-new-who (a row open)');
+        await page.fill('#mem-ap', 'chicago'); await page.waitForTimeout(60); await measure('P-new-who (a city typed)');   // (PIA-170)
+        await page.click('#sheet [data-act="ncity"]'); await page.click('#sheet [data-act="nmore"]'); await page.waitForTimeout(60); await measure('P-new-who (the face button open)');
         if (!(await page.$('#sheet .metog[aria-pressed="true"]'))) await page.click('#sheet .metog');
         await page.click('#sheet [data-act="nnext"]'); await page.waitForTimeout(100); await measure('P-new-when');
         await page.click('#sheet [data-act="nday"][data-v="2026-11-06"]'); await page.click('#sheet [data-act="nday"][data-v="2026-11-09"]'); await page.waitForTimeout(60); await measure('P-new-when (dates)');
@@ -809,7 +821,7 @@ console.log('▶ test-viewport: mobile layout regression suite');
         await page.click('#sheet [data-act="sh-back"]'); await page.waitForTimeout(80);
         await page.click('#sheet [data-act="epeople"]'); await page.waitForTimeout(100); await measure('P-edit people');
         // PIA-150: a face is picked in ✎ by tapping it: Diwali's Ashwin (saved 🌴) steps to 💪, and 💪 fits inside its ≥44px tile
-        await page.click('#sheet [data-act="nedit"][data-v="1"]'); await page.click('#sheet [data-act="nface"][data-v="1"]'); await page.waitForTimeout(60);
+        await page.click('#sheet [data-act="nedit"][data-v="1"]'); await page.click('#sheet [data-act="nmore"][data-v="1"]'); await page.click('#sheet [data-act="nface"][data-v="1"]'); await page.waitForTimeout(60);
         const fp = await page.$eval('#sheet [data-act="nface"][data-v="1"]', (e) => {
           const r = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect();
           return { face: e.textContent.trim(), w: r.width, h: r.height, gw: t.width, fits: t.width > 0 && t.left >= r.left - 0.5 && t.right <= r.right + 0.5 && t.top >= r.top - 0.5 && t.bottom <= r.bottom + 0.5 };

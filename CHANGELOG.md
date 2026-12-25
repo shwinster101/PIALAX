@@ -12,6 +12,17 @@ heading to the version + date and tag the merge commit (see `CLAUDE.md` → Vers
 
 ## [Unreleased]
 
+### Added (PIA-170) — A guided first trip: pick what you are planning, type a city, one tip at a time
+- The same New Year's walk found the start as unclear as the trip page: a phone with no trips showed a picture and "＋ New trip" and never said what the app is for; "New Years in Miami" picked 🎉 but left the calendar on January with no days; "Chicago" typed for an airport was cut to CHI, which the app does not know, so nobody got a flight link; and each traveler's row opened with a face, a headcount and 🙋 before a name.
+- **The first screen asks "What are you planning?"** The next three holidays are tiles with their picture and days ("🎉 New Year’s 12/30–1/3"), and the fourth is "Something else". A tile starts setup with the name, picture and days filled in. A trip closed before Create is the one tile there ("Keep going ▶"), so a tap never puts it aside.
+- **A name that says a holiday brings its days** ("New Years in Miami", "xmas at home", "4th of July"), shown on step 1 as they fill. Days someone picked are never replaced; a name that says two holidays, a past year or another people's holiday of the same name fills nothing.
+- **An airport field takes a city.** Type "Chicago" and tap ORD or MDW; "nyc", "Vegas" and "Chicago IL" work, a city with one airport needs no tap, and a 3-letter code works as before. For the destination and for each traveler. A city still to be picked is never dropped silently: Next shakes its field.
+- **The first traveler is you.** Step 2 opens on "Your name" and your city; the face button holds the rest (another face, the headcount, 🙋). "Mom & Dad" counts two by itself, until the headcount is set by hand.
+- **One tip at a time** beside the control it is about: who → dates → Share → Lock dates → I booked, each gone once done, all of them gone with Skip. Only a phone with no trip, no edit key and no token has them. A guest's first link says "Tap your face".
+- Fix: the Calendar's numerals drew over Create where step 3 scrolls; Create stays on top.
+- A 4-person New Year's trip, from the first screen: 9 taps (12 before), and no date or airport code to know. No storage format change (`pialax_ui_v1` gains `coach`; a draft may hold a city still to be picked), no link, Worker or shared-record change. The join request and ⚙'s home airport still take a 3-letter code.
+- Tests: the model's holiday names; every line of the guide and which phones have it; the whole first trip with real taps through the real Worker; the new states measured at every width and theme. ⚙ #170.
+
 ### Added (PIA-169) — The trip page shows the way: a four-stop path and one next step
 - A walk through the app as a new family planning New Year's found that the trip page knew each person's next step but showed it only to some, at some stages: a guest who tapped In had nothing to do until the dates were locked, a new trip opened on two calls at once ("Coming?" and Share), ⏳ Waiting meant "no answer" before the 🔒 and "not booked" after it, and nothing drew the whole journey.
 - **The path**, right under the dates: Ask → Lock → Book → Go, ✓ on what is done, a ring where the trip is now, and each traveler's face at the stop they still have to do (hosts stay in 🏠 Hosting). An answer or a booking slides that face to its next stop; with reduced motion it wears a still ring instead.

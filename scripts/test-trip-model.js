@@ -730,6 +730,17 @@ function makeServer(worker) {
     'holidays: Memorial Day (last Monday of May), Labor Day (first Monday of September), Thanksgiving (4th Thursday of November)');
   check(eq(M.nextHolidays(TODAY, 3).map((h) => h.g + h.d), ['🦃2026-11-26', '🎄2026-12-25', '🎉2027-01-01']) && M.holidayOn('2026-11-26').g === '🦃' && M.holidayOn('2026-11-27') === null,
     'after 10/17 the next holidays are 🦃 11/26, 🎄 12/25 and 🎉 1/1');
+  // PIA-170: the holiday a trip's name says, and its days off (never before today)
+  const named = (t, d) => { const h = M.holidayNamed(t, d); return h ? h.g + h.d : null; }, D25 = '2026-12-25';
+  const said = [['New Years in Miami', D25, '🎉2027-01-01'], ['New Year’s', D25, '🎉2027-01-01'], ['NYE Vegas', D25, '🎉2027-01-01'], ['New Year 2028 cruise', D25, '🎉2028-01-01'],
+    ['xmas at Moms', TODAY, '🎄2026-12-25'], ['Christmas 2027', D25, '🎄2027-12-25'], ['4th of July', D25, '🎆2027-07-04'], ['July 4 cookout', D25, '🎆2027-07-04'], ['Memorial Day', D25, '🎗2027-05-31'],
+    ['labor day weekend', D25, '🌭2027-09-06'], ['P town thanksgiving', TODAY, '🦃2026-11-26'],
+    ['Christmas', D25, null], ['Thanksgiving', '2026-11-28', null], ['New Year', '2027-01-02', null],            // on right now: this one or the next?
+    ['Christmas to New Years', TODAY, null], ['Christmas 2025', TODAY, null], ['Lunar New Year', D25, null], ['Canadian Thanksgiving', TODAY, null],
+    ['Surprise party', D25, null], ['July 14 wedding', D25, null], ['A new yearling', D25, null], ['', D25, null], [null, D25, null]].filter(([t, d, w]) => named(t, d) !== w).map(([t, d, w]) => [t, d, named(t, d), w]);
+  const ny = M.holidayNamed('new years', D25), sp = (d) => { const x = M.holidaySpan(ny, d); return x.s + '|' + x.e; };
+  check(!said.length && sp(D25) === '2026-12-30|2027-01-03' && sp('2026-12-31') === '2026-12-31|2027-01-03' && M.nextHolidays(D25, 6).map(M.holidayName).join() === 'New Year’s,Memorial Day,July 4,Labor Day,Thanksgiving,Christmas',
+    'PIA-170 a trip\'s name says its holiday (New Years, NYE, xmas, 4th of July, a year typed with it), never another people\'s, two at once, a past year or one that is on now; its days off start no earlier than today', said);
   const dwB = model(DW), thB = model(TH);
   check(dwB.bookBy === '2026-10-16' && dwB.bookByLeft === -1 && dwB.bookByPassed && dwB.daysTo === 20 && !dwB.past && !dwB.shelf,
     'book-by is the plan start − 21 days: Diwali (11/06) had to book by 10/16, so it is passed, 20 days out');

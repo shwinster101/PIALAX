@@ -322,27 +322,30 @@ function workerKV() {
 // PIA-154: words inside [data-lbl3] are a screen's marked label words (≤5 since PIA-156, from LBL3_OK), counted apart from its ≤14 (PIA-159); the
 // counter returns {w: the ordinary words, m: the marked ones} (a popup has no marked words at all: any is a failure)
 const COUNT = (sels) => {
-  const out = [], marked = [], steps = [];
+  const out = [], marked = [], steps = [], coach = [];
   const vis = (el) => { for (let e = el; e && e.nodeType === 1; e = e.parentElement) { if (e.hasAttribute('hidden')) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } return true; };
   const push = (s, into) => String(s).split(/\s+/).forEach((t) => { if (/\p{L}/u.test(t)) into.push(t); });
   for (const sel of sels) {
     const root = document.querySelector(sel); if (!root || !vis(root)) continue;
     for (const el of [root, ...root.querySelectorAll('*')]) {
       if (el.closest('[data-free]') || /^(SCRIPT|STYLE)$/.test(el.tagName) || !vis(el)) continue;
-      const into = el.closest('[data-step]') ? steps : el.closest('[data-lbl3]') ? marked : out;
+      const into = el.closest('[data-coach]') ? coach : el.closest('[data-step]') ? steps : el.closest('[data-lbl3]') ? marked : out;
       if (el.tagName !== 'TEXTAREA') for (const n of el.childNodes) if (n.nodeType === 3) push(n.textContent, into);
       // (PIA-159: generated text counts too, so a CSS "PM" is a word: a ::before / ::after content string)
       for (const ps of ['::before', '::after']) { const c = /^"([\s\S]*)"$/.exec(getComputedStyle(el, ps).content || ''); if (c && c[1]) push(c[1], into); }
       if ((el.tagName === 'INPUT' && !['password', 'hidden', 'checkbox', 'radio'].includes(el.type)) || el.tagName === 'TEXTAREA') push(el.value || el.placeholder || '', into);
     }
   }
-  return { w: out, m: marked, s: steps };
+  return { w: out, m: marked, s: steps, c: coach };
 };
 // PIA-154: the only label words a screen may mark (data-lbl3); never in a popup. PIA-156 (the owner's "a word or 2"): at most 5 a
 // screen, and the trip page's key adds Booked, Waiting and Hosting
 const LBL3_MAX = 5;
 // PIA-169: the trip page's path and its one next-step card (data-step, #screen .path and .step only): at most 12 a screen, apart from both
 const STEP_MAX = 12;
+// PIA-170: a first trip's one line (data-coach): at most 6 words, one line on a screen or a sheet, only these lines, counted apart
+const COACH_MAX = 6;
+const COACH_OK = ['Add everyone and their city Skip', 'Tap first day, then last Skip', 'Good dates? Tap Create Skip', 'Everyone answers from one link Skip', 'Then everyone can book Skip', 'Booked? Tick the box Skip', 'Tap your face'];
 const STEP_IN = '#screen .path .pw, #screen .step .sth, #screen .step .btn, #screen .step .stq';
 const LBL3_OK = ['Lock dates', 'I booked', 'Landing time', 'Track', 'Lands', 'Leaves', 'Tue', 'Wed', 'Thu', 'Hosting', 'Rides'];
 const LBL3_DAYS = ['Tue', 'Wed', 'Thu'];   // (Calendar's weekday header only)
@@ -474,8 +477,16 @@ async function main() {
     const vis = (el) => { for (let e = el; e && e.nodeType === 1; e = e.parentElement) { if (e.hasAttribute('hidden')) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } return true; };
     return ss.flatMap((s) => [...document.querySelectorAll(s + ' [data-lbl3]')]).filter(vis).map((e) => (e.textContent || '').trim().replace(/\s+/g, ' '));
   }, sels);
+  // PIA-170: the guide's line where one shows: one at a time, from the list, ≤6 words
+  const coachSeen = {};
+  function coachGate(kind, label, c) {
+    if (!c.length) return; const t = c.join(' ');
+    if (!/^self-test/.test(label)) coachSeen[t] = label;
+    if (c.length > COACH_MAX) bad(kind + ' over ' + COACH_MAX + ' guide words: ' + label + ' (' + c.length + ')', t);
+    if (COACH_OK.indexOf(t) < 0) bad(kind + ' with a guide line off the list, or two at once: ' + label, t);
+  }
   async function measureScreen(page, label) {
-    const r = await page.evaluate(COUNT, ['#screen', '#tabbar']), w = r.w;
+    const r = await page.evaluate(COUNT, ['#screen', '#tabbar']), w = r.w; coachGate('screen', label, r.c);
     screensCounted++; censusNote('screen', label, r.w, r.m, r.s);
     if (w.length > worst.screen.n) worst.screen = { n: w.length, label, words: w.join(' ') };
     if (r.m.length > worst.marked.n) worst.marked = { n: r.m.length, label, words: r.m.join(' ') };
@@ -521,7 +532,7 @@ async function main() {
     }, only || null);
     if (!sel) { bad('no popup visible to count: ' + label); return []; }
     const r = await page.evaluate(COUNT, [sel]), w = r.w.concat(r.m, r.s);   // a popup's count is its own text; the screen behind it is not added
-    popupsCounted++; censusNote('popup', label, r.w, r.m);
+    popupsCounted++; censusNote('popup', label, r.w, r.m); coachGate('popup', label, r.c);
     if (w.length > worst.popup.n) worst.popup = { n: w.length, label, words: w.join(' ') };
     if (w.length > POPUP_MAX) bad('popup over ' + POPUP_MAX + ' words: ' + label + ' (' + w.length + ')', w.join(' '));
     // PIA-154: a popup marks nothing (its 20 are all ordinary words)
@@ -571,6 +582,11 @@ async function main() {
       await run('stepOk', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p>' + PW + ST(8) + '</main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: 12 step words'));
       await run('stepOver', '<main id="screen" data-screen="trip-portal">' + PW + ST(9) + '</main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: 13 step words'));
       await run('stepOff', '<main id="screen" data-screen="trips"><p data-step>' + ws(2, 's') + '</p></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: step words off the trip page'));
+      // (PIA-170: one guide line from the list passes beside 14 words; a line off the list fails, and one past 6 words fails for both)
+      const CO = (t) => '<main id="screen" data-screen="trip-organizer"><p>' + ws(14, 'w') + '</p><p class="coach" data-coach>' + t + '</p></main><nav id="tabbar"></nav>';
+      await run('coachOk', CO('<span>Then everyone can book</span> <button>Skip</button>'), () => measureScreen(page, 'self-test: a guide line'));
+      await run('coachOff', CO('Something else here'), () => measureScreen(page, 'self-test: a guide line off the list'));
+      await run('coachOver', CO(ws(7, 'c')), () => measureScreen(page, 'self-test: 7 guide words'));
       // (PIA-157: "Rides" marked in the key's word column or the primary passes; marked anywhere else on the screen fails)
       await run('ridesOk', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p>' + key('Rides') + '<div class="split prim"><b data-lbl3>Rides</b></div></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: Rides in the key and the primary'));
       await run('ridesOff', '<main id="screen" data-screen="trip-portal"><p>' + ws(14, 'w') + '</p><b data-lbl3>Rides</b></main><nav id="tabbar"></nav>', () => measureScreen(page, 'self-test: Rides marked off the key and primary'));
@@ -579,8 +595,8 @@ async function main() {
     } finally { console.log = log0; }
     failCount = f0; Object.assign(worst, JSON.parse(keep)); [screensCounted, popupsCounted, markedScreens] = c0;
     await ctx.close();
-    check(caught.over === 4 && caught.atLimit === 0 && caught.sixth === 1 && caught.fifth === 0 && caught.offKey === 1 && caught.stepOk === 0 && caught.stepOver === 1 && caught.stepOff === 2 && caught.ridesOk === 0 && caught.ridesOff === 1 && caught.popup === 2 && caught.popupOk === 0,
-      'PIA-154 + PIA-156 + PIA-157 + PIA-159 the gate itself fails what it must: measureScreen on 15 ordinary + 6 marked words (one off the list, Tue off Calendar) fails 4 ways, 14 + 5 on Calendar passes; a trip page with a 6th marked word from the list fails, 14 + 5 passes; a marked "Hosting" outside the key\'s rows fails; PIA-169: 12 step words pass, a 13th fails, and step words off the path and its card fail twice; "Rides" in the key\'s word column and the primary passes, anywhere else fails; measurePopup on 21 words with a mark fails twice, 20 plain passes', caught);
+    check(caught.over === 4 && caught.atLimit === 0 && caught.sixth === 1 && caught.fifth === 0 && caught.offKey === 1 && caught.stepOk === 0 && caught.stepOver === 1 && caught.stepOff === 2 && caught.coachOk === 0 && caught.coachOff === 1 && caught.coachOver === 2 && caught.ridesOk === 0 && caught.ridesOff === 1 && caught.popup === 2 && caught.popupOk === 0,
+      'PIA-154 + PIA-156 + PIA-157 + PIA-159 the gate itself fails what it must: measureScreen on 15 ordinary + 6 marked words (one off the list, Tue off Calendar) fails 4 ways, 14 + 5 on Calendar passes; a trip page with a 6th marked word from the list fails, 14 + 5 passes; a marked "Hosting" outside the key\'s rows fails; PIA-169: 12 step words pass, a 13th fails, and step words off the path and its card fail twice; PIA-170: a guide line from the list passes, one off it fails, 7 words fail twice; "Rides" in the key\'s word column and the primary passes, anywhere else fails; measurePopup on 21 words with a mark fails twice, 20 plain passes', caught);
   }
 
   // ⓘ on this screen: every page counted, every glyph on screen explained, ⚙ at the foot. "Every glyph" is read
@@ -769,6 +785,8 @@ async function main() {
     const row = await page.evaluate(() => ({ name: document.querySelector('#mem-name').value, ap: document.querySelector('#mem-ap').value }));
     await measurePopup(page, tag('P-new-who (a row open with the longest name)'));
     if (deep) await labelCheck(page, tag('P-new-who'), who + '-new', 'sheet');
+    // (PIA-170: the open row's 🙋 is behind its face button; that state is counted too)
+    if (deep || !(await page.$('#sheet .metog'))) { await page.click('#sheet [data-act="nmore"]'); await settle(page, 60); await measurePopup(page, tag('P-new-who (the face button open)')); if (deep) await labelCheck(page, tag('P-new-who (the face button open)'), who + '-new', 'sheet'); }
     if (!(await page.$('#sheet .metog[aria-pressed="true"]'))) await page.click('#sheet .metog');
     await page.click('#sheet [data-act="nnext"]'); await settle(page, 100);
     const when = await popupId(page);
@@ -1699,7 +1717,7 @@ async function main() {
     await ctx.close();
   }
   {
-    // AC9 the Tahoe job on a phone with no token and no trips (Priya): 17 taps in the app, then the chat and Send
+    // AC9 the Tahoe job on a phone with no token and no trips (Priya): 16 taps in the app (17 before PIA-170), then the chat and Send
     const { ctx, page, net } = await phone('fresh', { worker: true, share: true });
     let taps = 0;
     const tap = async (sel) => { await page.click(sel); taps++; await settle(page, 60); };
@@ -1710,7 +1728,8 @@ async function main() {
     await tap('#sheet [data-act="nnext"]');
     const empty = { rows: (await page.$$('#sheet .mrow')).length, presets: (await page.$$('#sheet [data-act="npreset"]')).length };
     for (const [n, a] of [['Priya', 'DEN'], ['Maya', 'SFO'], ['Ashwin', 'LAX'], ['Leo', 'SEA']]) {
-      await tap('#sheet [data-act="nadd"]'); await page.keyboard.type(n, { delay: 0 });   // ＋ puts the cursor in the new name field
+      // (PIA-170: my own row is open with the cursor in it; ＋ puts the cursor in each other new name field)
+      if (n !== 'Priya') await tap('#sheet [data-act="nadd"]'); await page.keyboard.type(n, { delay: 0 });
       await tap('#mem-ap'); await page.keyboard.type(a, { delay: 0 });
     }
     const people = await page.evaluate(() => [...document.querySelectorAll('#sheet .mrow')].map((r) => { const f = r.querySelector('.mf') || r.querySelector('.facepick'); return (f ? f.textContent : '') + ((r.querySelector('.metog[aria-pressed="true"]')) ? '🙋' : ''); }));
@@ -1730,9 +1749,9 @@ async function main() {
     const scr = await screenId(page);
     await tap('#screen [data-act="tshare"]'); await settle(page, 150);
     const st = await page.evaluate(() => ({ shared: window.__shared || [], draft: 'draft' in JSON.parse(localStorage.getItem('pialax_ui_v1') || '{}'), me: JSON.parse(localStorage.getItem('pialax_idea_me_v1') || '{}') }));
-    check(taps + 2 === 19 && empty.rows === 0 && empty.presets === 0 && people.length === 4 && /🙋$/.test(people[0]) && people.slice(1).every((p) => !/🙋/.test(p)) && new Set(people.map((p) => p.replace('🙋', ''))).size === 4 &&
+    check(taps + 2 === 18 && empty.rows === 1 && empty.presets === 0 && people.length === 4 && /🙋$/.test(people[0]) && people.slice(1).every((p) => !/🙋/.test(p)) && new Set(people.map((p) => p.replace('🙋', ''))).size === 4 &&
       scr === 'trip-organizer' && st.shared.length === 1 && /\/i\/[A-Za-z0-9_-]{22}$/.test(st.shared[0].url) && !st.draft && Object.keys(st.me).length === 1,
-      'PIA-136 AC9 "Tahoe ski weekend" on a phone with no token and no trips takes the spec\'s 19 taps (＋ 🎿 📍 ▶, then ＋ and the airport field for each of 4 friends, ▶ 11/27 11/30 Create Share, the chat and Send): no 👪 and no groups, Priya 🙋 by default, four different faces',
+      'PIA-136 AC9 "Tahoe ski weekend" on a phone with no token and no trips takes 18 taps, one under the spec\'s 19 (＋ 🎿 📍 ▶, my own airport field, then ＋ and the airport field for each of 3 friends, ▶ 11/27 11/30 Create Share, the chat and Send): no 👪 and no groups, Priya 🙋 by default, four different faces',
       { taps, empty, people, scr });
     check(failed.pop === 'P-new-when' && /⚠\s*↻/.test(failed.btn || '') && failed.draft === 'Tahoe ski weekend' && reopened.pop === 'P-new-when' && JSON.stringify(reopened.sel) === JSON.stringify(['2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30']),
       'PIA-136 AC1 a Create that fails shows ⚠ ↻ and keeps the draft; ＋ reopens it where it was (one tap retries)', { failed, reopened });
@@ -3655,6 +3674,51 @@ async function main() {
   }
 
   });
+  defSection('b', 'PIA-170 a guided first trip with real taps through the real Worker: a holiday tile to a 4-person trip in ≤9 taps, cities for airports, one tip at a time, a guest\'s first link', async () => {
+    const { ctx, page } = await phone('fresh', { worker: true, share: true });
+    let taps = 0; const tap = async (sel) => { await page.click(sel); taps++; await settle(page, 80); }, ty = (t) => page.keyboard.type(t, { delay: 0 });
+    const tip = () => page.evaluate(() => { const e = [...document.querySelectorAll('[data-coach]')].filter((x) => x.getClientRects().length && (!document.querySelector('#sheet:not([hidden])') || x.closest('#sheet'))); return e.map((x) => x.textContent.trim()).join(' | '); });
+    const focus = () => page.evaluate(() => (document.activeElement || {}).id || ''), tips = [];
+    await measureScreen(page, 'PIA-170 › the first screen');
+    const tiles = await page.$$eval('#screen .plan1', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    await labelCheck(page, 'PIA-170 › the first screen', 'first', 'screen');
+    await tap('#screen [data-act="newhol"][data-v="2027-01-01"]'); const f1 = await focus();
+    await measurePopup(page, 'PIA-170 › P-new-what (from the New Year’s tile)');
+    await ty('miami'); await settle(page, 60); await measurePopup(page, 'PIA-170 › P-new-what (a city typed)');
+    await tap('#sheet [data-act="nnext"]'); const f2 = await focus(); tips.push(await tip());
+    await measurePopup(page, 'PIA-170 › P-new-who (my own row)');
+    await ty('Ash'); await page.keyboard.press('Enter'); await ty('los angeles');
+    const chips = {};
+    for (const [n, c, pick] of [['Mom & Dad', 'chicago', 'ORD'], ['Sam', 'nyc', 'JFK'], ['Leo', 'boston', '']]) {
+      await tap('#sheet [data-act="nadd"]'); await ty(n); await page.keyboard.press('Enter'); await ty(c); await settle(page, 60);
+      chips[c] = await page.$$eval('#mem-sug .hchip', (e) => e.map((x) => x.textContent.trim()).join());
+      await measurePopup(page, 'PIA-170 › P-new-who (' + c + ' typed)');
+      if (pick) await tap('#sheet [data-act="ncity"][data-v="' + pick + '"]');
+    }
+    await tap('#sheet [data-act="nnext"]'); tips.push(await tip()); await measurePopup(page, 'PIA-170 › P-new-when (the tile\'s days)');
+    // Create stays on top of the days it covers (their numerals once drew over it)
+    const over = await page.evaluate(() => { const b = document.querySelector('#sheet [data-act="ncreate"]').getBoundingClientRect(), out = []; for (let x = b.left + 6; x < b.right - 6; x += 12) for (let y = b.top + 6; y < b.bottom - 6; y += 10) { const e = document.elementFromPoint(x, y); if (!e || !e.closest('[data-act="ncreate"]')) out.push(e && e.className); } return out; });
+    await tap('#sheet [data-act="ncreate"]'); await settle(page, 300);
+    const made = taps, id = await page.evaluate(() => JSON.parse(localStorage.getItem('pialax_watchlist_v2'))[0].id);
+    const got = await page.evaluate(() => [...document.querySelectorAll('#screen .pb-row')].length); tips.push(await tip());
+    await measureScreen(page, 'PIA-170 › the new trip, Share next');
+    const rec = await page.evaluate(async (u) => (await (await fetch(u)).json()), W + '/idea?id=' + id), doc = rec.doc || {}, mem = ((doc.idea || {}).members || []).map((m) => m.label.replace(/^\S+ /, '') + ' ' + m.airport + ' ×' + m.headcount), dates = (doc.idea || {}).dates || {};
+    check(tiles.length === 4 && /^🦃 ?Thanksgiving ?11\/25–11\/29$/u.test(tiles[0]) && /Something else$/.test(tiles[3]) && f1 === 'new-dest' && f2 === 'mem-name' && made === 9 && got === 4 && !over.length &&
+      JSON.stringify(mem) === JSON.stringify(['Ash LAX ×1', 'Mom & Dad ORD ×2', 'Sam JFK ×1', 'Leo BOS ×1']) && dates.departure === '2026-12-30' && dates.return === '2027-01-03' && chips.chicago === "ORD O'Hare,MDW Midway" && chips.nyc === 'JFK,LGA LaGuardia,EWR Newark' && chips.boston === 'BOS Boston',
+      'PIA-170 a new organizer goes from the first screen to a 4-person New Year\'s trip in 9 taps (tile, Next, ＋ and an airport pick where a city has several, Next, Create), typing cities: the days, both parents and every airport are right, and nothing draws over Create', { tiles, f1, f2, made, got, over: over.length, mem, dates, chips });
+    await page.click('#screen .step [data-act="tshare"]'); await settle(page, 200); tips.push(await tip());
+    check(JSON.stringify(tips) === JSON.stringify(['Add everyone and their citySkip', 'Good dates? Tap CreateSkip', 'Everyone answers from one linkSkip', '']), 'PIA-170 the guide says one line at a time beside its control (who, dates, share), and none while the trip waits on someone', tips);
+    // Skip, from the sheet: no more tips on this phone
+    const k = await phone('fresh'); await k.page.click('#screen .plan [data-act="new"]'); await ktype(k.page, 'A trip'); await k.page.click('#sheet [data-act="nnext"]'); await settle(k.page, 80);
+    const t0 = await k.page.$$eval('#sheet [data-coach]', (e) => e.length); await k.page.click('#sheet [data-act="coachskip"]'); await settle(k.page, 80);
+    const t1 = await k.page.$$eval('#sheet [data-coach]', (e) => e.length); await k.page.keyboard.type('Ash', { delay: 0 }).catch(() => {}); await k.page.fill('#mem-name', 'Ash'); await k.page.click('#sheet [data-act="nnext"]'); await settle(k.page, 80);
+    const t2 = await k.page.$$eval('#sheet [data-coach]', (e) => e.length); await closeSheet(k.page);
+    await measureScreen(k.page, 'PIA-170 › a kept draft\'s tile'); const tile = await k.page.$$eval('#screen .plan1', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    await k.page.click('#screen .plan1'); await settle(k.page, 100); const re = await popupId(k.page);
+    check(t0 === 1 && t1 === 0 && t2 === 0 && tile.length === 1 && /^A trip ?Keep going ▶$/.test(tile[0]) && re === 'P-new-when', 'PIA-170 Skip ends the tips for good; closed before Create, the trip is the first screen\'s one tile ("Keep going") and opens where it was left', { t0, t1, t2, tile, re });
+    await k.ctx.close(); await ctx.close();
+  });
+  const ktype = (page, t) => page.keyboard.type(t, { delay: 0 });
   defSection('b', 'PIA-157 rides with real taps through the real Worker: Mom & Dad claim a run in 2 taps (from the link and from the list), the organizer\'s ask, cover, remind and ✓, 🚌 / 🚙 in 2, ↩ in 1; PIA-159: Anjo\'s Midway times in 6, Ashwin\'s 3:47 PM in 3, the airport-only fix in 4; every state ≤14 + 5 and P-rides ≤20, unmarked', async () => {
   {
     const q = {}, momNote = (net, id) => (JSON.parse(net.kv.map.get('idea:' + id)).responses['momdad-t1'] || {}).note || '';
@@ -3979,6 +4043,9 @@ async function main() {
   ok('counted ' + screensCounted + ' screens and ' + popupsCounted + ' popups');
   check(worst.screen.n <= SCREEN_MAX, 'busiest screen: ' + worst.screen.n + ' words (' + worst.screen.label + ': ' + worst.screen.words + ')');
   check(worst.popup.n <= POPUP_MAX, 'busiest popup: ' + worst.popup.n + ' words (' + worst.popup.label + ': ' + worst.popup.words + ')');
+  // PIA-170: every line of the guide was seen by the walk but the two that need an answered trip (Lock dates, I booked: test-app and the
+  // guided job), and no phone that already holds a trip, a key or a token ever showed one of the organizer's
+  check(Object.keys(coachSeen).length >= 4 && Object.keys(coachSeen).every((t) => COACH_OK.indexOf(t) >= 0), 'PIA-170 the guide\'s lines are at most ' + COACH_MAX + ' words, one at a time, on first-trip phones only: ' + Object.keys(coachSeen).join(' · '), coachSeen);
   check(worst.step.n > 0 && worst.step.n <= STEP_MAX && stepScreens > 0, 'PIA-169 the most step words on one screen: ' + worst.step.n + ' of ' + STEP_MAX + ' (' + worst.step.label + ': ' + worst.step.words + '), on ' + stepScreens + ' trip pages, each inside the path and its card');
   check(worst.marked.n <= LBL3_MAX && markedScreens > 0, 'PIA-154 the most marked label words on one screen: ' + worst.marked.n + ' (' + worst.marked.label + ': ' + worst.marked.words + '), on ' + markedScreens + ' screens with any; each one from the list (' + LBL3_OK.join(', ') + ')');
   check(freezeLog.length >= 10 && freezeLog.every((f) => f.ok),

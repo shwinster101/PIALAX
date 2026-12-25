@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="pialax-version" content="2.0.0">
-<meta name="pialax-build" content="169">
+<meta name="pialax-build" content="170">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
@@ -526,6 +526,20 @@ button.pill { cursor: pointer; text-align: center; color: inherit; }
 /* PIA-166: the ＋ that reads "Add travelers" on an empty step 2, and a quiet one-line hint ("Dates optional", an empty Map or Calendar) */
 .sh-hd .ib.arm { border-color: var(--bad); color: var(--bad); } /* PIA-167: a kept draft's 🗑? waiting for its second tap (still: no motion) */
 .tool.lbl { display: inline-flex; gap: var(--sp-2); padding: 0 var(--sp-4); font-size: var(--fs-3); }
+/* PIA-170: the first screen's question and its picture tiles; a guided first trip's one line (.coach) */
+.plan { display: grid; gap: var(--sp-4); padding-top: var(--sp-2); }
+.plan .planq { margin: 0; font-size: var(--fs-5); font-weight: 700; text-align: center; text-wrap: balance; }
+.plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.plan1 { min-height: 128px; display: grid; justify-items: center; align-content: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-2); border: 1.5px solid var(--edge); border-radius: var(--r-3); background: var(--surface); font-size: var(--fs-3); font-weight: 700; text-align: center; min-width: 0; overflow-wrap: anywhere; }
+.plan1 .tn { font-size: var(--fs-2); font-weight: 600; color: var(--ink2); }
+.plan1 .pl { font-size: var(--fs-6); font-weight: 600; line-height: 1; }
+.plan1.wide { grid-column: 1 / -1; }
+.coach { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-1) 0 var(--sp-3); border-radius: var(--r-2); background: color-mix(in srgb, var(--focus) 12%, var(--surface)); font-size: var(--fs-2); font-weight: 600; text-align: left; }
+.coach.only { justify-content: center; padding: 0 var(--sp-3); }
+.coach button { flex: none; min-height: 44px; min-width: 44px; padding: 0 var(--sp-2); font-size: var(--fs-2); font-weight: 600; color: var(--ink2); }
+.fld.code input::placeholder { text-transform: none; font-weight: 400; letter-spacing: 0; }
+.sug { display: contents; }
+.mline.sug { display: flex; flex-wrap: wrap; } .mline.sug:empty { display: none; }
 .hintl { margin: 0; font-size: var(--fs-2); font-weight: 400; color: var(--ink2); text-align: center; }
 .tool:disabled { opacity: .4; cursor: not-allowed; }
 .tool.dis, .hchip.dis { cursor: not-allowed; }   /* (PIA-160: quiet, at the end of the sheet) */
@@ -572,6 +586,7 @@ button.pill { cursor: pointer; text-align: center; color: inherit; }
 .fld:focus-within { border-color: var(--ink); box-shadow: 0 0 0 2px var(--focus); }
 .fld.code { flex: none; width: 104px; }
 .fld.code.wide { width: 132px; }
+.fld.code.city, .mrow .fld.code.city { flex: 1 1 auto; width: auto; }   /* PIA-170: a city being typed where a code goes */
 .fld.code input { text-transform: uppercase; letter-spacing: .02em; font-weight: 700; width: 100%; }
 .fld.tiny { flex: none; width: 124px; }
 .fld.tiny input { font-variant-numeric: tabular-nums; }
@@ -833,9 +848,10 @@ textarea.linkfld { resize: none; word-break: break-all; line-height: 1.35; }
 .mrow .metog { width: 48px; height: 48px; font-size: 20px; }
 .mrow .metog[aria-pressed="false"] > span { filter: grayscale(1); opacity: .4; }
 .mrow .facepick { font-size: 24px; }
+.facepick .fx { position: absolute; right: -4px; bottom: -4px; padding: 0 4px; border-radius: var(--r-pill); background: var(--ink); color: var(--on-ink); font-size: var(--fs-1); font-weight: 700; line-height: 18px; }
 .mrow .ib.arm { border-color: var(--bad); color: var(--bad); }
 .mrow .ib.del { color: var(--bad); }
-.btn.stick { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 0 0 6px var(--surface); }
+.btn.stick { position: sticky; bottom: 0; z-index: 6; box-shadow: 0 0 0 6px var(--surface); }
 .btn.busy { opacity: .6; cursor: progress; }
 .pcrow { display: flex; align-items: center; gap: 12px; min-height: 60px; }
 .mtitle { margin: 0; font-size: var(--fs-3); font-weight: 600; overflow-wrap: anywhere; }
@@ -1450,6 +1466,27 @@ function holidays(y) {
 }
 function holidayOn(s) { var hs = holidays(+s.slice(0, 4)); for (var i = 0; i < hs.length; i++) if (hs[i].d === s) return hs[i]; return null; }
 function nextHolidays(from, n) { var y = +from.slice(0, 4); return holidays(y).concat(holidays(y + 1)).filter(function (h) { return h.d > from; }).slice(0, n); }
+/* PIA-170: a holiday as a trip's name: what its tile calls it and what someone types for it ("New Years in Miami", "xmas",
+   "4th of July"), matched on the name in lower case without apostrophes. Another people's holiday of the same name is not it. */
+var HOLIDAY_SAID = {
+  'h-ny': ['New Year’s', /\bnew ?years?\b|\bnye\b/], 'h-mem': ['Memorial Day', /\bmemorial (day|weekend)\b/],
+  'h-jul': ['July 4', /\bjuly (4|4th|fourth)\b|\b(4|4th|fourth) (of )?july\b|\bindependence day\b/], 'h-lab': ['Labor Day', /\blabou?r (day|weekend)\b/],
+  'h-tg': ['Thanksgiving', /\bthanksgiving\b/], 'h-xm': ['Christmas', /\bchristmas\b|\bx-?mas\b/]
+};
+var HOLIDAY_OTHER = /\b(chinese|lunar|korean|thai|tamil|hindu|gujarati|jewish|persian|islamic|orthodox|canadian)\b/;
+function holidayName(h) { return HOLIDAY_SAID[h.k][0]; }
+/* its days off, never before today */
+function holidaySpan(h, today) { var s = addD(h.d, h.r[0]), e = addD(h.d, h.r[1]); if (s < today) s = today; return { s: s, e: e < s ? s : e }; }
+/* the one coming holiday a trip's name says, else null: a name that says two ("Christmas to New Years"), a year that has passed, or
+   a holiday that is on right now (this one, or next year's?) is left for the person to date */
+function holidayNamed(title, today) {
+  var t = String(title || '').toLowerCase().replace(/['’]/g, ''); if (HOLIDAY_OTHER.test(t)) return null;
+  var keys = Object.keys(HOLIDAY_SAID).filter(function (k) { return HOLIDAY_SAID[k][1].test(t); }); if (keys.length !== 1) return null;
+  var yr = /\b(20\d\d)\b/.exec(t), y = +today.slice(0, 4), all = yr ? holidays(+yr[1]) : holidays(y).concat(holidays(y + 1));
+  all = all.filter(function (h) { return h.k === keys[0]; });
+  if (!yr && all.some(function (h) { return h.d <= today && addD(h.d, h.r[1]) >= today; })) return null;
+  return all.filter(function (h) { return h.d > today; })[0] || null;
+}
 
 /* ---- text ---- */
 function fnv1a(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
@@ -4746,7 +4783,7 @@ function endPrices(model, code, end, fares, now, today) {
 /* PIA-152: the build this file is, as one number: the newest ticket (scripts/messages/PIA-<n>.msg). ⚙ shows it as #<n> (free
    under the word rule), so a phone's build can be checked against main's; <meta name="pialax-build"> says the same. Every
    ticket bumps it: test-app fails while it is not the newest ticket's number, or the meta disagrees. */
-var BUILD = 169;
+var BUILD = 170;
 var APP_LIST_MAX = 50;                        // ids one list or devices link may import
 var POLL_MS = 60000;                          // background GET /idea while the page is visible
 var FOCUS_GAP_MS = 5000;                      // a focus refresh at most this often
@@ -6279,10 +6316,37 @@ function ghostCard(scope) {
   return '<div class="ghost" data-ghost="' + scope + '">' + ghostPicture() + (hasOwn(GHOST_LINE, scope) ? '<p class="hintl">' + GHOST_LINE[scope] + '</p>' : '') +
     '<button class="bigplus wide" data-act="new" aria-label="New trip" data-k="newtrip"><span aria-hidden="true">＋</span> New trip</button></div>';
 }
+/* PIA-170: a phone with no trip yet is asked what it is planning. The next three holidays are tiles (a tap starts setup with that name,
+   picture and days), the last one is anything else. A kept draft is never put aside by a tap: its own tile stands in their place, and
+   its 🗑 brings them back. */
+function planCard() {
+  var D = keptDraft(), tile = function (act, v, emoji, name, aria, dates, cls) {
+    return '<button class="plan1' + (cls || '') + '" data-act="' + act + '"' + (v ? ' data-v="' + v + '"' : '') + ' aria-label="' + esc(aria) + '" data-lbl="' + (act === 'new' ? 'Your draft' : 'New trip') + '">' + postcard({ emoji: emoji, members: [], locked: false }, 'md') +
+      '<span' + (act === 'new' ? ' data-free' : '') + '>' + esc(name) + '</span>' + (dates ? '<span class="tn">' + dates + '</span>' : '') + (act === 'new' ? '<span class="tn">Keep going <span aria-hidden="true">▶</span></span>' : '') + '</button>';
+  };
+  var h = '<section class="plan" data-ghost="trips"><h2 class="planq">What are you planning?</h2><div class="plans">';
+  if (D) return h + tile('new', '', D.scene, D.name || D.dest || '✎', 'Your draft' + (D.name ? ', ' + D.name : ''), D.s && D.e ? md(D.s) + '–' + md(D.e) : '', ' wide') + '</div></section>';
+  return h + nextHolidays(RT.today, 3).map(function (hd) {
+    var n = holidayName(hd), sp = holidaySpan(hd, RT.today), d = md(sp.s) + '–' + md(sp.e);
+    return tile('newhol', hd.d, guessScene(n), n, n + ', ' + d, d);
+  }).join('') + '<button class="plan1" data-act="new" aria-label="Something else" data-lbl="New trip" data-k="newtrip"><span class="pl" aria-hidden="true">＋</span><span>Something else</span></button></div></section>';
+}
+/* PIA-170: the guided first trip: one short line at a time beside the control it is about (who → dates → share → lock → book), each
+   gone once done and all of them with Skip. Only a phone that starts its first trip has it: no trip in its list, no edit key and no
+   token (so never the family's). uiRead().coach is the line to show next, 'done' at the end. The words are marked data-coach. */
+var COACH = ['who', 'dates', 'share', 'lock', 'book'];
+var COACH_LINE = { who: 'Add everyone and their city', dates: 'Tap first day, then last', days: 'Good dates? Tap Create', share: 'Everyone answers from one link', lock: 'Then everyone can book', book: 'Booked? Tick the box' };
+var COACH_MAX = 6;
+function coachAt() { var c = uiRead().coach; return COACH.indexOf(c) >= 0 ? c : ''; }
+function coachStart() { if (uiRead().coach === undefined && !listIds().length && !orgPhone()) uiSet({ coach: COACH[0] }); }
+function coachDone(k) { var c = COACH.indexOf(coachAt()), i = COACH.indexOf(k); if (c >= 0 && i >= c) uiSet({ coach: COACH[i + 1] || 'done' }); }
+function coachHTML(k, line) {
+  return coachAt() === k ? '<p class="coach" data-coach><span>' + COACH_LINE[line || k] + '</span><button data-act="coachskip" aria-label="Skip the tips" data-lbl="Skip tips">Skip</button></p>' : '';
+}
 function renderIdeas() {
   var act = activeItems(), sh = shelfItems();
   S.hush = false;
-  if (!act.length && !sh.length) return { id: 'trips-empty', html: topRow(true) + ghostCard('trips') };
+  if (!act.length && !sh.length) return { id: 'trips-empty', html: topRow(true) + planCard() };
   // PIA-153: one pulse at a time: while the cards' ⤒ invites its tap, ⓘ and the list share wait
   S.hush = act.concat(uiRead().shelfOpen ? sh : []).some(function (it) { return !!it.m && migInvite(it.m); }) && !!migCardPulse();
   // [Ideas | Family] appears once the phone holds two trips (one trip has no family view to switch to)
@@ -6970,6 +7034,8 @@ function remindBtn(m, who, cls, word) {
   var one = who.length === 1 ? memberIn(m, who[0]) : null, aria = esc('Remind' + (one ? ' ' + faceLabel(one) : ''));
   return '<button class="' + cls + '" data-act="' + (one ? 'nudge' : 'tshare') + '" data-v="remind" data-id="' + m.id + '"' + (one ? ' data-code="' + esc(one.code) + '"' : '') + ' aria-label="' + aria + '" data-lbl="' + aria + '"><span data-k="remind">' + SHARE + '</span> <span data-step>' + esc(word) + '</span></button>';
 }
+/* PIA-170: the guide's line for this card, on the phone that organizes the trip */
+function coachOf(m, k) { return m.org && (k === 'share' || k === 'lock' || k === 'book') ? coachHTML(k) : ''; }
 function stepBtn(m, act, g, k, word, code) {
   return '<div class="split prim"><button class="btn pri" data-act="' + act + '" data-id="' + m.id + '"' + (code ? ' data-code="' + esc(code) + '"' : '') + ' aria-label="' + word + '"><span data-k="' + k + '" aria-hidden="true">' + g + '</span> <span data-step>' + word + '</span></button></div>';
 }
@@ -6988,14 +7054,14 @@ function stepCard(m, ns) {
     quiet = alt ? '<a class="stq" ' + handoffAttrs(h.gf) + ' data-ret="' + m.id + '" data-code="' + esc(m.me.code) + '" aria-label="See flights on Google Flights" data-lbl="Google Flights" data-k="gf"><span data-step>' + alt + '</span> <span aria-hidden="true">↗</span></a>' :
       ns.alt === 'remind' ? remindBtn(m, ns.who, 'stq', rem) : '';
   }
-  return '<section class="step" data-stepk="' + (asking ? 'answer' : k) + '" aria-labelledby="step-' + m.id + '"><p class="sth" id="step-' + m.id + '" data-step>' + (k === 'set' && !asking ? '' : '<span class="stn">Next</span> ') + esc(lead + said[0]) + '</p>' + act + quiet + '</section>';
+  return '<section class="step" data-stepk="' + (asking ? 'answer' : k) + '" aria-labelledby="step-' + m.id + '"><p class="sth" id="step-' + m.id + '" data-step>' + (k === 'set' && !asking ? '' : '<span class="stn">Next</span> ') + esc(lead + said[0]) + '</p>' + act + coachOf(m, asking ? '' : k) + quiet + '</section>';
 }
 function renderTrip(id) {
   var m = modelOf(id), x = listEntry(id) || { id: id, t: '', e: '' };
   var ns = m ? nextStep(m, RT.today, RT.hhmm) : null, prim = ns ? (ns.k === 'answer' ? ns.also || 'none' : ns.k) : 'none';
   // PIA-153: one pulse at a time: ⤒'s, then (on a later draw) ⓘ's and the share's. PIA-154: ⓘ's first-run pulse also waits while my
   // answer is awaited (the card asks it); the share's dot does not (it is no pulse)
-  S.hush = !!(m && migInvite(m) && migPulse(m));
+  S.hush = !!(m && ((migInvite(m) && migPulse(m)) || (ns && !awaitsMe(m) && coachOf(m, ns.k))));   // (PIA-170: and while the guide's line shows)
   // PIA-154: the nav: ‹, 📶⚠, ⤒ while needed, the organizer's share, ⓘ and ⋯ More (✎, 📅 and ⚙ live in More and ⓘ)
   var nav = '<div class="nav"><button class="ib" data-act="back" aria-label="Back" data-k="back">‹</button>' + offBtn() + '<span class="sp"></span>' + (m ? editBtn(m) + tripShareBtn(m, prim) : '') + keyBtn(!!m && awaitsMe(m)) + (m ? moreBtn(m) : '') + '</div>';
   if (!m) return { id: 'trip-loading', html: nav + '<div class="thead">' + postcard(stubModel(x), 'th') + '<div class="thd"><h2 class="ttl" data-free>' + esc(x.t) + '</h2></div></div><div class="rowc">' + staleMark() + '</div>' };
@@ -7977,8 +8043,8 @@ var POPUP_MAX = 20;
 var SCREEN_MAX = 14;   // PIA-159: a screen's ordinary words (10 until PIA-159), beside its ≤5 marked label words; a popup stays at 20
 /* the picture follows the name until one is tapped; with no keyword it is the city scene */
 var SCENE_WORDS = [['🦃', /thanksgiving|turkey/], ['🎄', /christmas|xmas|holiday/], ['🪔', /diwali|deepavali/], ['🎂', /birthday|bday/], ['💍', /wedding|engage/],
-  ['🎉', /party|shower|reunion|celebrat|new year/], ['🌊', /beach|surf|island|cancun|hawaii|honolulu|cruise/], ['🎿', /ski|snow/], ['🗻', /hike|mountain|trek|park/],
-  ['⛺', /camp/], ['⚾', /baseball|game|match|stadium/], ['🌵', /desert|vegas|phoenix|arizona/], ['🌆', /city|nyc|visit|work|trip/]];
+  ['🎉', /party|shower|reunion|celebrat|new ?year/], ['🌊', /beach|surf|island|cancun|hawaii|honolulu|cruise|memorial day/], ['🎿', /ski|snow/], ['🗻', /hike|mountain|trek|park/],
+  ['⛺', /camp|labor day/], ['⚾', /baseball|game|match|stadium|july 4|4th of july|fourth of july/], ['🌵', /desert|vegas|phoenix|arizona/], ['🌆', /city|nyc|visit|work|trip/]];
 var SCENE_FALLBACK = '🌆';
 var FAMILY_KEYS = {}; FAMILY.forEach(function (f) { FAMILY_KEYS[f.key] = 1; });
 function guessScene(title) { var t = String(title || '').toLowerCase(); for (var i = 0; i < SCENE_WORDS.length; i++) if (SCENE_WORDS[i][1].test(t)) return SCENE_WORDS[i][0]; return SCENE_FALLBACK; }
@@ -8067,23 +8133,24 @@ function draftFromLegacy(x) {
 }
 /* what a failed Create keeps (pialax_ui_v1.draft), and reading it back (anything off-shape is dropped) */
 function draftOut(D) {
-  return { step: D.step, scene: D.scene, scenePicked: !!D.scenePicked, name: D.name, dest: D.dest, preset: D.preset, mode: D.mode, s: D.s, e: D.e, pin: D.pin, nights: D.nights, ym: D.ym,
-    caption: D.caption, captionCut: !!D.captionCut,
-    rows: D.rows.map(function (r) { var o = { face: r.face, name: r.name, ap: r.ap, n: r.n, me: !!r.me, preset: r.preset || '' }; if (r.name0 != null) o.name0 = r.name0; return o; }) };
+  return { step: D.step, scene: D.scene, scenePicked: !!D.scenePicked, name: D.name, dest: D.dest, destT: D.destT || undefined, preset: D.preset, mode: D.mode, s: D.s, e: D.e, pin: D.pin, nights: D.nights, ym: D.ym,
+    caption: D.caption, captionCut: !!D.captionCut, pinAuto: D.pinAuto || undefined,
+    rows: D.rows.map(function (r) { var o = { face: r.face, name: r.name, ap: r.ap, n: r.n, me: !!r.me, preset: r.preset || '' }; if (r.apT) o.apT = r.apT; if (r.name0 != null) o.name0 = r.name0; return o; }) };
 }
 function keptDraft() {
   var k = uiRead().draft; if (!plainObj(k)) return null;
   var D = newDraft(), str = function (v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; }, code = function (v) { return str(v, 3).toUpperCase().replace(/[^A-Z]/g, ''); };
   var iso = function (v) { return isIso(v) && v >= RT.today ? v : ''; }, used = [];
-  D.scene = faceOf(k.scene) || SCENE_FALLBACK; D.scenePicked = !!k.scenePicked; D.name = str(k.name, TITLE_CHARS); D.dest = code(k.dest);
+  D.scene = faceOf(k.scene) || SCENE_FALLBACK; D.scenePicked = !!k.scenePicked; D.name = str(k.name, TITLE_CHARS); D.dest = code(k.dest); D.destT = str(k.destT, CITY_CHARS);
   D.rows = (Array.isArray(k.rows) ? k.rows : []).filter(plainObj).slice(0, IDEA_MAX_MEMBERS).map(function (r) {
     var f = faceOf(r.face); if (!f || used.indexOf(f) >= 0) f = freeFace(used); used.push(f);
     var o = { face: f, name: str(r.name, NAME_CHARS), ap: code(r.ap), n: Math.max(1, Math.min(9, Math.round(+r.n) || 1)), me: !!r.me, preset: hasOwn(FAMILY_KEYS, r.preset) ? r.preset : '' };
     if (typeof r.name0 === 'string') o.name0 = r.name0.slice(0, NAME_CHARS);
+    if (r.apT) o.apT = str(r.apT, CITY_CHARS);
     return o;
   });
   D.preset = typeof k.preset === 'string' ? k.preset : null; D.mode = k.mode === 'window' ? 'window' : 'dates';
-  D.s = iso(k.s); D.e = D.s ? iso(k.e) : ''; D.pin = iso(k.pin); D.nights = Math.max(1, Math.min(30, Math.round(+k.nights) || 3));
+  D.s = iso(k.s); D.e = D.s ? iso(k.e) : ''; D.pin = iso(k.pin); D.pinAuto = !!k.pinAuto; D.nights = Math.max(1, Math.min(30, Math.round(+k.nights) || 3));
   // the caption is shown (📝) and capped like any typed caption: what comes back is never more than the sheet can show
   var fw = firstWords(spaced(str(k.caption, TEXT_MAX.notes)), CAPTION_WORDS), cap = clip(fw.text, CAPTION_CHARS);
   D.caption = cap; D.captionCut = !!k.captionCut || fw.more || cap !== fw.text;
@@ -8148,6 +8215,7 @@ function rebaseWho(D, m) {
 function closeEditor(D) {
   if (D.ed == null) return;
   var r = D.rows[D.ed];
+  D.more = null; if (r) settleCity(r, 'ap');
   if (r && !r.name.trim()) { if (r.code0) r.name = r.name0 || ''; else D.rows.splice(D.ed, 1); }
   else if (r) r.name = spaced(r.name);
   D.ed = null;
@@ -8161,7 +8229,7 @@ function rowProblem(D) {
     var r = D.rows[i];
     var check = !r.code0 || !nameUntouched(r) || (r.o && r.face !== r.o.face && !keepName(r.name0));
     if (check && r.name.trim() && !nameFor(r)) return { i: i, f: 'mem-name' };
-    if (r.ap && r.ap.length !== 3) return { i: i, f: 'mem-ap' };
+    if ((r.ap && r.ap.length !== 3) || r.apT) return { i: i, f: 'mem-ap' };
   }
   return null;
 }
@@ -8184,7 +8252,7 @@ function chipName(r, mode) { return mode === 'short' ? shortName(r.name) : tight
 function whoWords(D, mode) {
   var n = 0;
   D.rows.forEach(function (r, i) {
-    if (i === D.ed) { n += (r.name.trim() ? wordsIn(r.name) : 1) + (r.ap ? wordsIn(r.ap) : 1); return; }
+    if (i === D.ed) { n += (r.name.trim() ? wordsIn(r.name) : youRow(D, r) ? 2 : 1) + (wordsIn(r.apT || r.ap) || 1) + (r.apT || (r.ap && r.ap.length > 1) ? Math.min(3, cityMatches(r.apT || r.ap).length) : 0); return; }   // (PIA-170: with the airports to tap)
     n += wordsIn(chipName(r, mode)) + (mode !== 'nocode' && r.ap ? wordsIn(r.ap) : 0);
   });
   return n;
@@ -8194,7 +8262,7 @@ function whoMode(D, limit) {
   for (var k = 0; k < modes.length; k++) if (whoWords(D, modes[k]) <= limit) return modes[k];
   return 'nocode';
 }
-function whoLimit(D) { return POPUP_MAX - (D.edit ? 1 : 0); }   // 'Save' is a word; ▶ is not
+function whoLimit(D) { return POPUP_MAX - 1 - (D.edit || D.rows.length > 1 ? 0 : 2); }   // Save, or Next; and "Add travelers" while I am alone
 function stepDots(n) { return '<span class="stepdots" aria-hidden="true">' + [1, 2, 3].map(function (i) { return '<i class="' + (i === n ? 'on' : '') + '"></i>'; }).join('') + '</span>'; }
 var PREV_BTN = '<button class="ib" data-act="nprev" aria-label="Back" data-k="back">‹</button>';
 /* a kept draft (a failed Create) can be thrown away, to start again empty */
@@ -8229,13 +8297,30 @@ function chipRow(D, r, i, mode) {
     '<span class="mn">' + esc(chipName(r, mode)) + '</span>' + (!r.ap ? '<span class="w" data-k="noairport">📍?</span>' : mode !== 'nocode' ? '<b class="mc">' + esc(r.ap) + '</b>' : '') +
     (r.n > 1 ? '<span class="tn">×' + r.n + '</span>' : '') + '</button>' + meTog(D, i) + '</div>';
 }
+/* PIA-170: the open row shows a name and a city; the face button (with ×2 on it) opens the rest: another face, the headcount, 🙋 */
 function editorRow(D, r, i) {
-  var armed = D.arm === i;
-  return '<div class="mrow ed"><div class="mline"><button class="ib facepick" data-act="nface" data-v="' + i + '" aria-label="Change face">' + r.face + '</button>' +
-    '<span class="fld"><input id="mem-name" aria-label="Name" placeholder="Name" maxlength="' + NAME_CHARS + '" autocomplete="off" autocapitalize="words" spellcheck="false" value="' + esc(r.name) + '">' + cutMark(D, 'mem-name') + '</span></div>' +
-    '<div class="mline"><span class="fld code"><input id="mem-ap" aria-label="Airport" placeholder="Airport" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(r.ap) + '"></span>' +
-    '<button class="ib cntb" data-act="ncount" data-v="' + i + '" aria-label="Headcount ' + r.n + '" data-lbl="Headcount" data-k="count">×' + r.n + '</button>' + meTog(D, i) + '<span class="sp"></span>' +
-    '<button class="ib del' + (armed ? ' arm' : '') + '" data-act="ndel" data-v="' + i + '" aria-label="' + (armed ? 'Remove anyway' : 'Remove') + '">' + (armed ? '🗑⚠' : '🗑') + '</button></div></div>';
+  var armed = D.arm === i, more = D.more === i;
+  return '<div class="mrow ed"><div class="mline"><button class="ib facepick" data-act="nmore" data-v="' + i + '" aria-expanded="' + more + '" aria-label="Face and headcount" data-lbl="Face, headcount">' + r.face + '<span class="fx tn"' + (r.n > 1 ? '' : ' hidden') + '>×' + r.n + '</span></button>' +
+    '<span class="fld"><input id="mem-name" aria-label="' + (youRow(D, r) ? 'Your name' : 'Name') + '" placeholder="' + (youRow(D, r) ? 'Your name' : 'Name') + '" maxlength="' + NAME_CHARS + '" autocomplete="off" autocapitalize="words" spellcheck="false" value="' + esc(r.name) + '">' + cutMark(D, 'mem-name') + '</span></div>' +
+    (more ? '<div class="mline"><button class="ib" data-act="nface" data-v="' + i + '" aria-label="Change face">' + r.face + '</button>' +
+      '<button class="ib cntb" data-act="ncount" data-v="' + i + '" aria-label="Headcount ' + r.n + '" data-lbl="Headcount" data-k="count">×' + r.n + '</button>' + meTog(D, i) + '</div>' : '') +
+    '<div class="mline"><span class="fld code' + (r.apT ? ' city' : '') + '"><input id="mem-ap" aria-label="Airport or city" placeholder="City" maxlength="' + CITY_CHARS + '" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(r.apT || r.ap) + '"></span><span class="sp"></span>' +
+    (youRow(D, r) && D.rows.length === 1 ? '' : '<button class="ib del' + (armed ? ' arm' : '') + '" data-act="ndel" data-v="' + i + '" aria-label="' + (armed ? 'Remove anyway' : 'Remove') + '">' + (armed ? '🗑⚠' : '🗑') + '</button>') + '</div><div class="mline sug" id="mem-sug">' + memSug(D, r) + '</div></div>';
+}
+/* a new trip's own row asks for "Your name" */
+function youRow(D, r) { return !D.edit && !!r.me; }
+function memSug(D, r) { return r.apT || (r.ap && r.ap.length > 1) ? cityChips(r.apT || r.ap, 'mem', whoLimit(D) - whoWords(D, whoMode(D, whoLimit(D))) + Math.min(3, cityMatches(r.apT || r.ap).length)) : ''; }
+/* two people under one name ("Mom & Dad", "Sam and Leo") count two, until the headcount is set by hand */
+var COUPLE_RE = /\S\s*[&+]\s*\S|\S\s+and\s+\S/i;
+function coupleCount(r) {
+  if (r.nHand || r.code0 || (r.n !== 1 && !r.nAuto)) return;
+  r.nAuto = COUPLE_RE.test(r.name); r.n = r.nAuto ? 2 : 1;
+}
+/* step 2 opens on my own row (🙋), filled in from this phone's profile when it has one */
+function seedMe(D) {
+  if (D.edit || D.rows.length) return;
+  var p = splitLabel(profileLabel()), f = faceOf(p.face);
+  D.rows.push({ face: f || freeFace([], phoneFaces()), name: profileName(), ap: '', n: 1, me: true, preset: '' }); D.ed = 0;
 }
 /* the trip's picture and name, one control set: P-new-what, P-edit's 🏷📍 and (PIA-153) ⤒ Update trip's review. D = {scene, name,
    cuts}. The name being typed counts (≤12 words can be typed); an existing longer trip name is free, as trip names are */
@@ -8245,6 +8330,78 @@ function titleFields(D, act, fid, wid) {
     '<div class="scenes" role="group" aria-label="Picture">' + SCENES.map(function (e, i) { return '<button data-act="' + act + '" data-v="' + i + '" aria-pressed="' + (D.scene === e) + '" data-lbl="Picture">' + e + '</button>'; }).join('') + '</div>' +
     '<div class="fld" id="' + wid + '"' + (free ? ' data-free' : '') + '><label for="' + fid + '" aria-hidden="true">🏷</label><input id="' + fid + '" aria-label="Trip name" placeholder="Trip name" maxlength="' + TITLE_CHARS + '" autocomplete="off" value="' + esc(D.name) + '">' + cutMark(D, fid) + '</div>';
 }
+/* PIA-170: a city typed where an airport goes ("Chicago", "nyc", "Vegas"): up to 3 of the airports the app knows there, each a tap.
+   A 3-letter code still works as it always did. Cities that share a name say which one they are. */
+var CITY_IN = { PDX: 'OR', PWM: 'ME', SGF: 'MO', SPI: 'IL', MAN: 'UK', MHT: 'NH', MEL: 'AU', MLB: 'FL', SJC: 'CA', SJO: 'CR' };
+var CITY_FIRST = { ORD: 1, DFW: 1, IAH: 1, JFK: 1, LHR: 1, PBI: 1 };
+var CITY_ALIAS = { nyc: 'new york', 'new york city': 'new york', sf: 'san francisco', la: 'los angeles', dc: 'washington', 'washington dc': 'washington', philly: 'philadelphia' };
+var CITY_CHARS = 24, CITY_WORDS = 4, CITY_KEYS = null;
+function cityKey(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim(); }
+function cityMatches(text) {
+  var q = cityKey(text), hit = function (w) {
+    var out = [];
+    if (w.length >= 3) Object.keys(CITY_KEYS).forEach(function (c) { var n = CITY_KEYS[c], r = n === w ? 0 : n.indexOf(w) === 0 ? 1 : (' ' + n).indexOf(' ' + w) > 0 ? 2 : -1; if (r >= 0) out.push({ c: c, r: r }); });
+    if (w === 'new york') out.push({ c: 'EWR', r: 0.5 });
+    return out;
+  };
+  if (!CITY_KEYS) { CITY_KEYS = {}; Object.keys(AIRPORTS).forEach(function (c) { CITY_KEYS[c] = cityKey(AIRPORTS[c][0]); }); }
+  if (AIRPORTS[q.toUpperCase()]) return [];   // a code the app knows is the answer
+  q = hasOwn(CITY_ALIAS, q) ? CITY_ALIAS[q] : q;
+  var ms = hit(q); if (!ms.length && / [a-z]{2}$/.test(q)) ms = hit(q.slice(0, -3));   // "chicago il"
+  if (ms.some(function (x) { return x.r === 0; })) ms = ms.filter(function (x) { return x.r < 1; });
+  // (the airports of one city together, a big one's city first, and its main airport first)
+  var lead = {}; ms.forEach(function (x) { if (CITY_FIRST[x.c]) lead[CITY_KEYS[x.c]] = 1; });
+  return ms.sort(function (a, b) {
+    var m = CITY_KEYS[a.c], n = CITY_KEYS[b.c];
+    return a.r - b.r || (lead[n] || 0) - (lead[m] || 0) || (m === n ? 0 : m < n ? -1 : 1) || (CITY_FIRST[b.c] || 0) - (CITY_FIRST[a.c] || 0) || (a.c < b.c ? -1 : 1);
+  }).map(function (x) { return x.c; });
+}
+/* the airports to tap for what is typed: the code, and (while the popup has the words) which one it is */
+function cityChips(text, f, room) {
+  var all = cityMatches(text), ms = all.slice(0, 3);
+  if (!ms.length) return cityKey(text).length > 3 ? '<span class="w" data-k="unknown">📍⚠</span>' : '';
+  // (which one: its state where cities share a name; the airport's own name in the city typed; else its city)
+  var tag = function (c) { return CITY_IN[c] || (ms.length > 1 && CITY_KEYS[c] === CITY_KEYS[ms[0]] && all.every(function (x) { return CITY_KEYS[x] === CITY_KEYS[c] || x === 'EWR'; }) ? (hasOwn(AIRPORT_NAME, c) && AIRPORT_NAME[c] !== c ? AIRPORT_NAME[c] : '') : AIRPORTS[c][0]); };
+  var words = ms.reduce(function (n, c) { return n + 1 + wordsIn(tag(c)); }, 0), tags = words <= room;
+  return ms.map(function (c) {
+    var t = tags || CITY_IN[c] ? tag(c) : '';
+    return '<button class="hchip" data-act="ncity" data-f="' + f + '" data-v="' + c + '" aria-label="' + esc(c + ', ' + AIRPORTS[c][0]) + '" data-lbl="' + esc(AIRPORTS[c][0]) + '"><b>' + c + '</b>' + (t ? ' ' + esc(t) : '') + '</button>';
+  }).join('');
+}
+/* what an airport field holds as it is typed: at most 3 letters are a code (k), anything longer a city still to be picked (k + 'T') */
+function typedCity(t, o, k) {
+  var raw = t.value.toUpperCase().replace(/[^\p{L} .'’\-]/gu, '').replace(/^\s+/, '').replace(/\s+/g, ' ').slice(0, CITY_CHARS), code = /^[A-Z]{0,3}$/.test(raw);
+  if (raw.split(' ').length > CITY_WORDS) raw = raw.split(' ').slice(0, CITY_WORDS).join(' ');
+  if (raw !== t.value) t.value = raw;
+  o[k] = code ? raw : ''; o[k + 'T'] = code ? '' : raw;
+  var w = t.closest && t.closest('.fld'); if (w) w.classList.toggle('city', !code);
+}
+/* a typed city with one airport is that airport; false while one is still to be picked (never dropped silently) */
+function settleCity(o, k) {
+  var T = o[k + 'T'] || (String(o[k] || '').length === 2 ? o[k] : ''); if (!T) return true;
+  var ms = cityMatches(T); if (ms.length !== 1) return !o[k + 'T'];
+  o[k] = ms[0]; o[k + 'T'] = ''; return true;
+}
+/* step 1's words before its airport chips: the name (free past 12 words), what is typed for the place, Next or Save */
+function whatRoom(D) { var n = wordsIn(D.name); return POPUP_MAX - (n > TITLE_WORDS ? 0 : n || 2) - (wordsIn(D.destT || D.dest) || 1) - 1; }
+function destSug(D) {
+  if (D.destT || (D.dest && D.dest.length > 1)) { var c = cityChips(D.destT || D.dest, 'dest', whatRoom(D)); if (c || D.destT) return c; }
+  return uniq(seenModels().map(function (x) { return x.dest; }).filter(Boolean)).filter(function (x) { return x !== D.dest; }).slice(0, 3)
+    .map(function (x) { return '<button class="hchip" data-act="nrecent" data-v="' + x + '">' + x + '</button>'; }).join('');
+}
+/* PIA-170: a name that says a holiday brings its days ("New Years in Miami": 12/30–1/3), shown on step 1 as they fill. Days someone
+   picked are never replaced; days that came from the name go when the name stops saying it. D.hol: the holiday the name filled */
+function putHoliday(D, hd) { var sp = holidaySpan(hd, RT.today); D.s = sp.s; D.e = sp.e; D.stage = 0; D.ym = ym(hd.d); if (D.mode === 'dates') { D.pin = hd.d; D.pinAuto = true; } else D.nights = Math.max(1, Math.min(D.nights, diffD(D.s, D.e) || 1)); }
+function nameHoliday(D) {
+  if (D.edit || (D.s && !D.hol)) return;
+  var hd = holidayNamed(D.name, RT.today); if ((hd ? hd.d : '') === (D.hol || '')) return;
+  if (hd) { putHoliday(D, hd); D.hol = hd.d; } else { D.s = D.e = D.pin = D.hol = ''; D.stage = 0; D.ym = shiftMonth(ym(RT.today), 1); }
+}
+function whatDays(D) {
+  if (D.edit || !D.s || !D.e) return '';
+  var hd = holidayOn(D.pin || '') || null;
+  return (hd ? '<span data-k="' + hd.k + '">' + hd.g + '</span> ' : '') + '<span class="tn">' + md(D.s) + '–' + md(D.e) + '</span> <span data-k="nights">' + diffD(D.s, D.e) + G('🌙') + '</span>';
+}
 /* step 1 (P-new-what; P-edit 🏷📍): the picture, the name, an optional destination (any 3 letters; one the app does
    not know is marked 📍⚠ and never blocks; locked while the dates are 🔒 or the trip is closed) and up to 3 recent places */
 function whatHTML(sh, D) {
@@ -8252,10 +8409,10 @@ function whatHTML(sh, D) {
   var h = D.edit ? shHd('<span aria-hidden="true">✎</span>') : shHd(stepDots(1), { right: keptBtn(D) });
   h += titleFields(D, 'nscene', 'new-title', 'fld-title');
   var unknown = D.dest.length === 3 && !airportInfo(D.dest).known;
-  var recent = locked ? [] : uniq(seenModels().map(function (x) { return x.dest; }).filter(Boolean)).filter(function (c) { return c !== D.dest; }).slice(0, 3);
-  h += '<div class="rowc"><span class="fld code wide"><label for="new-dest" aria-hidden="true">📍</label><input id="new-dest" aria-label="Destination" placeholder="Airport" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(D.dest) + '"' + (locked ? ' disabled' : '') + '></span>' +
+  if (!D.edit) h += '<div class="readout" id="what-days"' + (whatDays(D) ? '' : ' hidden') + '>' + whatDays(D) + '</div>';
+  h += '<div class="rowc"><span class="fld code wide' + (D.destT ? ' city' : '') + '"><label for="new-dest" aria-hidden="true">📍</label><input id="new-dest" aria-label="Destination" placeholder="City" maxlength="' + CITY_CHARS + '" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(D.destT || D.dest) + '"' + (locked ? ' disabled' : '') + '></span>' +
     (locked ? '<span class="lockd" data-k="lock">🔒</span>' : '<span id="dest-warn" class="w" data-k="unknown"' + (unknown ? '' : ' hidden') + '>📍⚠</span>') +
-    recent.map(function (c) { return '<button class="hchip" data-act="nrecent" data-v="' + c + '">' + c + '</button>'; }).join('') + '</div>';
+    '<span class="sug" id="dest-sug">' + (locked ? '' : destSug(D)) + '</span></div>';
   if (!D.edit && capChip(D)) h += '<div class="rowc">' + capChip(D) + '</div>';
   var ok = !!D.name.trim();
   h += D.edit ? primaryBtn(D, 'esave1', 'Save', ok) : '<button class="btn pri wide stick' + (ok ? '' : ' dis') + '" data-act="nnext" data-why="1" aria-label="Next"' + (ok ? '' : ' aria-disabled="true"') + '>Next <span aria-hidden="true">▶</span></button>';
@@ -8273,9 +8430,11 @@ function whoHTML(sh, D) {
     }).join('') + '</div>';
   }
   var mode = whoMode(D, whoLimit(D)), over = D.rows.length > IDEA_MAX_MEMBERS;
+  if (!D.edit) h += coachHTML('who');
   h += '<div class="mlist">' + D.rows.map(function (r, i) { return i === D.ed ? editorRow(D, r, i) : chipRow(D, r, i, mode); }).join('') + '</div>';
-  // (PIA-166: while nobody is added yet, ＋ reads "Add travelers", 2 words: the owner's choice over a glyph alone)
-  if (D.rows.length < IDEA_MAX_MEMBERS) h += '<div class="rowc">' + (D.rows.length ? '<button class="tool" data-act="nadd" aria-label="Add person">＋</button>'
+  // (PIA-166: while nobody is added yet, ＋ reads "Add travelers", 2 words: the owner's choice over a glyph alone; PIA-170: my own row
+  // is there from the start, so it reads so until there is someone else)
+  if (D.rows.length < IDEA_MAX_MEMBERS) h += '<div class="rowc">' + (D.rows.length > 1 || D.edit ? '<button class="tool" data-act="nadd" aria-label="Add person">＋</button>'
     : '<button class="tool lbl" data-act="nadd" aria-label="Add travelers"><span aria-hidden="true">＋</span> Add travelers</button>') + '</div>';
   // more people than a trip holds (a join request on a full trip, or someone added on another device meanwhile):
   // the count is shown, and Save waits until someone is removed
@@ -8300,6 +8459,7 @@ function whenHTML(sh, D) {
     '<button data-act="nmode" data-v="window" aria-pressed="' + !dated + '" aria-label="Flexible"><span aria-hidden="true">⟦⟧</span> Flexible</button></span></div>';
   // (PIA-166: while no date is picked, "Dates optional": an idea may start undated, and Create works without them)
   if (!D.s) h += '<p class="hintl">Dates optional</p>';
+  h += coachHTML('dates', D.s && D.e ? 'days' : 'dates');
   var hols = soonHolidays();
   if (hols.length) h += '<div class="rowc">' + hols.map(function (hd) { return '<button class="hchip" data-act="nhol" data-v="' + hd.d + '" aria-label="Holiday ' + md(hd.d) + '" data-lbl="Holiday">' + hd.g + ' ' + md(hd.d) + '</button>'; }).join('') + '</div>';
   h += monthHeader(D.ym, 'nmonth', ym(RT.today));
@@ -8599,6 +8759,8 @@ SHEETS.face = function (sh) {
   var many = m.members.length > 6 || 3 + 2 + full > POPUP_MAX, mine = meFor(m.id), mark = mine || sh.p.pre || sh.p.hint || '', you = mine || (sh.p.hint ? sh.p.pre : '');
   var ask = joinAsk(m.id), asked = ask && !m.members.some(function (x) { return x.norm && x.norm === normName(ask.name); }) ? ask : null;
   var tiles = m.members.filter(function (x) { return !!x.name; }).concat(m.members.filter(function (x) { return !x.name; }));
+  // PIA-170: a phone's first trip, and it does not know who it is yet: one line says what to do
+  if (!L.join && !mark && !orgPhone() && !Object.keys(readMap(ST.me)).length && listIds().length <= 1) h += '<p class="coach only" data-coach>Tap your face</p>';
   h += '<div class="ptile">' + tiles.map(function (x) {
     var hinted = sh.p.hint === x.code && mark !== x.code;
     return '<button class="tile' + (mark === x.code ? ' hint' : '') + (hinted ? ' hinted' : '') + (x.name ? '' : ' legacy') + '"' + (mark === x.code ? ' id="pf-mark"' : '') + ' data-act="pickface" data-id="' + m.id + '" data-code="' + esc(x.code) +
@@ -10156,13 +10318,23 @@ function sheetWrite(sh, delta, after, failed) {
 function openCreate(o) {
   o = o || {};
   if (!RT) RT = runCtx();
-  var d = o.draft || (o.legacy ? draftFromLegacy(o.legacy) : (keptDraft() || newDraft(o.start)));
-  openSheet('new', {}, { local: { d: d }, focus: d.step === 1 ? 'new-title' : null });
+  if (!o.draft && !o.legacy) coachStart();   // PIA-170: a phone's first trip is guided
+  var kept = o.draft || o.legacy ? null : keptDraft();
+  var d = o.draft || (o.legacy ? draftFromLegacy(o.legacy) : (kept || (o.hol ? draftFromHoliday(o.hol) : newDraft(o.start))));
+  openSheet('new', {}, { local: { d: d }, focus: d.step === 1 ? (d.tile ? 'new-dest' : 'new-title') : null });
+}
+/* PIA-170: a holiday tile's trip: its name, picture and days are in, and the place is what is asked */
+function draftFromHoliday(hd) {
+  var D = newDraft(); D.name = holidayName(hd); D.scene = guessScene(D.name); putHoliday(D, hd); D.tile = D.name;
+  return D;
 }
 /* PIA-167: a create sheet closed before Create (⌄, the scrim, Back) keeps what is in it, with its step (pialax_ui_v1.draft, the
    place a failed Create's draft already had): ＋ reopens it where it was and 🗑 (a second tap) throws it away. A sheet emptied
    again keeps nothing; a Create still on its way decides for itself (kept on a failure, gone once the trip is made) */
-function draftHas(D) { return !!(spaced(D.name) || D.dest || D.s || D.step > 1 || spaced(D.caption)); }
+function draftHas(D) {
+  if (D.tile && D.tile === spaced(D.name) && !D.dest && !D.destT && D.step === 1 && !spaced(D.caption) && !D.scenePicked) return false;   // (PIA-170: a tile only looked at: its tile is still there)
+  return !!(spaced(D.name) || D.dest || D.destT || D.s || D.step > 1 || spaced(D.caption));
+}
 function keepCreate(D) {
   if (!D || D.edit || D.busy) return;
   if (draftHas(D)) uiSet({ draft: draftOut(D) });
@@ -10230,18 +10402,22 @@ function onTyped(t) {
     var D = L.d, nv = takeTyped(t, D.name, TITLE_WORDS, D, function () { pulseFld('new-title'); });
     D.name = nv;
     if (!D.scenePicked && !D.edit) { var g = guessScene(nv); if (g !== D.scene) { D.scene = g; patchScene(D); } }   // the picture follows the name until one is tapped
+    nameHoliday(D); var wd = $('#what-days'); if (wd) { wd.innerHTML = whatDays(D); wd.hidden = !wd.innerHTML; }
+    var ds0 = $('#dest-sug'); if (ds0 && D.destT) ds0.innerHTML = destSug(D);
     syncNext(D);
     var sb = $('#sheet [data-act="esave1"]'); if (sb && !D.busy) sb.disabled = !nv.trim();
   } else if (t.id === 'new-dest' && L.d) {
-    var cv = t.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); if (cv !== t.value) t.value = cv;
-    L.d.dest = cv;
+    typedCity(t, L.d, 'dest'); var cv = L.d.dest;
     var w = $('#dest-warn'); if (w) w.hidden = !(cv.length === 3 && !airportInfo(cv).known);
+    var ds = $('#dest-sug'); if (ds) ds.innerHTML = destSug(L.d);
   } else if ((t.id === 'mem-name' || t.id === 'mem-ap') && L.d) {
     var D2 = L.d, r = D2.ed != null ? D2.rows[D2.ed] : null; if (!r) return;
     var mode0 = whoMode(D2, whoLimit(D2));
-    if (t.id === 'mem-ap') { var a = t.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); if (a !== t.value) t.value = a; r.ap = a; }
+    if (t.id === 'mem-ap') { typedCity(t, r, 'ap'); var ms = $('#mem-sug'); if (ms) ms.innerHTML = memSug(D2, r); }
     else {
       r.name = takeTyped(t, r.name, NAME_WORDS, D2, function () { pulseFld('mem-name'); });
+      coupleCount(r); var fx = $('#sheet .mrow.ed .fx'), cb = $('#sheet .mrow.ed .cntb');
+      if (fx) { fx.textContent = '×' + r.n; fx.hidden = r.n < 2; } if (cb) { cb.textContent = '×' + r.n; cb.setAttribute('aria-label', 'Headcount ' + r.n); }
       var mt = $('#sheet .mrow.ed .metog'); if (mt) mt.setAttribute('aria-label', 'Me: ' + (shortName(r.name) || 'Person'));
     }
     if (mode0 !== whoMode(D2, whoLimit(D2))) patchChips(D2);
@@ -10676,24 +10852,33 @@ var ACTS = {
     render(true);
   },
   new: function (el) { openCreate({ start: el.dataset.date || '' }); },
+  newhol: function (el) { var hd = holidayOn(el.dataset.v); if (hd) openCreate({ hol: hd }); },   // PIA-170: a first-screen tile
+  coachskip: function () { uiSet({ coach: 'done' }); if (S.sheet) renderSheet(false); else render(true); },
+  /* PIA-170: an airport picked for the city typed */
+  ncity: function (el) {
+    var D = S.sheet.local.d, c = normIata(el.dataset.v), r = D.ed != null ? D.rows[D.ed] : null; if (!c) return;
+    if (el.dataset.f === 'dest') { D.dest = c; D.destT = ''; } else if (r) { r.ap = c; r.apT = ''; }
+    renderSheet(false);
+  },
+  nmore: function (el) { var D = S.sheet.local.d, i = +el.dataset.v; if (!D.rows[i]) return; D.more = D.more === i ? null : i; renderSheet(false); },
   /* PIA-136: P-new-what → P-new-who → P-new-when */
   nscene: function (el) { var D = S.sheet.local.d, e = SCENES[+el.dataset.v]; if (!e) return; D.scene = e; D.scenePicked = true; renderSheet(false); },
-  nrecent: function (el) { var D = S.sheet.local.d; D.dest = normIata(el.dataset.v); renderSheet(false); },
+  nrecent: function (el) { var D = S.sheet.local.d; D.dest = normIata(el.dataset.v); D.destT = ''; renderSheet(false); },
   nnext: function () {
     var sh = S.sheet, D = sh.local.d;
     if (D.step === 1) {
       if (!D.name.trim()) { pulseFld('new-title'); return; }
-      if (D.dest && D.dest.length !== 3) { pulseFld('new-dest'); return; }   // a code cut short is never dropped silently
-      D.step = 2; sh.focus = null; renderSheet(true); return;
+      if (!settleCity(D, 'dest') || (D.dest && D.dest.length !== 3)) { pulseFld('new-dest'); return; }   // a code cut short, or a city with an airport still to pick, is never dropped silently
+      D.step = 2; seedMe(D); sh.focus = D.ed === 0 ? (D.rows[0].name ? 'mem-ap' : 'mem-name') : null; renderSheet(true); if (sh.focus) focusId(sh.focus); return;
     }
     if (D.step !== 2) return;
     closeEditor(D);
     var bad = rowProblem(D);
     if (bad) { D.ed = bad.i; renderSheet(false); pulseFld(bad.f); return; }
-    if (!D.rows.length) { renderSheet(false); pulseEl($('#sheet [data-act="nadd"]')); return; }
+    if (!D.rows.length) { seedMe(D); renderSheet(false); pulseFld('mem-name'); return; }   // (PIA-170: my own row asks for my name)
     // the sheet asks, and never guesses, which one is me: no 🙋, no ▶ (the 🙋 column pulses)
     if (!D.rows.some(function (r) { return r.me; })) { renderSheet(false); $$('#sheet .metog').forEach(function (b) { pulseEl(b); }); return; }
-    D.step = 3; sh.focus = null; renderSheet(true);
+    D.step = 3; sh.focus = null; coachDone('who'); renderSheet(true);
   },
   nprev: function () { var sh = S.sheet, D = sh.local.d; if (D.step === 2) closeEditor(D); D.arm = null; D.step = Math.max(1, D.step - 1); sh.focus = D.step === 1 ? 'new-title' : null; renderSheet(true); },
   nedit: function (el) { var D = S.sheet.local.d, keep = D.rows[+el.dataset.v]; if (!keep) return; closeEditor(D); D.ed = D.rows.indexOf(keep); D.arm = null; setCut(D, 'mem-name', false); renderSheet(false); focusId('mem-name'); },
@@ -10714,26 +10899,28 @@ var ACTS = {
     for (var j = 1; j <= FACES.length; j++) { var f = FACES[(i + j) % FACES.length]; if (used.indexOf(f) < 0) { r.face = f; break; } }
     renderSheet(false);
   },
-  ncount: function (el) { var r = S.sheet.local.d.rows[+el.dataset.v]; if (!r) return; r.n = r.n >= 9 ? 1 : r.n + 1; renderSheet(false); },
+  ncount: function (el) { var r = S.sheet.local.d.rows[+el.dataset.v]; if (!r) return; r.n = r.n >= 9 ? 1 : r.n + 1; r.nHand = true; r.nAuto = false; renderSheet(false); },
   nme: function (el) { var D = S.sheet.local.d, i = +el.dataset.v; if (!D.rows[i]) return; D.rows.forEach(function (r, k) { r.me = k === i; }); renderSheet(false); },
   ndel: function (el) {
     var D = S.sheet.local.d, i = +el.dataset.v, r = D.rows[i]; if (!r) return;
     if (D.edit && r.ans && D.arm !== i) { D.arm = i; renderSheet(false); return; }   // they answered: a second tap (their answers go too)
     D.rows.splice(i, 1); D.ed = null; D.arm = null; if (!D.edit) D.preset = null; renderSheet(false);
   },
-  nmode: function (el) { var D = S.sheet.local.d; D.mode = el.dataset.v === 'window' ? 'window' : 'dates'; D.s = D.e = D.pin = ''; D.stage = 0; D.pinMode = false; renderSheet(false); },
+  nmode: function (el) { var D = S.sheet.local.d; D.mode = el.dataset.v === 'window' ? 'window' : 'dates'; D.s = D.e = D.pin = D.hol = ''; D.stage = 0; D.pinMode = false; renderSheet(false); },
   nmonth: function (el) { var D = S.sheet.local.d, nx = shiftMonth(D.ym, +el.dataset.v); if (nx < ym(RT.today)) return; D.ym = nx; renderSheet(false); },
   nday: function (el) {
     var D = S.sheet.local.d, d = el.dataset.v; if (!isIso(d) || d < RT.today) return;
-    if (D.pinMode && D.mode === 'dates') { D.pin = D.pin === d ? '' : d; D.pinMode = false; renderSheet(false); return; }
+    D.hol = '';   // (PIA-170: a day picked here is the person's, no longer the name's)
+    if (D.pinMode && D.mode === 'dates') { D.pin = D.pin === d ? '' : d; D.pinAuto = false; D.pinMode = false; renderSheet(false); return; }
     if (D.stage === 0 || !D.s) { D.s = d; D.e = ''; D.stage = 1; } else if (d < D.s) D.s = d; else { D.e = d; D.stage = 0; }
     if (D.mode === 'window' && D.s && D.e) D.nights = Math.max(1, Math.min(D.nights, diffD(D.s, D.e) || 1));
+    // (PIA-170: a 📌 the holiday brought goes when the days picked leave it out: it would hold Create for a day nobody asked for)
+    if (D.pinAuto && D.s && D.e && (D.pin < D.s || D.pin > D.e)) { D.pin = ''; D.pinAuto = false; }
     renderSheet(false);
   },
   nhol: function (el) {
     var D = S.sheet.local.d, hd = holidayOn(el.dataset.v); if (!hd) return;
-    D.s = maxD(addD(hd.d, hd.r[0]), RT.today); D.e = maxD(addD(hd.d, hd.r[1]), D.s); D.stage = 0; D.ym = ym(hd.d);
-    if (D.mode === 'dates') D.pin = hd.d; else D.nights = Math.max(1, Math.min(D.nights, diffD(D.s, D.e) || 1));
+    putHoliday(D, hd); D.hol = '';
     renderSheet(false);
   },
   npin: function () { var D = S.sheet.local.d; D.pinMode = !D.pinMode; renderSheet(false); },
@@ -10753,7 +10940,7 @@ var ACTS = {
         if (mine()) renderSheet(false); else showError(D.failed);
         return r;
       }
-      uiSet({ draft: undefined });
+      uiSet({ draft: undefined }); coachDone('dates');
       flyIn(r.id);
       // the trip opens over the create sheet (or when nothing is open); a sheet opened meanwhile is left as it is
       if (!S.sheet || mine()) openTrip(r.id); else { changed(); toast(D.scene); }
@@ -10777,7 +10964,7 @@ var ACTS = {
     var sh = S.sheet, D = sh.local.d, m = modelOf(sh.p.id); if (!m || D.busy) return null;
     if (!D.name.trim()) { pulseFld('new-title'); return null; }
     var fixed = m.locked || m.closed;
-    if (!fixed && D.dest && D.dest.length !== 3) { pulseFld('new-dest'); return null; }
+    if (!fixed && (!settleCity(D, 'dest') || (D.dest && D.dest.length !== 3))) { pulseFld('new-dest'); return null; }
     var title = titleOf(D.scene, spaced(D.name)), delta = {};
     if (title !== m.title) delta.title = title;
     if (!fixed && D.dest !== m.dest) delta.destination = { airport: D.dest };   // the answered members' flights follow (organizerEdit)
@@ -10865,7 +11052,7 @@ var ACTS = {
       return;
     }
     // PIA-137: its dot goes at once (PIA-154: for the rest of this visit too, while the plan stays as it was shared)
-    var shared = function () { recordTripShared(id, hash); (S.sharedNow || (S.sharedNow = {}))[id] = hash; render(true); };
+    var shared = function () { recordTripShared(id, hash); if (m.org) coachDone('share'); (S.sharedNow || (S.sharedNow = {}))[id] = hash; render(true); };
     shareLink(url, function (how) { if (how === 'link') return; shared(); toast(SHARED); }, shared);
   },
   key: function () { S.keyPulse = false; uiSet({ keySeen: true }); openSheet('key', {}); },
@@ -11187,6 +11374,7 @@ var ACTS = {
     S.timesPulse = { id: id, code: code, at: nowMs() };
     return setBooked(id, code, true, { by: 'self' }).then(function (r) {
       if (!r.ok) { S.timesPulse = null; showError(r.code, r.retry); return r; }
+      if (coachAt()) { coachDone('book'); render(true); }
       var n = modelOf(id), done = !!(n && n.stage === 'done' && was !== 'done');
       toast(done ? '✈ 🏁' : '✈', function () {
         S.timesPulse = null;
@@ -11378,7 +11566,7 @@ var ACTS = {
     LOCKING[id] = true;
     return lockDates(id).then(function (r) {
       delete LOCKING[id];
-      if (r.ok) toast('🔒', unlockUndo(id));
+      if (r.ok) { coachDone('lock'); render(true); toast('🔒', unlockUndo(id)); }
       else if (r.held) toast(r.code === 'closed' ? '🏁' : '🔒');
       else showError(r.code || 'network', r.retry);
       return r;

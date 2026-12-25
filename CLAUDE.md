@@ -73,6 +73,14 @@ P-pet ticks (`pet`) and its 🎊 flag (`party`), for the trips in its list, and 
 create sheet's draft (`draft`): one closed before Create (PIA-167, with its step) or
 one a failed Create kept; ＋ reopens it, and 🗑 throws it away on a second tap.
 
+A first trip is guided (PIA-170). A phone with no trips asks "What are you planning?"
+(the next three holidays as tiles, or its kept draft). A holiday in a trip's name fills
+its days, never over days someone picked. Create's airport fields take a city
+(`cityMatches`, over AIRPORTS) or a code; one still to be picked is kept as typed
+(`destT`, `apT`), never dropped. `pialax_ui_v1.coach` is the guide's next line (who,
+dates, share, lock, book, then `done`), started only on a phone with no trip, no edit
+key and no token, so the family's phones never have it.
+
 The trip page has one call to action (PIA-169): the model's `tripPath` (Ask → Lock →
 Book → Go, travelers standing at the stop they still have to do; hosts and Out stand
 nowhere) and `nextStep` (what this phone does next, or whom the trip waits on) are
@@ -103,7 +111,8 @@ words (`data-lbl3`, PIA-156) from the allowlist (Lock dates, I booked, Landing t
 Track, Lands, Leaves; Tue, Wed, Thu on Calendar only; Hosting in the trip page's key
 rows only; Rides in the trip page's key rows and card only), plus, on the trip page
 alone, at most 12 step words (`data-step`, PIA-169: the path's Ask Lock Book Go and its
-next-step card); popups at most 20
+next-step card). A first trip's guide line (`data-coach`, PIA-170) is counted apart, one
+at a time and at most 6 words, Skip among them, on a screen or a popup. Popups at most 20
 and mark none. ✈ alone means booked. Count visible
 whitespace-separated tokens with a Unicode letter, including names, airport
 codes, labels, placeholders, typed values and a time's AM / PM. Trip names and the pet travel and at-home reference folds marked `data-free`,
@@ -130,11 +139,13 @@ attention motion has a still reduced-motion cue. System fonts only (ui-rounded f
 numerals). Polish never adds a word: test-words compares each screen and popup it
 measures with `scripts/fixtures/census-159.json` (captured at #159). Words are added
 only by the owner's choice, with their census states re-baselined and nothing else:
-PIA-166 added "＋ Add travelers" (an empty step 2), "Dates optional" (step 3 before a
+PIA-166 added "＋ Add travelers" (step 2; since PIA-170 until someone besides me is there), "Dates optional" (step 3 before a
 day is picked), "Your trip on a map" and "Your trip’s days" (an empty Map and
 Calendar), 48 states re-baselined at #166; PIA-167 added "Next" on ▶ (steps 1 and 2)
 and "Dates" / "Flexible" on step 3's modes, 241 states re-baselined at #167; PIA-169
-added the path and its card, 151 states re-baselined and 5 that no longer exist dropped.
+added the path and its card, 151 states re-baselined and 5 that no longer exist dropped;
+PIA-170 added the first screen's question and tiles, "City" for "Airport" and "Your name",
+45 states re-baselined, and 4 long-press labels now behind the face button dropped.
 
 Preserve strict CSP, exact d3/topojson paths and their frozen SRI hashes, exact
 world-atlas@2.0.2 URL and runtime SHA-256, no external fonts/styles/images, and

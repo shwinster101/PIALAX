@@ -61,7 +61,7 @@ const EXPECT = ['S', 'DOCS', 'STAT', 'FAIL', 'PEND', 'WSEQ', 'KEYBAD', 'ST', 're
   'ACTS', 'renderIdeas', 'renderTabbar', 'renderSelected', 'activeItems', 'shelfItems', 'tripsBadge', 'unsharedIds', 'shareModels', 'sharedWl', 'recordShared', 'saveState',
   'SAVED_NEW', 'freshCodes', 'myFace', 'dirBase', 'shareBase', 'seenFor', 'readFares', 'listAdd', 'uiSet',
   // PIA-136
-  'uiRead', 'openCreate', 'presetChips', 'keptDraft', 'requestDraft', 'whoMode', 'whoWords', 'profileLabel', 'renderTrip', 'popupName', 'openTrip', 'renderSheet', 'meFor',
+  'uiRead', 'openCreate', 'presetChips', 'cityMatches', 'onTyped', 'keptDraft', 'requestDraft', 'whoMode', 'whoWords', 'profileLabel', 'renderTrip', 'popupName', 'openTrip', 'renderSheet', 'meFor',
   'sheetName', 'OWED',
   // PIA-137
   'whoFor', 'meCode', 'listEntry', 'sharePulse', 'faceCheck',
@@ -1158,22 +1158,24 @@ function norm(doc) {
     const t = loadApp({ fetch: srv.fetch, ls: seedLs({ pialax_ui_v1: { v1read: 1 } }) });
     t.api.render();
     const ghostOf = (r) => (/<div class="ghost"[\s\S]*?<\/div>/.exec(r.html) || [''])[0];
-    const gm = ghostOf(t.api.renderSelected('map', 'map')), gc = ghostOf(t.api.renderSelected('calendar', 'cal')), gt = ghostOf(t.api.renderIdeas());
+    const gm = ghostOf(t.api.renderSelected('map', 'map')), gc = ghostOf(t.api.renderSelected('calendar', 'cal')), gt = t.api.renderIdeas().html;
     act(t, 'new'); const d = D(t); d.name = 'Somewhere'; act(t, 'nnext');
     const who0 = t.api.SHEETS.new(t.api.S.sheet);
     act(t, 'nadd'); d.rows[0].name = 'Priya'; d.rows[0].ap = 'DEN';
+    const whoMe = t.api.SHEETS.new(t.api.S.sheet);   // (PIA-170: my own row is there from the start, so the label stays until someone else is)
+    act(t, 'nadd'); d.rows[1].name = 'Leo'; d.rows[1].ap = 'BOS';
     const who1 = t.api.SHEETS.new(t.api.S.sheet);
     act(t, 'nnext');
     const when0 = t.api.SHEETS.new(t.api.S.sheet);
     act(t, 'nday', { v: '2026-11-20' });
     const when1 = t.api.SHEETS.new(t.api.S.sheet);
     const LBL = '<button class="tool lbl" data-act="nadd" aria-label="Add travelers"><span aria-hidden="true">＋</span> Add travelers</button>';
-    check(d.step === 3 && who0.indexOf(LBL) >= 0 && who1.indexOf(LBL) < 0 && /<button class="tool" data-act="nadd" aria-label="Add person">＋<\/button>/.test(who1) &&
+    check(d.step === 3 && who0.indexOf(LBL) >= 0 && whoMe.indexOf(LBL) >= 0 && who1.indexOf(LBL) < 0 && /<button class="tool" data-act="nadd" aria-label="Add person">＋<\/button>/.test(who1) &&
       when0.indexOf('<p class="hintl">Dates optional</p>') >= 0 && when1.indexOf('Dates optional') < 0 && d.s === '2026-11-20' &&
       gm.indexOf('<p class="hintl">Your trip on a map</p><button class="bigplus wide" data-act="new"') >= 0 && gc.indexOf('<p class="hintl">Your trip’s days</p><button class="bigplus wide" data-act="new"') >= 0 &&
-      !!gt && gt.indexOf('hintl') < 0 && /\.hintl \{ margin: 0; font-size: var\(--fs-2\); font-weight: 400; color: var\(--ink2\); text-align: center; \}/.test(html) &&
+      /<section class="plan" data-ghost="trips"><h2 class="planq">What are you planning\?<\/h2>/.test(gt) && gt.indexOf('hintl') < 0 && /\.hintl \{ margin: 0; font-size: var\(--fs-2\); font-weight: 400; color: var\(--ink2\); text-align: center; \}/.test(html) &&
       /\.tool\.lbl \{ display: inline-flex; gap: var\(--sp-2\); padding: 0 var\(--sp-4\); font-size: var\(--fs-3\); \}/.test(html),
-      'PIA-166 an empty step 2 reads "＋ Add travelers" (named the same) and, once someone is in, ＋ alone ("Add person"); step 3 reads "Dates optional" until a day is picked; an empty Map says "Your trip on a map" and an empty Calendar "Your trip’s days" above ＋ New trip, the empty Trips list no line; the hint in the secondary ink at the 15px token, the labelled ＋ at 17px',
+      'PIA-166 step 2 reads "＋ Add travelers" (named the same) and, once someone besides me is in, ＋ alone ("Add person"); step 3 reads "Dates optional" until a day is picked; an empty Map says "Your trip on a map" and an empty Calendar "Your trip’s days" above ＋ New trip, the empty Trips list asks what is planned (PIA-170); the hint in the secondary ink at the 15px token, the labelled ＋ at 17px',
       { who0: who0.slice(who0.indexOf('nadd') - 60, who0.indexOf('nadd') + 140), when0: when0.slice(0, 400), gm, gc });
     // PIA-167: ▶ says "Next" on steps 1 and 2 (its name the same, the arrow hidden from a screen reader), and the two date modes
     // say their names beside their glyphs: "🗓 Dates" and "⟦⟧ Flexible" (the worded toggle)
@@ -1191,6 +1193,63 @@ function norm(doc) {
     check(/\n#screen \.dc \.plan \{ top: 31px; bottom: 0; \}\n/.test(html) && /\.dc \.caps \{ position: absolute; left: 0; right: 0; top: 24px; \}/.test(html) && /\.dc \.cp \{[^}]*height: 6px;/.test(html),
       'PIA-168 the Calendar\'s plan band starts at 31px, under the numerals and the 6px presence caps at 24px, and runs to the cell\'s foot; a sheet\'s pickers keep the outline');
     t.api.closeSheet();
+  }
+  {
+    // PIA-170: the guided first trip on a phone with nothing on it (Oct 17, 2026: 🦃 🎄 🎉 are next)
+    const t = loadApp({ fetch: srv.fetch, ls: seedLs({ pialax_ui_v1: { v1read: 1 } }) }); t.api.render();
+    const coach = () => t.api.uiRead().coach, sheet = () => t.api.SHEETS.new(t.api.S.sheet), line = (h) => ((/<p class="coach[^"]*" data-coach>(?:<span>)?([^<]*)/.exec(h) || [])[1] || '');
+    const typeIn = (id, v, cls) => t.api.onTyped({ id, value: v, closest: () => null, setSelectionRange() {} });
+    const first = t.api.renderIdeas().html, tiles = [...first.matchAll(/data-act="(newhol|new)"(?: data-v="([^"]*)")? aria-label="([^"]*)"/g)].map((m) => [m[1], m[2] || '', m[3]].join('|'));
+    check(eq(tiles, ['newhol|2026-11-26|Thanksgiving, 11/25–11/29', 'newhol|2026-12-25|Christmas, 12/23–12/27', 'newhol|2027-01-01|New Year’s, 12/30–1/3', 'new||Something else']) && coach() === undefined,
+      'PIA-170 a phone with no trip is asked "What are you planning?": the next three holidays with their days, and Something else; nothing is stored by looking', tiles);
+    act(t, 'newhol', { v: '2027-01-01' }); let d = D(t); const w1 = sheet();
+    check(d.step === 1 && d.name === 'New Year’s' && d.scene === '🎉' && d.s === '2026-12-30' && d.e === '2027-01-03' && d.pin === '2027-01-01' && d.ym === '2027-01' && coach() === 'who' && line(w1) === '' &&
+      /<div class="readout" id="what-days"><span data-k="h-ny">🎉<\/span> <span class="tn">12\/30–1\/3<\/span>/.test(w1), 'PIA-170 a tile starts setup with its name, picture, days and 📌 in, shown on step 1; the guide starts', { d: [d.name, d.scene, d.s, d.e, d.pin], coach: coach() });
+    t.api.closeSheet(); const looked = 'draft' in t.api.uiRead();
+    act(t, 'newhol', { v: '2027-01-01' }); d = D(t); d.dest = 'MIA'; t.api.closeSheet(); const dr = t.api.renderIdeas().html;
+    check(!looked && t.api.uiRead().draft.dest === 'MIA' && (dr.match(/class="plan1/g) || []).length === 1 && /data-act="new" aria-label="Your draft, New Year’s"/.test(dr) && /Keep going/.test(dr),
+      'PIA-170 a tile only looked at keeps no draft; one with a place typed is kept, and its own tile ("Keep going") stands in the holidays\' place, so no tap puts it aside', { looked, dr: dr.slice(0, 300) });
+    act(t, 'new'); const back = D(t).dest === 'MIA' && D(t).kept; act(t, 'ndiscard'); act(t, 'ndiscard'); t.api.closeSheet();
+    check(back && (t.api.renderIdeas().html.match(/data-act="newhol"/g) || []).length === 3, 'PIA-170 the draft\'s tile reopens it; thrown away (🗑 twice), the holiday tiles are back');
+    // a typed name brings its holiday's days, and never replaces picked ones
+    act(t, 'new'); d = D(t); const saw = [];
+    for (const v of ['New', 'New Year', 'New Years in Miami', 'Miami', 'Christmas in Miami']) { typeIn('new-title', v); saw.push(d.s ? d.s.slice(5) + '/' + d.e.slice(5) + (d.pin ? '📌' : '') : '-'); }
+    act(t, 'nnext'); const whoLine = line(sheet()); d.rows[0].name = 'Priya'; act(t, 'nnext'); act(t, 'nday', { v: '2026-11-06' }); act(t, 'nday', { v: '2026-11-09' }); act(t, 'nprev'); act(t, 'nprev'); typeIn('new-title', 'New Years in Miami');
+    check(eq(saw, ['-', '12-30/01-03📌', '12-30/01-03📌', '-', '12-23/12-27📌']) && d.s === '2026-11-06' && d.e === '2026-11-09' && d.pin === '', 'PIA-170 a name that says a holiday fills its days, a name that stops saying it takes them back, and days a person picked are never replaced (the holiday\'s 📌 goes when they leave it out)', { saw, s: d.s, e: d.e, pin: d.pin });
+    // a city where an airport goes
+    const cm = (q) => t.api.cityMatches(q).slice(0, 4).join(), got = { chicago: cm('chicago'), Chic: cm('Chic'), 'chicago il': cm('Chicago IL'), nyc: cm('nyc'), 'new york': cm('new york'), la: cm('LA'), vegas: cm('vegas'), portland: cm('Portland'), 'san josé': cm('San José'), miami: cm('Miami'), MIA: cm('MIA'), ORD: cm('ord'), CHI: cm('CHI').split(',').slice(0, 2).join(), zz: cm('zzqq'), ch: cm('ch') };
+    check(eq(got, { chicago: 'ORD,MDW', Chic: 'ORD,MDW', 'chicago il': 'ORD,MDW', nyc: 'JFK,LGA,EWR', 'new york': 'JFK,LGA,EWR', la: 'LAX', vegas: 'LAS', portland: 'PDX,PWM', 'san josé': 'SJC,SJO', miami: 'MIA', MIA: '', ORD: '', CHI: 'ORD,MDW', zz: '', ch: '' }),
+      'PIA-170 a typed city finds its airports (a part of the name, a nickname, a state after it, accents); a code the app knows asks nothing', got);
+    typeIn('new-dest', 'chicago'); const wc = sheet(), held = [d.dest, d.destT]; act(t, 'nnext'); const stay = d.step; act(t, 'ncity', { f: 'dest', v: 'MDW' }); const pickd = [d.dest, d.destT];
+    typeIn('new-dest', 'miami'); act(t, 'nnext');
+    check(eq(held, ['', 'CHICAGO']) && /data-act="ncity" data-f="dest" data-v="ORD" aria-label="ORD, Chicago" data-lbl="Chicago"><b>ORD<\/b> O&#39;Hare<\/button>/.test(wc.replace(/O'Hare/g, 'O&#39;Hare')) && stay === 1 && eq(pickd, ['MDW', '']) && d.dest === 'MIA' && d.destT === '' && d.step === 2,
+      'PIA-170 the place takes a city: "Chicago" offers ORD O\'Hare and MDW Midway and Next waits for the pick; "Miami" has one airport, which Next takes', { held, stay, pickd, dest: d.dest, chips: (/id="dest-sug">[\s\S]*?<\/span><\/div>/.exec(wc) || [''])[0].slice(0, 400) });
+    // the people: my own row first; two names count two; the face button holds the rest
+    d.rows = []; d.ed = null; act(t, 'nprev'); act(t, 'nnext'); const w2 = sheet();
+    check(d.rows.length === 1 && d.rows[0].me && d.ed === 0 && /placeholder="Your name"/.test(w2) && !/data-act="(ndel|nface|ncount|nme)"/.test(w2) && whoLine === 'Add everyone and their city' && line(w2) === '',
+      'PIA-170 step 2 opens on my own row ("Your name", a city), with the face, the headcount and 🙋 behind the face button; the guide says what to add, once', { rows: d.rows, whoLine, line: line(w2) });
+    typeIn('mem-name', 'Ash'); typeIn('mem-ap', 'boston'); act(t, 'nadd'); const settled = d.rows[0].ap;
+    const ns = []; for (const v of ['Mom', 'Mom &', 'Mom & Dad', 'Mom', 'Mom and Dad']) { typeIn('mem-name', v); ns.push(d.rows[1].n); }
+    act(t, 'nmore', { v: '1' }); const w3 = sheet(); act(t, 'ncount', { v: '1' }); typeIn('mem-name', 'Mom & Pop'); const hand = d.rows[1].n;
+    typeIn('mem-ap', 'chicago'); act(t, 'nnext'); const heldRow = [d.step, d.ed, d.rows[1].apT]; act(t, 'ncity', { f: 'mem', v: 'ORD' });
+    check(settled === 'BOS' && eq(ns, [1, 1, 2, 1, 2]) && hand === 3 && /data-act="nface"[^>]*>[^<]+<\/button><button class="ib cntb" data-act="ncount"/.test(w3) && /data-act="nme"/.test(w3) && eq(heldRow, [2, 1, 'CHICAGO']) && d.rows[1].ap === 'ORD',
+      'PIA-170 "Mom & Dad" counts two until the headcount is set by hand; a traveler\'s city settles on its one airport, or holds Next until one is picked', { settled, ns, hand, heldRow });
+    t.api.closeSheet(); act(t, 'new'); d = D(t); const kept = [d.step, d.rows.map((r) => r.name + ' ' + r.ap + ' ×' + r.n).join()];
+    act(t, 'nnext'); const w4 = sheet(), l4 = line(w4), c4 = coach();
+    check(eq(kept, [2, 'Ash BOS ×1,Mom & Pop ORD ×3']) && l4 === 'Good dates? Tap Create' && c4 === 'dates', 'PIA-170 closed and reopened, the people are as they were; the guide moves on to the days', { kept, l4, c4 });
+    const r = await act(t, 'ncreate'); await tick(); const id = r.id, trip = () => t.api.renderTrip(id).html, seq = [[coach(), line(trip())]];
+    act(t, 'tshare', { id }); await tick(); await tick(); seq.push([coach(), line(trip())]);
+    check(r.ok && eq(seq, [['share', 'Everyone answers from one link'], ['lock', '']]) && t.api.uiRead().coach === 'lock', 'PIA-170 on the trip the guide has one line in the next-step card (Share), gone once shared; while the trip waits on someone it says nothing', seq);
+    // Skip ends it; a phone that has a trip, a key or a token never starts it
+    act(t, 'coachskip'); const skipped = coach();
+    const starts = [{}, { pialax_idea_keys_v1: { [id]: { edit_key: KEY, title: '', created_at: 'x' } } }, { pialax_watchlist_v2: [{ id, t: '', e: '', at: 1, pin: false, arch: false }] }, { pialax_proxy_token: TOKEN }].map((ls) => {
+      const p = loadApp({ fetch: srv.fetch, ls: seedLs(Object.assign({ pialax_ui_v1: { v1read: 1 } }, ls)) }); p.api.render(); act(p, 'new'); return p.api.uiRead().coach || ''; });
+    check(skipped === 'done' && eq(starts, ['who', '', '', '']), 'PIA-170 Skip ends every tip for good; only a phone with no trip, no edit key and no token is guided', { skipped, starts });
+    // a guest's first link says what to do, once: not on a phone that knows who it is, holds other trips or organizes
+    const faceLine = (ls) => { const p = loadApp({ fetch: srv.fetch, ls: seedLs(Object.assign({ pialax_ui_v1: { v1read: 1 }, pialax_watchlist_v2: [{ id, t: '', e: '', at: 1, pin: false, arch: false }] }, ls)) }); p.api.DOCS[id] = t.api.DOCS[id]; p.api.S.trip = id; p.api.openSheet('face', { id }); return line(p.api.SHEETS.face(p.api.S.sheet)); };
+    const code = t.api.modelOf(id).members[1].code;
+    check(faceLine({}) === 'Tap your face' && faceLine({ pialax_idea_me_v1: { [id]: code } }) === '' && faceLine({ pialax_proxy_token: TOKEN }) === '' && faceLine({ pialax_watchlist_v2: [{ id, t: '', e: '', at: 1, pin: false, arch: false }, { id: 'x'.repeat(22), t: '', e: '', at: 1, pin: false, arch: false }] }) === '',
+      'PIA-170 the first link on a new phone says "Tap your face"; a phone that knows its face, holds another trip or organizes does not', [faceLine({}), faceLine({ pialax_idea_me_v1: { [id]: code } })]);
   }
   {
     // AC2 any 3-letter code; an unknown one is marked, never blocks; no place at all is fine; a rough window keeps 🌙N
@@ -1457,13 +1516,13 @@ function norm(doc) {
     // his face there gives 💪 (the face after 🌴, nobody else on the trip has it), and Save writes only that
     const E = seedAs(fx('idea-diwali.json')), before = clone(srv.read(E)), t = await editPeople(E, 'ashwin-p8'), d = D(t);
     const shown = t.api.modelOf(E).members.map((x) => x.face);
-    act(t, 'nedit', { v: '1' }); act(t, 'nface', { v: '1' });
+    act(t, 'nedit', { v: '1' }); act(t, 'nmore', { v: '1' }); act(t, 'nface', { v: '1' });   // (PIA-170: the face button opens the face, the headcount and 🙋)
     const html = t.api.SHEETS.new(t.api.S.sheet), picked = d.rows[1].face;
     act(t, 'nface', { v: '1' }); const wrapped = d.rows[1].face; act(t, 'nface', { v: '1' }); const again = d.rows[1].face;
     for (let i = 0; i < 30 && d.rows[1].face !== '💪'; i++) act(t, 'nface', { v: '1' });
     const n0 = t.fetches.length, r = await act(t, 'esave2'); await tick();
     const ps = posts(t, n0), doc = srv.read(E);
-    check(eq(shown, ['🌽', '🌴', '🗽']) && picked === '💪' && /<button class="ib facepick" data-act="nface" data-v="1" aria-label="Change face">💪<\/button>/.test(html) && wrapped === '🦊' && again === '🐻' &&
+    check(eq(shown, ['🌽', '🌴', '🗽']) && picked === '💪' && /<button class="ib" data-act="nface" data-v="1" aria-label="Change face">💪<\/button>/.test(html) && wrapped === '🦊' && again === '🐻' &&
       r && r.ok && ps.length === 1 && ps[0].path === '/idea/update' && eq(doc.idea.members.map((x) => x.code + ' ' + x.label), ['momdad-k3 🌽 Mom & Dad', 'ashwin-p8 💪 Ashwin', 'anjo-z5 🗽 Anjo']) &&
       eq(doc.responses, before.responses) && eq(t.api.modelOf(E).members.map((x) => x.face), ['🌽', '💪', '🗽']),
       'PIA-150 Diwali (saved with 🌴 Ashwin) shows 🌴 until the organizer taps his face in ✎: 💪 comes next (then 🦊, 🐻 … around again), and Save is one update that relabels him 💪 Ashwin; codes, the others\' labels and every answer stay', { shown, picked, wrapped, again, labels: doc.idea.members.map((x) => x.label), paths: ps.map((p) => p.path) });
@@ -1623,7 +1682,7 @@ function norm(doc) {
     act(t, 'new'); const d = D(t); const n1 = t.api.sheetName(t.api.S.sheet);
     d.name = 'X'; act(t, 'nnext');
     const n2 = t.api.sheetName(t.api.S.sheet);
-    act(t, 'nadd'); d.rows[0].name = 'Priya Shah'; act(t, 'nadd'); d.rows[1].name = 'Leo'; d.rows[1].n = 2;
+    act(t, 'nadd'); d.rows[0].name = 'Priya Shah'; act(t, 'nadd'); d.rows[1].name = 'Leo'; d.rows[1].n = 2; act(t, 'nmore', { v: '1' });
     const h = t.api.SHEETS.new(t.api.S.sheet);
     check(n1 === 'New trip, step 1 of 3' && n2 === 'New trip, step 2 of 3' && /aria-label="Me: Priya Shah" data-lbl="Me"/.test(h) && /aria-label="Me: Leo" data-lbl="Me"/.test(h) && /aria-label="Headcount 2" data-lbl="Headcount" data-k="count">×2/.test(h),
       'PIA-136 a screen reader hears the create step ("New trip, step 2 of 3"), whose 🙋 each toggle is ("Me: Priya Shah"), and the headcount\'s value ("Headcount 2"); long-press labels stay "Me" and "Headcount"', [n1, n2]);
@@ -6285,8 +6344,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 169,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #169 (PIA-169)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 170,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #170 (PIA-170)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══

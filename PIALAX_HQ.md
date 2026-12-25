@@ -847,3 +847,47 @@ reach; 5 states that no longer exist are dropped by name (three second key pages
 key's "Remind Anjo" and ⏳'s "Not booked yet").
 
 No storage format, link, Worker or shared-record change.
+
+### PIA-170 amendment: the guided first trip (2026-12-25)
+
+**Why.** The same walk found the start as unclear as the trip page. A phone with no
+trips never said what the app is for. "New Years in Miami" picked 🎉 but no days, and
+the calendar opened on January though the trip starts 12/30. "Chicago" typed for an
+airport was cut to CHI, which the app does not know, so nobody got a flight link.
+
+**The first screen** asks "What are you planning?" with four tiles: the next three
+holidays (picture, name, days off) and "Something else". A tile starts setup with its
+name, picture and days; only the place and the people are left to say. A kept draft
+(PIA-167) is the one tile while it is there.
+
+**A holiday's name brings its days.** `holidayNamed` reads the holiday itself, not the
+🎉 scene (which also covers a party and a reunion). It fills nothing for two holidays in
+one name, a past year, another people's holiday of the same name, or one that is on
+right now. Days someone picked are never replaced, and a 📌 the holiday brought goes when
+the days picked leave it out.
+
+**Cities for airports.** The destination's field and each traveler's in Create and Edit
+take a city: up to three airports to tap, from the list the app already carries. One
+match needs no tap. A 3-letter code works as before. The join request and ⚙'s home
+airport still take a code only.
+
+**You first.** Step 2 opens on the maker's own row ("Your name", their city). Another
+face, the headcount and 🙋 are behind the face button. A name for two ("Mom & Dad") counts
+two until the headcount is set by hand.
+
+**The guide.** One line at a time, beside its control and never over it: "Add everyone
+and their city", "Tap first day, then last" (or "Good dates? Tap Create"), "Everyone
+answers from one link", "Then everyone can book", "Booked? Tick the box". Each goes once
+done; Skip ends them all. Only a phone with no trip, no edit key and no token starts it.
+A guest's first link says "Tap your face" and nothing more.
+
+**The word rule.** The owner chose a guided first trip. Its line is marked `data-coach`,
+counted apart, one at a time, at most 6 words with Skip. The first screen's question and
+tiles, "City" for "Airport", "Your name" and "＋ Add travelers" until someone besides me
+is there are ordinary words within 14 and 20. The census is
+re-baselined for the 45 states these reach ("City" for "Airport" in 35, the first screen,
+step 2 on a new phone, and one place chip that goes once its code is typed), and 4
+long-press labels that moved behind the face button are dropped by name.
+
+No link, Worker or shared-record change. `pialax_ui_v1` gains `coach`; a draft may hold a
+city still to be picked.
