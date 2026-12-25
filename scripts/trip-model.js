@@ -215,6 +215,27 @@ function holidays(y) {
 }
 function holidayOn(s) { var hs = holidays(+s.slice(0, 4)); for (var i = 0; i < hs.length; i++) if (hs[i].d === s) return hs[i]; return null; }
 function nextHolidays(from, n) { var y = +from.slice(0, 4); return holidays(y).concat(holidays(y + 1)).filter(function (h) { return h.d > from; }).slice(0, n); }
+/* PIA-170: a holiday as a trip's name: what its tile calls it and what someone types for it ("New Years in Miami", "xmas",
+   "4th of July"), matched on the name in lower case without apostrophes. Another people's holiday of the same name is not it. */
+var HOLIDAY_SAID = {
+  'h-ny': ['New Year’s', /\bnew ?years?\b|\bnye\b/], 'h-mem': ['Memorial Day', /\bmemorial (day|weekend)\b/],
+  'h-jul': ['July 4', /\bjuly (4|4th|fourth)\b|\b(4|4th|fourth) (of )?july\b|\bindependence day\b/], 'h-lab': ['Labor Day', /\blabou?r (day|weekend)\b/],
+  'h-tg': ['Thanksgiving', /\bthanksgiving\b/], 'h-xm': ['Christmas', /\bchristmas\b|\bx-?mas\b/]
+};
+var HOLIDAY_OTHER = /\b(chinese|lunar|korean|thai|tamil|hindu|gujarati|jewish|persian|islamic|orthodox|canadian)\b/;
+function holidayName(h) { return HOLIDAY_SAID[h.k][0]; }
+/* its days off, never before today */
+function holidaySpan(h, today) { var s = addD(h.d, h.r[0]), e = addD(h.d, h.r[1]); if (s < today) s = today; return { s: s, e: e < s ? s : e }; }
+/* the one coming holiday a trip's name says, else null: a name that says two ("Christmas to New Years"), a year that has passed, or
+   a holiday that is on right now (this one, or next year's?) is left for the person to date */
+function holidayNamed(title, today) {
+  var t = String(title || '').toLowerCase().replace(/['’]/g, ''); if (HOLIDAY_OTHER.test(t)) return null;
+  var keys = Object.keys(HOLIDAY_SAID).filter(function (k) { return HOLIDAY_SAID[k][1].test(t); }); if (keys.length !== 1) return null;
+  var yr = /\b(20\d\d)\b/.exec(t), y = +today.slice(0, 4), all = yr ? holidays(+yr[1]) : holidays(y).concat(holidays(y + 1));
+  all = all.filter(function (h) { return h.k === keys[0]; });
+  if (!yr && all.some(function (h) { return h.d <= today && addD(h.d, h.r[1]) >= today; })) return null;
+  return all.filter(function (h) { return h.d > today; })[0] || null;
+}
 
 /* ---- text ---- */
 function fnv1a(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
@@ -3480,7 +3501,7 @@ if (typeof module !== 'undefined' && module.exports) {
     HANDOFF_TARGET: HANDOFF_TARGET, HANDOFF_REL: HANDOFF_REL,
     handoff: handoff, handoffAttrs: handoffAttrs, isQuery: isQuery, gfSame: gfSame, gfTry: gfTry, gfQueryUrl: gfQueryUrl, flightLink: flightLink,
     guestLink: guestLink, icsFold: icsFold, calendarAdd: calendarAdd, handoffs: handoffs,
-    dn: dn, ds: ds, isIso: isIso, addD: addD, diffD: diffD, md: md, dowOf: dowOf, ym: ym, holidays: holidays, holidayOn: holidayOn, nextHolidays: nextHolidays,
+    dn: dn, ds: ds, isIso: isIso, addD: addD, diffD: diffD, md: md, dowOf: dowOf, ym: ym, holidays: holidays, holidayOn: holidayOn, nextHolidays: nextHolidays, holidayName: holidayName, holidaySpan: holidaySpan, holidayNamed: holidayNamed,
     fnv1a: fnv1a, clip: clip, splitLabel: splitLabel, normName: normName, isMeLabel: isMeLabel, shortName: shortName, oneWord: oneWord, slugOf: slugOf,
     hashedFace: hashedFace, colorOf: colorOf, memberLabel: memberLabel, titleOf: titleOf,
     normIata: normIata, isIata: isIata, airportInfo: airportInfo, hubPair: hubPair, altOf: altOf, metroOf: metroOf, localSet: localSet, originSet: originSet,
