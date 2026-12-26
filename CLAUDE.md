@@ -63,7 +63,7 @@ pivot. A missing fare remains unsearched; no synthetic total or estimated week.
 Answer-note markers (PIA-157) come after 📞/🛬/🛫 in one fixed order (🚗 claims,
 🚌, 🚙, 🐈, 🧺, 🛬 airport, 🛫 airport (PIA-159; only an airport outside the hub,
 on a booked leg with a time), 🧭 (PIA-172: whoever organizes the trip, in their own
-answer; the first to go when a note is full), then the text); a new marker kind is only ever
+answer; the first to go when a note is full), 🤝 (PIA-180: a later ride home), then the text); a new marker kind is only ever
 appended last, so an older build keeps the markers it does not know as text,
 byte for byte. A
 ride claim lives in the driver's own answer; runs and ⏰ are derived, never
@@ -106,6 +106,16 @@ offers the unbooked travelers' fresh fares keep, run through `rides`, so a drive
 P-rides; the least total beside the least road. Pickups only, the organizer's token phone only (from
 P-total), never a search. It is null rather than a guess while any fare or landing time is unknown.
 `drivesText` says the landing times, never a price.
+
+Rides follow the real plan (PIA-180). A host's own days (`available_from/to`, "Days home" 🗓 on their line,
+theirs or the organizer's to set) are the days they can drive and are counted there: nobody is asked for a
+drive on another day. A booked traveler can ride home later than they land: `🤝<IATA><MMDD><HHMM>` in their own
+answer (`meetRequest`; P-meet from the 🤝 on a pickup in P-rides, for everyone in the car on the organizer's
+phone). `rides()` puts them in that day's run; their landing, days, fare plan and memory stay as they were.
+It counts only while it fits (`meetOf`: booked, after the landing, inside their stay, one of the trip's
+airports), and 🚌 / 🚙 on the way in replaces it. Someone who lives with the family by the preset's name but
+flies in themselves (`keepsHome`) still drives, from the day they land. A run whose drivers get back that very
+day is `oneway`: it starts where they meet, with no "leave home". Fixes to a ride never touch a flight.
 
 The trip page has one call to action (PIA-169): the model's `tripPath` (Ask → Lock →
 Book → Go, travelers standing at the stop they still have to do; hosts and Out stand
@@ -209,7 +219,8 @@ and "Tell" with a name or "the group", 17 states re-baselined;
 PIA-173 added "Just me" ("Just us"), "Plan", "Ready to book" and "Planning", 6 states re-baselined;
 PIA-174 added "Same crew again?" ("Go again?") and "Plan again", 20 states re-baselined;
 PIA-178 added "Fewest drives" and "Cheapest" (P-drives, and its button in P-total), no recorded state changed;
-PIA-179 added "Last time" (trip page, P-last, the days step), "Low", "weeks before" and "This time", no recorded state changed.
+PIA-179 added "Last time" (trip page, P-last, the days step), "Low", "weeks before" and "This time", no recorded state changed;
+PIA-180 added "Ride home" (P-meet), no recorded state changed.
 
 Preserve strict CSP, exact d3/topojson paths and their frozen SRI hashes, exact
 world-atlas@2.0.2 URL and runtime SHA-256, no external fonts/styles/images, and

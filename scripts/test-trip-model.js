@@ -1311,8 +1311,8 @@ function makeServer(worker) {
       'PIA-138 AC4 a member sets both ends, or the arrive end alone (the leave end still follows the plan), or the leave end alone, or follows the plan again; ⚠ when an end lands off the plan', [both, arr, dep]);
     check(o('momdad-k3', '2026-11-05', '2026-11-08', null).why === '' && o('anjo-z5', '2026-11-10', '', 0).why === 'order' && o('anjo-z5', '', '2026-11-05', 1).why === 'order' &&
       o('anjo-z5', '2026-10-16', '', 0).why === 'past' && M.ownDays(model(DW), 'anjo-z5', '2026-11-05', '2026-11-08', null, TODAY).why === 'answer' &&
-      M.ownDays(model(tweak(DW, (d) => { d.responses['anjo-z5'] = R('out', 'LGA'); })), 'anjo-z5', '2026-11-05', '2026-11-08', null, TODAY).why === 'out' && M.ownDays(model(tg), 'PIA', '2026-11-21', '2026-11-22', null, TODAY).why === 'host',
-      'an end that would cross the other (an arrival after the leave day) or fall before today is refused; nobody sets days for someone who has not answered (they answer first), who is out, or who hosts');
+      M.ownDays(model(tweak(DW, (d) => { d.responses['anjo-z5'] = R('out', 'LGA'); })), 'anjo-z5', '2026-11-05', '2026-11-08', null, TODAY).why === 'out' && M.ownDays(model(tg), 'PIA', '2026-11-21', '2026-11-22', null, TODAY).why === '',
+      'an end that would cross the other (an arrival after the leave day) or fall before today is refused; nobody sets days for someone who has not answered (they answer first) or who is out; PIA-180: a host says which days they are home');
     check(M.ownDays(model(CY), 'ashwin-c3', '2026-12-20', '', 0, TODAY).why === '' && M.ownDays(model(tweak(CY, (d) => { d.responses['ashwin-c3'].available_to = ''; d.responses['ashwin-c3'].available_from = ''; })), 'ashwin-c3', '2026-12-20', '', 0, TODAY).why === 'partial',
       'an undated idea has no plan to follow: a member there sets both ends (one end alone, with nothing to follow, waits for the other)');
     // through the real Worker: a one-end write keeps the other end, the note, the airports and the 🎫
@@ -2115,6 +2115,87 @@ function makeServer(worker) {
       'a holiday is taken as last time: the same days around it (11/20–11/30 becomes 11/19–11/29); not from a trip over other days, nor once its first day has passed', M.holidayLike(tg, plan, LATER));
   }
 
+  section('PIA-180 rides that match the real plan: the days a host is home, a later ride home, a drive that starts where they meet');
+  {
+    const T = '2026-11-01', MT = { ap: 'ORD', day: '2026-11-22', t: '13:00' }, at = (d, o) => M.tripModel(d, Object.assign({ today: T, now: Date.parse(T + 'T12:00:00Z') }, o || {}));
+    // Thanksgiving as it was: Ashwin and Anjo land 11/20 and stay with friends; Mom & Dad are home from a wedding on 11/22
+    const mk = (md, ash, anj, f) => { const d = clone(DW); d.id = 'realThanksgiving000001';
+      d.idea = Object.assign({}, d.idea, { title: '🦃 P town', destination: { city: '', airport: 'ORD' }, dates: { departure: '2026-11-20', return: '2026-11-30', searchStart: '', searchEnd: '' }, notes: '',
+        members: [['momdad-d0', '🌽 Mom & Dad', (md && md.ap) || 'PIA', 2], ['ashwin-d1', '💪 Ashwin', 'LAX', 1], ['anjo-d2', '🗽 Anjo', 'LGA', 1]].map(([code, label, airport, headcount]) => ({ code, label, airport, headcount })) });
+      d.responses = { 'ashwin-d1': R('in', 'LAX', '', '', { booked: true, note: '🛬14:35 🛫15:47 🐈ad' + (ash || '') }), 'anjo-d2': R('in', 'LGA', '', '', { booked: true, note: '🛬15:10 🛫17:10' + (anj || '') }) };
+      if (md) d.responses['momdad-d0'] = R(md.st || 'in', md.ap || 'PIA', md.f || '', md.t || '', Object.assign({ note: md.n || '' }, md.o || {}));
+      d.decision = Object.assign({}, d.decision, { stage: 'chosen', chosen: { airport: 'ORD', city: '', departure: '2026-11-20', return: '2026-11-30' } }); if (f) f(d); return d; };
+    const M1 = ' 🤝ORD11221300', HOME = { f: '2026-11-22' }, FLY = { ap: 'PHX', f: '2026-11-22', o: { booked: true }, n: '🛬13:00' };
+    const run = (d, k) => M.rides(at(d), T).runs.filter((r) => r.kind === (k || 'a')), say = (d) => run(d).concat(run(d, 'd')).map((r) => r.day.slice(5) + ' ' + r.legs.map((l) => l.code.split('-')[0]).join('+') + ' ' + (r.leave ? r.leave.t : '-') + '–' + (r.back ? r.back.t : '-') + ' [' + r.candidates.join() + ']' + (r.oneway ? ' one-way' : ''));
+
+    // 1. nobody is asked to drive on a day they are not there
+    const D30 = '11-30 ashwin+anjo 11:15–16:15 [momdad-d0]';
+    check(eq(say(mk()), ['11-20 ashwin+anjo 12:05–17:40 [momdad-d0]', D30]) && eq(say(mk(HOME)), ['11-20 ashwin+anjo 12:05–17:40 []', D30]) && M.rideAsk(at(mk(HOME), { hasEditKey: true }), T).runs.length === 2 && eq(M.rideAsk(at(mk(HOME)), T).codes, ['momdad-d0']) &&
+      eq(say(mk({ f: '2026-11-20', t: '2026-11-29' })), ['11-20 ashwin+anjo 12:05–17:40 [momdad-d0]', '11-30 ashwin+anjo 11:15–16:15 []']),
+      'home from 11/22, Mom & Dad are not asked about 11/20 and still are about 11/30; their first and last day home count', [say(mk()), say(mk(HOME))]);
+    const mh = at(mk(HOME)), m0 = at(mk());
+    check(eq([M.presentOn(mh, '2026-11-20'), M.presentOn(mh, '2026-11-22'), M.presentOn(m0, '2026-11-20')], [2, 4, 4]) && M.dayPeople(mh, '2026-11-21').away.join() === 'momdad-d0' && M.dayPeople(mh, '2026-11-22').there.length === 3,
+      'the days\' heads, dots and lists count a host only on the days they are home');
+    const first = M.respondRequest(mk(), 'momdad-d0', { available_from: '2026-11-22', available_to: '' }, { by: 'keep' }), own = M.ownDays(m0, 'momdad-d0', '2026-11-22', '2026-11-30', null, T);
+    check(first && first.body.status === 'in' && first.body.note === '📞' && first.body.available_from === '2026-11-22' && own.why === '' && eq(own.patch, { available_from: '2026-11-22', available_to: '' }) && M.respondRequest(mk(), 'ashwin-x9', { available_from: '2026-11-22' }, {}) === null &&
+      M.respondRequest(mk(null, '', '', (d) => { delete d.responses['ashwin-d1']; }), 'ashwin-d1', { available_from: '2026-11-22' }, {}) === null,
+      'a host who has not answered says their days in one answer (In); a traveler still answers first', first && first.body);
+
+    // 2. the ride home on 11/22, with everyone in the car
+    const both = mk(HOME, M1, M1), rb = run(both)[0], txt = M.rideText(at(both), [rb], 'ask');
+    check(eq(say(both), ['11-22 ashwin+anjo 13:00–15:30 [momdad-d0] one-way', D30]) && rb.legs.every((l) => l.meet === true && l.time === '13:00' && l.ap === 'ORD') && rb.key === 'aORD1122-ashwin-d1' &&
+      txt === '🚗 Can you drive? Sun 11/22: pick up Ashwin + Nebby 🐈, Anjo at O\'Hare (ORD), at 1:00 PM (home about 3:30 PM).',
+      'both ride home 11/22 from O\'Hare: no drive on 11/20, one on 11/22 that starts where they meet, in words that name no drive from home', { say: say(both), txt });
+    check(eq(say(mk({}, M1, M1)), ['11-22 ashwin+anjo 10:30–15:30 [momdad-d0]', D30]) && eq(say(mk({ f: '2026-11-21' }, M1, M1)), ['11-22 ashwin+anjo 10:30–15:30 [momdad-d0]', D30]),
+      'Mom & Dad already home by then leave home for it, as for any pickup', say(mk({}, M1, M1)));
+    check(eq(say(mk(FLY)), ['11-20 ashwin+anjo 12:05–17:40 []', D30]) && eq(say(mk(FLY, M1, M1)), ['11-22 ashwin+anjo 13:00–15:30 [momdad-d0] one-way', D30]) && eq(run(mk(Object.assign({}, FLY, { n: '🛬13:40' }), M1, M1)).map((r) => r.leave.t + '–' + r.back.t), ['13:40–16:10']) &&
+      M.rides(at(mk({ ap: 'PHX' }, '', '', (d) => { d.idea.members[0].label = '🐨 Bea'; })), T) === null,
+      'entered as a flight from Phoenix, they still live in Peoria: they drive from the day they land, never need a pickup, and the drive waits for a later landing; anyone else flying in from Phoenix makes no home', [say(mk(FLY)), say(mk(FLY, M1, M1))]);
+    const one = mk(HOME, M1);
+    check(eq(say(one), ['11-20 anjo 12:40–17:40 []', '11-22 ashwin 13:00–15:30 [momdad-d0,anjo-d2] one-way', D30]) && eq(M.meetStart(at(one), 'anjo-d2'), MT) && eq(M.meetStart(at(mk(HOME)), 'ashwin-d1'), { ap: 'ORD', day: '2026-11-22', t: '' }) &&
+      eq(M.meetStart(at(mk(FLY)), 'ashwin-d1'), MT) && eq(M.meetStart(m0, 'ashwin-d1'), { ap: 'ORD', day: '2026-11-21', t: '' }) && eq(M.meetWho(at(mk(FLY))).map((x) => x.code), ['ashwin-d1', 'anjo-d2']),
+      'the picker opens on the ride someone already has, else where and when the drivers land, else the day they are home, else the next day', [say(one), M.meetStart(at(one), 'anjo-d2')]);
+
+    // the landing stays a landing: the Map, the flight and the board keep 11/20
+    const lanes = M.pickups(at(both), {}, Date.parse(T), false).ORD.filter((c) => c.kind === 'arr');
+    check(eq(lanes.map((c) => [c.date.slice(5), c.time, c.self]), [['11-20', '14:35', 'meet'], ['11-20', '15:10', 'meet']]) && at(both).members[1].d1 === '2026-11-20' && M.fareSig(at(both)) === M.fareSig(at(mk(HOME))), 'a later ride never moves the landing, the days there or the price\'s plan', lanes);
+
+    // 3. claims: an older day's reads as changed, the new one covers everyone; the driver's calendar
+    const moved = run(mk(Object.assign({}, HOME, { n: '🚗ashwin-d1.aORD1120,anjo-d2.aORD1120' }), M1, M1))[0], srvId = srv.seed(both), sd = async () => srv.get(srvId);
+    const claim = await srv.send(M.ridesRequest(await sd(), 'momdad-d0', rb.key, 'on', 'self', T)), after = await sd(), cov = run(after)[0], ev = M.rideEvents(at(after), 'momdad-d0', { today: T, now: Date.parse(T + 'T12:00:00Z'), worker: 'https://w.dev' });
+    check(moved.legs.every((l) => l.ride.state === 'moved') && srv.allOk(claim) && after.responses['momdad-d0'].note === '🚗ashwin-d1.aORD1122,anjo-d2.aORD1122' && cov.state === 'covered' && cov.oneway === true &&
+      /DTSTART:20261122T130000\r\nDTEND:20261122T153000\r\nSUMMARY:🚗 Pick up Ashwin \+ Nebby 🐈\\, Anjo – O'Hare \(ORD\)\\, at 1:00 PM/.test(ev.ics.text.replace(/\r\n /g, '')) && !/leave home/i.test(ev.ics.text) && /\|1$/.test(ev.sig) && M.nextDrive(M.rides(at(after), T), 'momdad-d0', '2026-11-22', '14:00').key === rb.key,
+      'a claim for the old day reads "ride changed"; one tap takes the new ride for both; the calendar event runs from the meeting to home', { note: after.responses['momdad-d0'].note, ics: ev && ev.ics.text });
+
+    // 4. the write: one marker in the traveler's own answer, through the real Worker
+    const wId = srv.seed(mk(HOME)), wd = async () => srv.get(wId), w1 = await srv.send(M.meetRequest(await wd(), 'ashwin-d1', MT, 'self', T)), n1 = (await wd()).responses['ashwin-d1'].note;
+    const w2 = await srv.send(M.groundRequest(await wd(), 'ashwin-d1', 'a', 'bus', 'self', T)), n2 = (await wd()).responses['ashwin-d1'].note, w3 = await srv.send(M.meetRequest(await wd(), 'ashwin-d1', MT, 'keep', T)), n3 = (await wd()).responses['ashwin-d1'].note;
+    const same = M.meetGuard(await wd(), 'ashwin-d1', MT, T), w4 = await srv.send(M.meetRequest(await wd(), 'ashwin-d1', null, 'self', T)), n4 = (await wd()).responses['ashwin-d1'];
+    check([w1, w2, w3, w4].every(srv.allOk) && eq([n1, n2, n3, n4.note], ['🛬14:35 🛫15:47 🐈ad 🤝ORD11221300', '🛬14:35 🛫15:47 🚌a 🐈ad', '🛬14:35 🛫15:47 🐈ad 🤝ORD11221300', '🛬14:35 🛫15:47 🐈ad']) && n4.booked === true && same === 'same',
+      'Save writes one marker and keeps the rest; the coach and a later ride take each other\'s place; 🗑 goes back to the landing; what it already says is not sent again', [n1, n2, n3, n4.note, same]);
+    const no = (o, d, c, by) => M.meetRequest(d || mk(HOME), c || 'ashwin-d1', o, by || 'self', T), bad = { before: no({ ap: 'ORD', day: '2026-11-20', t: '14:00' }), day0: no({ ap: 'ORD', day: '2026-11-19', t: '13:00' }), gone: no({ ap: 'ORD', day: '2026-12-01', t: '13:00' }),
+      place: no({ ap: 'SEA', day: MT.day, t: MT.t }), time: no({ ap: 'ORD', day: MT.day, t: '25:00' }), host: no(MT, null, 'momdad-d0'), drivers: no(MT, mk(FLY), 'momdad-d0'), unbooked: no(MT, mk(HOME, '', '', (d) => { d.responses['ashwin-d1'].booked = false; })),
+      nyc: no({ ap: 'LGA', day: MT.day, t: MT.t }, mk(HOME, '', '', (d) => { d.idea.destination.airport = 'LGA'; d.decision.chosen.airport = 'LGA'; })), paid: no(MT, mk(HOME, '', '', (d) => { d.decision.stage = 'booked'; })), none: no(null) };
+    check(Object.values(bad).every((x) => x === null) && no({ ap: 'ORD', day: '2026-11-20', t: '18:00' }) !== null && M.meetGuard(mk(HOME, '', '', (d) => { d.responses['ashwin-d1'].booked = false; }), 'ashwin-d1', MT, T) === 'gone' && M.meetGuard(mk(HOME, '', '', (d) => { d.decision.stage = 'dropped'; }), 'ashwin-d1', MT, T) === 'closed',
+      'nothing is written for a ride before they land or after they leave, at an airport this trip does not use, for whoever drives, someone not booked, a trip without rides or a closed one', Object.keys(bad).filter((k) => bad[k] !== null));
+    const full = mk(HOME, ' ' + 'x'.repeat(280 - '🛬14:35 🛫15:47 🐈ad '.length));
+    check(full.responses['ashwin-d1'].note.length === 280 && M.meetPatch(full, 'ashwin-d1', MT, 'self', T) !== null && M.meetRequest(full, 'ashwin-d1', MT, 'self', T) === null, 'a full note refuses the ride (⚠ Too long), and is never cut for it');
+
+    // the marker: read back whole, last of all; anything else stays text; one that no longer fits the trip counts for nothing
+    const nt = '📞 🛬14:35 🛫15:47 🐈ad 🧭 🤝ORD11221300 Bring pie', pn = M.parseRespNote(nt), txts = ['🤝', '🤝 deal', '🤝ORD1122', '🤝ORD13221300', '🤝ORD11222500', '🤝ord11221300', '🤝ORD11221300x'];
+    check(eq(pn.meet, { ap: 'ORD', day: '1122', t: '13:00' }) && pn.text === 'Bring pie' && M.buildRespNote(pn.called, pn.arr, pn.dep, pn.text, M.noteMarks(pn)) === nt && txts.every((t) => M.parseRespNote(t).meet === null && M.parseRespNote(t).text === t) && M.typedNote('🤝ORD11221300 hi') === 'hi',
+      'the marker reads back whole after 🧭, anything like it is text, and typed text never forges one', txts.filter((t) => M.parseRespNote(t).meet));
+    const stale = [mk(HOME, '', '', (d) => { d.responses['ashwin-d1'].note += M1; d.responses['ashwin-d1'].available_from = '2026-11-24'; }), mk(HOME, M1, '', (d) => { d.responses['ashwin-d1'].booked = false; }), mk(HOME, ' 🤝SEA11221300'), mk(HOME, ' 🤝ORD11201300'), mk(HOME, ' 🚌a' + M1)];
+    check(stale.every((d) => at(d).members[1].meet === null) && M.rides(at(stale[4]), T).self.length === 1, 'moved past, unbooked, another airport, before the landing, or on the coach: the family meets them where they land', stale.map((d) => at(d).members[1].meet));
+    const yr = mk({ f: '2027-01-02' }, ' 🤝ORD01021300', '', (d) => { d.idea.dates = { departure: '2026-12-30', return: '2027-01-05', searchStart: '', searchEnd: '' }; Object.assign(d.decision.chosen, { departure: '2026-12-30', return: '2027-01-05' }); });
+    check(eq(at(yr).members[1].meet, { ap: 'ORD', day: '2027-01-02', t: '13:00' }), 'over New Year the ride is in the new year', at(yr).members[1].meet);
+
+    // 5. what builds on rides: the memory keeps the landing and the drive as it was; a red-eye pickup is no one-way drive
+    const done = mk(Object.assign({}, HOME, { n: '🚗ashwin-d1.aORD1122,anjo-d2.aORD1122' }), M1, M1), mem = at(done, { today: '2027-01-10', now: Date.parse('2027-01-10T12:00:00Z') }).memory[0];
+    check(mem && eq(mem.land.map((x) => x.time), ['14:35', '15:10']) && mem.drive.length === 1 && mem.drive[0].n === 1, 'the next trip remembers when they landed and the one drive home', mem);
+    check(eq(say(mk({ f: '2026-11-20' })), ['11-20 ashwin+anjo 12:05–17:40 [momdad-d0]', D30]), 'a host home from the landing day itself leaves home for it as ever', say(mk({ f: '2026-11-20' })));
+  }
+
   section('PIA-150 family faces: Ashwin 💪 and Anjo 🗽 from the preset, the legacy review and the history import; every face chosen before stays put');
   {
     // FACES as it was before PIA-150: 💪 is appended after it, so none of these may move
@@ -2849,11 +2930,11 @@ function makeServer(worker) {
       'AC7 Ashwin takes the coach home (🚌d, his own answer): that leg leaves its run (in self, beating Mom & Dad\'s claim); the coach only where the airport is not home (at PIA: 🚙 only); 🚙 replaces 🚌, blank goes back to the family ride; a host has no leg', r4.self);
     // a past run is never open; a trip to New York (LGA) or with no host at the Peoria pivot has no rides
     const nyc = tweak(pt0, (d) => { d.idea.destination = { city: 'New York', airport: 'LGA' }; d.decision.chosen.airport = 'LGA'; });
-    const noHost = tweak(pt0, (d) => { d.idea.members[0].airport = 'SEA'; }), hostOut = tweak(pt0, (d) => { d.responses['momdad-t1'] = R('out', 'PIA'); });
+    const noHost = tweak(pt0, (d) => { d.idea.members[0].airport = 'SEA'; d.idea.members[0].label = '🐨 Bea'; }), hostOut = tweak(pt0, (d) => { d.responses['momdad-t1'] = R('out', 'PIA'); });
     const past = M.rides(pm(pt0, null, '2026-11-25'), '2026-11-25');
     check(past.runs[0].upcoming === false && past.runs[1].upcoming === true && past.open === 1 && M.rides(pm(nyc), T) === null && M.rides(pm(noHost), T) === null && M.rides(pm(hostOut), T) === null &&
       M.rides(model(DW), TODAY) === null,
-      'AC8 on 11/25 the 11/20 run is past (never open); New York (LGA: Mom & Dad are not hosts there), a trip with no Peoria host, a host who said Out, Diwali in Raleigh: no rides at all');
+      'AC8 on 11/25 the 11/20 run is past (never open); New York (LGA: Mom & Dad are not hosts there), a trip with nobody who lives in Peoria, a host who said Out, Diwali in Raleigh: no rides at all');
 
     // ---- the primary: every role and stage, Book / Landing time / Track / Share / Lock unchanged ----
     const pa = (doc, me, today, over) => M.primaryAction(pm(doc, me, today, over), today || T);

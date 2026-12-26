@@ -5734,6 +5734,54 @@ function norm(doc) {
     check(g.api.modelOf(nid).fare.t === 570 && /Last time/.test(sheet(g)) && !/This time/.test(sheet(g)), 'PIA-179 the totals are compared only for as many people flying', g.api.modelOf(nid).members.map((x) => x.name + x.headcount));
   }
   {
+    // PIA-180: rides that match the real plan, on "P town" as it was (today is 2026-10-17): they land 11/20, Mom & Dad are home from 11/22
+    const real = (f) => seedAs(DWX, (d) => { d.idea.title = '🦃 P town thanksgiving'; d.idea.destination = { city: 'Chicago', airport: 'ORD' }; d.idea.dates = { departure: '2026-11-20', return: '2026-11-30', searchStart: '', searchEnd: '' };
+      d.idea.members = [['momdad-k3', '🌽 Mom & Dad', 'PIA', 2], ['ashwin-p8', '💪 Ashwin', 'LAX', 1], ['anjo-z5', '🗽 Anjo', 'LGA', 1]].map(([code, label, airport, headcount]) => ({ code, label, airport, headcount }));
+      d.responses = { 'ashwin-p8': Object.assign(RESP('in'), { member: 'ashwin-p8', origin: 'LAX', booked: true, note: '🛬14:35 🛫15:47 Bringing pie' }), 'anjo-z5': Object.assign(RESP('in'), { member: 'anjo-z5', origin: 'LGA', booked: true, note: '🛬15:10 🛫17:10' }) };
+      chosenAt(d, '2026-11-20', '2026-11-30', 'ORD'); if (f) f(d); });
+    const home = (d) => { d.responses['momdad-k3'] = Object.assign(RESP('in'), { member: 'momdad-k3', origin: 'PIA', available_from: '2026-11-22' }); };
+    const note = (id, c) => (srv.read(id).responses[c] || {}).note, org = (id, x) => lsOf([id], Object.assign({ pialax_idea_keys_v1: keyOf([id]), pialax_idea_me_v1: { [id]: 'ashwin-p8' } }, x || {})), as = (id, c) => lsOf([id], { pialax_idea_me_v1: { [id]: c } });
+    const btn = (h, a) => (new RegExp('<button[^>]*data-act="' + a + '"[^>]*>').exec(h) || [''])[0];
+
+    // the host's days: 🗓 on their line, theirs and the organizer's to set; to read for anyone else, once they said some
+    const D1 = real(), md = await boot136({ ls: as(D1, 'momdad-k3') }); act(md, 'open', { id: D1 }); act(md, 'person', { id: D1, code: 'momdad-k3' }); const own = btn(sheet(md), 'dates');
+    act(md, 'dates', { id: D1, code: 'momdad-k3' }); const dh = sheet(md); act(md, 'dday', { v: '2026-11-22' }); act(md, 'dday', { v: '2026-11-30' }); await act(md, 'dsave', { id: D1 }); await tick(); const r1 = srv.read(D1).responses['momdad-k3'];
+    const line = async (id, c) => { const t = await boot136({ ls: as(id, c) }); act(t, 'open', { id }); act(t, 'person', { id, code: 'momdad-k3' }); return sheet(t); }, g1 = await line(D1, 'anjo-z5'), g0 = await line(real(), 'anjo-z5');
+    check(/aria-label="Days home 11\/20–11\/30"/.test(own) && /🏠/u.test(dh) && r1 && r1.status === 'in' && r1.available_from === '2026-11-22' && r1.available_to === '' && r1.note === '' &&
+      /<span class="hdays" role="img" aria-label="Days home 11\/22–11\/30"/.test(g1) && !btn(g1, 'dates') && !/hdays/.test(g0),
+      'PIA-180 Mom & Dad set the days they are home from their own line, in one answer; a guest reads them there, and nothing while they said none', { own, r1, g1: /hdays[\s\S]{0,90}/.exec(g1), g0: /hdays/.test(g0) });
+
+    // the ride home, set by the organizer for everyone in the car
+    const D2 = real(home), o = await boot136({ ls: org(D2), rec: ['#toast'] }); act(o, 'open', { id: D2 }); act(o, 'rides', { id: D2 }); const h0 = sheet(o), run0 = 'aORD1120-ashwin-p8';
+    act(o, 'meet', { id: D2, code: 'ashwin-p8', v: run0 }); const m0 = sheet(o), L = () => o.api.S.sheet.local, say = () => (/id="meet-save"[^>]*data-lbl="([^"]*)"/.exec(sheet(o)) || [])[1] || '';
+    check(/data-act="meet"[^>]*data-code="ashwin-p8"|data-code="ashwin-p8"[^>]*data-act="meet"/.test(h0) && !/data-act="(ride|cover)"[^>]*aORD1120/.test(h0) && /Sun <span class="tn">11\/22</.test(m0) && (m0.match(/data-act="meetwho"[^>]*aria-pressed="true"/g) || []).length === 2 && /aria-checked="true"[^>]*data-v="ORD"/.test(m0) && say() === 'Time?',
+      'PIA-180 nobody can drive on 11/20, so P-rides offers no Drive there; 🤝 opens P-meet on the day Mom & Dad are home, at O\'Hare, with both in the car, waiting only for a time', { say: say(), m0: m0.slice(0, 900) });
+    const why = {}; L().T.t = '100'; why.half = say2(); L().T.t = '1'; why.bare = say2(); L().T.t = '1:70'; why.bad = say2(); L().T.t = '1'; act(o, 'meetseg', { v: 'pm' }); const typed = L().T.t; act(o, 'meetday', { v: '-1' }); act(o, 'meetday', { v: '-1' }); why.early = say(); act(o, 'meetday', { v: '1' }); act(o, 'meetday', { v: '1' }); act(o, 'meetwho', { code: 'ashwin-p8' }); act(o, 'meetwho', { code: 'anjo-z5' }); why.none = say(); act(o, 'meetwho', { code: 'ashwin-p8' }); act(o, 'meetwho', { code: 'anjo-z5' });
+    function say2() { o.api.renderSheet(true); return say(); }
+    check(eq(why, { half: 'AM or PM?', bare: 'AM or PM?', bad: 'Not a time', early: 'Before landing', none: 'Pick someone' }) && typed === '1:00' && say() === '', 'PIA-180 Save says what is missing: a half, a real time, one after they land, someone to ride; "1" and PM is 1:00', { why, typed, now: say() });
+    const q0 = o.fetches.length; await act(o, 'meetsave', { id: D2 }); await tick(); const sent = posts(o, q0), n2 = [note(D2, 'ashwin-p8'), note(D2, 'anjo-z5')], h2 = sheet(o), run2 = o.api.S.sheet.p.run;
+    check(eq(sent.map((x) => x.path + ' ' + x.body.member), ['/idea/respond ashwin-p8', '/idea/respond anjo-z5']) && eq(n2, ['🛬14:35 🛫15:47 🤝ORD11221300 Bringing pie', '🛬15:10 🛫17:10 🤝ORD11221300']) && srv.read(D2).responses['ashwin-p8'].booked === true &&
+      o.api.S.sheet.type === 'rides' && run2 === 'aORD1122-ashwin-p8' && !/11\/20/.test(h2) && /1:00–3:30/.test(h2.replace(/<[^>]*>/g, '')) && /Mom &amp; Dad/.test(h2) && !/⏱/.test(h2.split('11/30')[0]),
+      'PIA-180 Save writes the ride into both answers, everything else in them kept; P-rides then has no 11/20 drive and one on 11/22, 1:00 to 3:30 PM, that Mom & Dad can take', { n2, run2, sent: sent.map((x) => x.path + x.body.member), h2: h2.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ') });
+    await tap(o, o.rec['#toast'].innerHTML, 'undo'); await until(() => !/🤝/u.test(note(D2, 'anjo-z5'))); await tick(); const un = [note(D2, 'ashwin-p8'), note(D2, 'anjo-z5')];
+    check(eq(un, ['🛬14:35 🛫15:47 Bringing pie', '🛬15:10 🛫17:10']), 'PIA-180 ↩ takes both back', un);
+
+    // Anjo joins on their own phone: only themselves to set, the ride already filled in; 🗑 goes back to the landing
+    const D3 = real((d) => { home(d); d.responses['ashwin-p8'].note = '🛬14:35 🛫15:47 🤝ORD11221300'; }), a = await boot136({ ls: as(D3, 'anjo-z5') }); act(a, 'open', { id: D3 }); act(a, 'rides', { id: D3 }); const ah = sheet(a);
+    act(a, 'meet', { id: D3, code: 'anjo-z5', v: 'aORD1120-anjo-z5' }); const am = sheet(a), qa = a.fetches.length; await act(a, 'meetsave', { id: D3 }); await tick(); const an = [note(D3, 'ashwin-p8'), note(D3, 'anjo-z5')], ap = posts(a, qa).length;
+    act(a, 'person', { id: D3, code: 'anjo-z5' }); const pp = sheet(a); a.api.closeSheet(); act(a, 'rides', { id: D3 }); act(a, 'meet', { id: D3, code: 'anjo-z5', v: 'aORD1122-ashwin-p8' }); const ed = sheet(a); await act(a, 'meetoff', { id: D3 }); await tick();
+    check(!/data-act="meet"[^>]*data-code="ashwin-p8"/.test(ah) && !/meetwho/.test(am) && /value="1:00"/.test(am) && /Sun <span class="tn">11\/22</.test(am) && !/data-act="meetoff"/.test(am) && ap === 1 && an[1] === '🛬15:10 🛫17:10 🤝ORD11221300' && /🤝/u.test(pp) && /2:35|3:10/.test(pp) && /data-act="meetoff"/.test(ed) && note(D3, 'anjo-z5') === '🛬15:10 🛫17:10' && note(D3, 'ashwin-p8') === an[0],
+      'PIA-180 Anjo\'s own phone joins it in one Save (only their own answer is written), their flight keeps its landing time with 🤝 beside it, and 🗑 goes back to being met where they land', { am: /id="meet-t"[^>]*/.exec(am), an, ap });
+
+    // refused, never half done
+    const D4 = real(home), f = await boot136({ ls: org(D4) }); act(f, 'open', { id: D4 }); act(f, 'rides', { id: D4 }); act(f, 'meet', { id: D4, code: 'ashwin-p8', v: run0 }); f.api.S.sheet.local.T.t = '1'; act(f, 'meetseg', { v: 'pm' });
+    srv.failOn = '/idea/respond'; await act(f, 'meetsave', { id: D4 }); await tick(); const still = f.api.S.sheet.type === 'meet' && !f.api.S.sheet.local.busy && f.api.S.sheet.local.T.t === '1:00', none = !/🤝/u.test(note(D4, 'ashwin-p8')) && !/🤝/u.test(note(D4, 'anjo-z5')); await act(f, 'meetsave', { id: D4 }); await tick();
+    const D5 = real((d) => { home(d); d.responses['anjo-z5'].note = '🛬15:10 🛫17:10 ' + 'x'.repeat(264); }), t5 = await boot136({ ls: as(D5, 'anjo-z5'), rec: ['#toast'] }); act(t5, 'open', { id: D5 }); act(t5, 'rides', { id: D5 }); act(t5, 'meet', { id: D5, code: 'anjo-z5', v: run0 }); t5.api.S.sheet.local.T.t = '1'; act(t5, 'meetseg', { v: 'pm' }); const q5 = t5.fetches.length; await act(t5, 'meetsave', { id: D5 }); await tick();
+    const D6 = real((d) => { home(d); d.responses['anjo-z5'].booked = false; }), t6 = await boot136({ ls: as(D6, 'anjo-z5') }); act(t6, 'open', { id: D6 }); act(t6, 'meet', { id: D6, code: 'anjo-z5' }); const m6 = sheet(t6);
+    check(still && none && /🤝ORD11221300/u.test(note(D4, 'ashwin-p8')) && /🤝ORD11221300/u.test(note(D4, 'anjo-z5')) && !posts(t5, q5).length && !/🤝/u.test(note(D5, 'anjo-z5')) && /Too long/.test(t5.rec['#toast'].innerHTML) && !/meet-save/.test(m6),
+      'PIA-180 offline, the picks stay and a second Save sends them; a full note says "Too long" and nothing is cut; someone not booked has no ride to set', { still, none, d4: note(D4, 'anjo-z5'), n5: posts(t5, q5).length, m6 });
+  }
+  {
     // PIA-169: the maker's own In did not land (offline right after Create): the trip is there, and its card asks them
     const t = await boot136({ ls: lsOf([]) }), p0 = nPosts(t); srv.failOn = '/idea/respond';
     const made = await t.api.createTrip({ emoji: '🎉', name: 'New Years', dest: { airport: 'MIA' }, dates: { departure: '2026-12-30', return: '2027-01-03' }, members: [{ name: 'Ashwin', face: '💪', airport: 'LAX', heads: 1 }, { name: 'Leo', face: '🦊', airport: 'JFK', heads: 1 }] }, { me: 0 });
@@ -5861,7 +5909,7 @@ function norm(doc) {
     act(org, 'person', { id: PT, code: 'momdad-k3' }); const pm2 = sheet(org); org.api.closeSheet();
     check(/<button class="rgl" data-act="rides" data-id="[^"]+" data-v="aORD1120-ashwin-p8" aria-label="Landing 11\/20 ride: Mom &amp; Dad driving" data-lbl="Mom &amp; Dad driving"><span aria-hidden="true" data-pic>🌽<\/span><\/button>/.test(pa) &&
       /<button class="rgl" data-act="rides" data-id="[^"]+" data-v="dORD1130-ashwin-p8" aria-label="Leaving 11\/30 ride: Mom &amp; Dad driving" data-lbl="Mom &amp; Dad driving"><span aria-hidden="true" data-pic>🌽<\/span><\/button>/.test(pa) &&
-      /<div class="pline"><span data-k="host">🏠<\/span><b>ORD<\/b><button class="rgl" data-act="rides"[^>]*aria-label="Mom &amp; Dad drive 2 rides" data-lbl="2 rides"><span data-k="drive" aria-hidden="true">🚗<\/span><span class="tn">2<\/span><\/button><\/div>/.test(pm2),
+      /<div class="pline"><span data-k="host">🏠<\/span><b>ORD<\/b>(?:<button class="petgo hdays"[^>]*aria-label="Days home 11\/20–11\/30"[^>]*>.*?<\/button>)?<button class="rgl" data-act="rides"[^>]*aria-label="Mom &amp; Dad drive 2 rides" data-lbl="2 rides"><span data-k="drive" aria-hidden="true">🚗<\/span><span class="tn">2<\/span><\/button><\/div>/.test(pm2),
       'PIA-157 E P-person: Ashwin\'s 🛬 and 🛫 rows each show 🌽 (Mom & Dad driving) after the time, a 44px button into P-rides at that run, named by its leg and day (fix pass: "Landing 11/20 ride: …", "Leaving 11/30 ride: …", so the two differ); Mom & Dad\'s host line reads 🏠 ORD 🚗2', { pa: (pa.match(/<button class="rgl"[^]*?<\/button>/) || [''])[0], pm2: (/<div class="pline">[\s\S]*?<\/div>/.exec(pm2) || [''])[0] });
   }
   {
@@ -6162,11 +6210,11 @@ function norm(doc) {
     act(mo2, 'open', { id: MD }); act(mo2, 'person', { id: MD, code: 'momdad-k3' }); const sM = sheet(mo2);
     const go = ctl(sM, 'petsheet', { v: 'home' }); act(mo2, 'petsheet', go); const pk = sheet(mo2), kback = mo2.api.S.sheet.back && mo2.api.S.sheet.back.type; mo2.api.closeSheet();
     const head = screen(mo2).slice(0, 4000);
-    check(/<div class="pline"><span data-k="host">🏠<\/span><b>ORD<\/b><button class="rgl" data-act="rides"[^>]*aria-label="Mom &amp; Dad drive 2 rides" data-lbl="2 rides"><span data-k="drive" aria-hidden="true">🚗<\/span><span class="tn">2<\/span><\/button><\/div><div class="konal">/.test(sM) &&
+    check(/<div class="pline"><span data-k="host">🏠<\/span><b>ORD<\/b>(?:<button class="petgo hdays"[^>]*aria-label="Days home 11\/20–11\/30"[^>]*>.*?<\/button>)?<button class="rgl" data-act="rides"[^>]*aria-label="Mom &amp; Dad drive 2 rides" data-lbl="2 rides"><span data-k="drive" aria-hidden="true">🚗<\/span><span class="tn">2<\/span><\/button><\/div><div class="konal">/.test(sM) &&
       /<div class="konal"><span class="petro" role="img" aria-label="Kona at home" data-lbl="Kona at home"><span data-k="pethome" aria-hidden="true">🐕<\/span> Kona<\/span><button class="petgo" data-act="petsheet"[^>]*data-code="ashwin-p8" data-v="home" aria-label="Nebby comes 11\/20–11\/30"[^>]*><span data-k="petfly" aria-hidden="true">🐈<\/span><span class="tn">11\/20–11\/30<\/span><span data-k="petgo" aria-hidden="true">›<\/span><\/button><\/div>/.test(sM) &&
       kback === 'person' && /<details class="pet-notes kona" data-free open><summary id="kona-notes-toggle">At home with Kona 🐕<\/summary>/.test(pk) && /Cat food up high, out of Kona’s reach/.test(pk) &&
       /<button class="pc th" data-act="house" data-id="[^"]+" aria-label="House" data-lbl="House"><svg class="scene"[\s\S]*?>🐕<\/text><\/svg><\/button>/.test(head),
-      'D Kona: Mom & Dad\'s host line is unchanged ("🏠 ORD 🚗2") with "🐕 Kona" on its own row after it, and while Nebby comes "🐈 11/20–11/30 ›" (Ashwin\'s days), which opens P-pet with "At home with Kona" open (‹ back to their sheet); she sits at the door of the trip\'s header picture, now the "House" button', (/<div class="konal">[\s\S]*?<\/div>/.exec(sM) || [''])[0]);
+      'D Kona: Mom & Dad\'s host line is as it was (PIA-180: with 🗓, their days home, where this phone can set them) ("🏠 ORD 🚗2") with "🐕 Kona" on its own row after it, and while Nebby comes "🐈 11/20–11/30 ›" (Ashwin\'s days), which opens P-pet with "At home with Kona" open (‹ back to their sheet); she sits at the door of the trip\'s header picture, now the "House" button', (/<div class="konal">[\s\S]*?<\/div>/.exec(sM) || [''])[0]);
     // ride words and the calendar say "+ Nebby 🐈", and turning her on dots a driver's 📅 Phone (the signature changed)
     mo2.api.ACTS.rides({ dataset: { id: MD } }); const cal = /href="data:text\/calendar;charset=utf-8,([^"]+)"/.exec(sheet(mo2)), ics = cal ? decodeURIComponent(cal[1]) : '';
     mo2.api.ACTS.ridecal({ dataset: { id: MD } }); await tick(4); mo2.api.closeSheet();
@@ -6594,8 +6642,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 179,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #179 (PIA-179)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 180,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #180 (PIA-180)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══

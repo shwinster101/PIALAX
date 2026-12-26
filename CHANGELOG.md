@@ -12,6 +12,16 @@ heading to the version + date and tag the merge commit (see `CLAUDE.md` → Vers
 
 ## [Unreleased]
 
+### Added (PIA-180) — Rides that match the real plan
+Thanksgiving showed it: Ashwin and Anjo landed 11/20 and stayed with friends, and Mom & Dad flew in on 11/22 to take everyone home. PIALAX still sent Mom & Dad to O'Hare on 11/20, and had no way to say "we all ride home on the 22nd".
+- **Nobody is asked to drive on a day they are not there.** Mom & Dad's line has 🗓 with the days they are home, theirs or the organizer's to set. Their bar, the day counts, the driver's faces and the asks all follow it.
+- **🤝 Ride home:** on a pickup in 🚗 Rides, pick another day, airport and time to meet. The organizer sets it for everyone in the car at once; on your own phone it is yours, already filled in with the ride someone else has. ↩ takes it back, and 🗑 goes back to being met where you land.
+- **One drive that starts where you meet.** When Mom & Dad get back that same day, the ride reads "🤝 🚗 1:00–3:30 PM" with no drive up from Peoria first, on their page, in the message and in the calendar file.
+- **Entered as a flight, they still drive.** Mom & Dad flying in from a wedding are no longer passengers waiting for a pickup.
+- The flight itself never moves: landing time, days there, the Map, the price's plan and next year's 📖 stay as booked.
+- **Limits:** you meet at one of the trip's airports (a friend's address goes in a note), their own flight is not tracked, and it covers the ride home from the airport, not a later drop-off. A phone on an older version shows 🤝… as text in a note until it updates.
+- No search, no server change. New words: "Ride home". ⚙ #180.
+
 ### Added (PIA-179) — Family memory
 A trip's record is deleted 400 days after its last change, and everything the family learned from it went with it. Now the next trip there carries what the last one was.
 - **📖 Last time $612** on a finished trip's page and on the next trip's, on every phone. One tap says its days, its last total (💵 what was paid, when that was recorded), its lowest price check and how long before the trip that was ("Low $590, 7 weeks before"), who landed when, and who drove how many times.
