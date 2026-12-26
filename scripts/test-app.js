@@ -3618,7 +3618,7 @@ function norm(doc) {
       const fr = {}, two = [[[300, '14:35'], [340, '16:00']], [[280, '20:05'], [340, '15:10']]], sent = [];
       TM.tripModel(srv.read(DD), { today: '2026-10-17', now: NOW, hasEditKey: true, hasToken: true, multiAirport: true }).travelers.forEach((x, i) => x.keys.forEach((k) => { fr[k.key] = { p: two[i][0][0], f: NOW - 36e5, off: two[i].map(([p, t]) => ({ p, a: 'ORD', ar: '2026-11-20 ' + t })) }; }));
       const o = loadApp({ fetch: pfetch, ls: orgLs(DD, { pialax_fares_v2: fr }), navigator: { userAgent: 'x', share: (x) => { sent.push(x); return Promise.resolve(); }, clipboard: { writeText: () => Promise.resolve() } } }); await o.api.refreshAll(true); await tick(); o.api.render();
-      const n0 = o.fetches.length, tot = ptotal(o, DD); act(o, 'open', { id: DD }); act(o, 'total', { id: DD }); act(o, 'drives', { id: DD }); const pd = sheet(o); act(o, 'telldrives', { id: DD }); await tick(); const spent = o.fetches.slice(n0).filter((x) => !/\/account/.test(x.url) && (/\/search/.test(x.url) || (x.opts && x.opts.method && x.opts.method !== 'GET')));
+      const n0 = o.fetches.length, tot = ptotal(o, DD); act(o, 'open', { id: DD }); act(o, 'total', { id: DD }); act(o, 'drives', { id: DD }); const pd = sheet(o); act(o, 'telldrives', { id: DD }); await tick(); const spent = o.fetches.slice(n0).filter((x) => !/\/account/.test(x.url) && (/\/search/.test(x.url) || x.method !== 'GET'));
       check(/data-act="drives"[^>]*>.*Fewest drives <span class="tn" data-k="costs">\+\$60</.test(tot) && (pd.match(/class="dopt"/g) || []).length === 2 && (pd.match(/class="dorun"/g) || []).length === 3 && /\$580/.test(pd) && /\$640/.test(pd) && />🚗 10h</.test(pd) && />🚗 5h</.test(pd),
         'PIA-178 P-total offers Fewest drives +$60; P-drives sets $580 and two drives (10h) beside $640 and one (5h)', { tot: tot.slice(-700), pd });
       check(sent.length === 1 && /^🎂 Dad turns 70: one drive picks up everyone/.test(sent[0].text) && !/\$|640|340|280/.test(sent[0].text) && sent[0].url.endsWith('/i/' + DD) && !JSON.stringify(sent).includes(KEY) && !JSON.stringify(sent).includes(TOKEN) && !spent.length,
@@ -5713,6 +5713,27 @@ function norm(doc) {
       'PIA-174 only looked at, Plan again leaves nothing behind and a kept draft as it was (its tile stands on the list); changed and closed, it is the draft', { left, kept, mine: mine.name });
   }
   {
+    // PIA-179: family memory, from a finished trip through Plan again to the next one (today is 2026-10-17)
+    const past = (d) => { d.idea.title = '🦃 P town thanksgiving'; d.idea.destination = { city: 'Chicago', airport: 'ORD' }; d.idea.dates.departure = '2025-11-21'; d.idea.dates.return = '2025-11-30';
+      ['ashwin-p8', 'anjo-z5'].forEach((c, i) => { d.responses[c] = Object.assign(RESP('in'), { member: c, note: ['🛬14:35', '🛬15:10'][i], booked: true }); });
+      d.idea.notes = '💲' + TM.fareSig(TM.tripModel(d, { today: '2026-10-17', now: NOW })) + ':612@251010,590@251001'; };
+    const id = seedAs(DWX, past), ls = () => lsOf([id], { pialax_idea_me_v1: { [id]: 'ashwin-p8' } }), made = (t) => { const x = JSON.parse(t.ls.getItem('pialax_watchlist_v2')).map((y) => y.id).filter((y) => y !== id)[0]; return x ? { id: x, notes: srv.read(x).idea.notes } : { id: '', notes: 'not made' }; };
+    const go = async (off) => { const t = await boot136({ ls: ls() }); act(t, 'open', { id }); act(t, 'again', { id }); const D = t.api.S.sheet.local.d; D.step = 3; t.api.renderSheet(true); const h = sheet(t); let h2 = '', kept = false; if (off) { act(t, 'nmem'); t.api.closeSheet(); kept = JSON.parse(t.ls.getItem('pialax_ui_v1')).draft.nomem === true; act(t, 'new'); h2 = sheet(t); } await act(t, 'ncreate'); await tick(); return { t, D, h, h2, kept, made: made(t) }; };
+    const a = await go(false), b = await go(true), row = (h) => (/<button class="tool wordy" data-act="last"[\s\S]*?<\/button>/.exec(h) || [''])[0];
+    const o = await boot136({ ls: ls() }); act(o, 'open', { id }); const own = row(screen(o)); act(o, 'last', { id }); const pop = sheet(o);
+    check(/Last time <span class="tn">\$612</.test(own) && /11\/21–11\/30/.test(pop) && />2025</.test(pop) && /Low <b class="tn">\$590<\/b>, <span class="tn">7<\/span> weeks before/.test(pop) && (pop.match(/class="doleg"/g) || []).length === 2 && !/This time/.test(pop) && !/data-k="drive"/.test(pop),
+      'PIA-179 a finished trip shows what it was: 📖 Last time $612, and one tap its days, its lowest check and the landings; no driver nobody claimed', { own, pop });
+    check(eq([a.D.s, a.D.e], ['2026-11-20', '2026-11-29']) && /aria-pressed="true"[^>]*Last time, \$612, shared with this trip/.test(a.h) && /📖ORD:251121\+9:612\/\d+,590@51:/u.test(a.made.notes) && !/14:35|Ashwin|Anjo/.test(a.made.notes),
+      'PIA-179 Plan again takes the holiday\'s days as last time (Friday to Sunday), says what goes along, and the new trip carries it', { days: [a.D.s, a.D.e], made: a.made });
+    check(b.kept === true && /aria-pressed="false"/.test((/<button[^>]*data-act="nmem"[^>]*>/.exec(b.h2) || [''])[0]) && b.made.id && !/📖/u.test(b.made.notes), 'PIA-179 a tap leaves it out, a kept draft remembers that, and the new trip carries nothing', { made: b.made, kept: b.kept });
+    const nid = a.made.id, doc = srv.read(nid), g = await boot136({ ls: lsOf([nid], { pialax_idea_me_v1: { [nid]: doc.idea.members[1].code } }) });
+    doc.idea.notes = TM.buildNotes('', null, '', { k: TM.fareSig(TM.tripModel(doc, { today: '2026-10-17', now: NOW })), h: [{ t: 570, d: '2026-10-16' }] }, TM.parseNotes(doc.idea.notes).mem); srv.seed(doc); await g.api.refreshAll(true); await tick(); g.api.render();
+    act(g, 'open', { id: nid }); const gr = row(screen(g)), same = g.api.modelOf(nid).memory[0].heads === TM.tripModel(doc, { today: '2026-10-17', now: NOW }).travelers.reduce((n, x) => n + x.headcount, 0); act(g, 'last', { id: nid }); const gp = sheet(g);
+    check(/\$612/.test(gr) && same && /This time[\s\S]*▼\$42[\s\S]*\$570/.test(gp) && (gp.match(/role="img" aria-label="(Ashwin|Anjo)"/g) || []).length === 2, 'PIA-179 everyone on the new trip sees last time on their own phone, with today\'s total beside it', { gr, gp });
+    const more = clone(doc); more.idea.members[1].headcount = 3; more.updated_at = new Date(Date.parse(doc.updated_at) + 6e4).toISOString(); more.idea.notes = TM.buildNotes('', null, '', { k: TM.fareSig(TM.tripModel(more, { today: '2026-10-17', now: NOW })), h: [{ t: 570, d: '2026-10-16' }] }, TM.parseNotes(doc.idea.notes).mem); await tick(20); srv.seed(more); await g.api.refreshAll(true); await tick(); g.api.render(); g.api.closeSheet(); act(g, 'last', { id: nid });
+    check(g.api.modelOf(nid).fare.t === 570 && /Last time/.test(sheet(g)) && !/This time/.test(sheet(g)), 'PIA-179 the totals are compared only for as many people flying', g.api.modelOf(nid).members.map((x) => x.name + x.headcount));
+  }
+  {
     // PIA-169: the maker's own In did not land (offline right after Create): the trip is there, and its card asks them
     const t = await boot136({ ls: lsOf([]) }), p0 = nPosts(t); srv.failOn = '/idea/respond';
     const made = await t.api.createTrip({ emoji: '🎉', name: 'New Years', dest: { airport: 'MIA' }, dates: { departure: '2026-12-30', return: '2027-01-03' }, members: [{ name: 'Ashwin', face: '💪', airport: 'LAX', heads: 1 }, { name: 'Leo', face: '🦊', airport: 'JFK', heads: 1 }] }, { me: 0 });
@@ -6573,8 +6594,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 178,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #178 (PIA-178)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 179,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #179 (PIA-179)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══

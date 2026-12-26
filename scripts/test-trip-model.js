@@ -2068,6 +2068,53 @@ function makeServer(worker) {
     const before = JSON.stringify(a.m); M.fewestDrives(a.m, a.f, NOW); check(JSON.stringify(a.m) === before, 'comparing changes nothing in the trip');
   }
 
+  section('PIA-179 family memory');
+  {
+    const LATER = '2027-09-10', at = (d, day, o) => M.tripModel(d, Object.assign({ today: day || LATER, now: Date.parse((day || LATER) + 'T12:00:00Z') }, o || {}));
+    const CREW = [['momdad-d0', '🌽 Mom & Dad', 'PIA', 2], ['ashwin-d1', '💪 Ashwin', 'LAX', 1], ['anjo-d2', '🗽 Anjo', 'LGA', 1]];
+    const trip = (o) => { o = o || {}; const d = clone(DW), ms = o.crew || CREW; d.id = 'memFinishedTrip' + (o.id || '0000001');
+      d.idea = Object.assign({}, d.idea, { title: '🦃 P town', destination: { city: '', airport: o.dest || 'ORD' }, dates: { departure: o.s || '2026-11-20', return: o.e || '2026-11-30', searchStart: '', searchEnd: '' }, notes: '', members: ms.map(([code, label, airport, headcount]) => ({ code, label, airport, headcount })) });
+      d.responses = o.resp || { 'momdad-d0': R('in', 'PIA', '', '', { note: '🚗ashwin-d1.aORD1120,anjo-d2.aORD1120,ashwin-d1.dORD1130' }), 'ashwin-d1': R('in', 'LAX', '', '', { booked: true, note: '🛬14:35 🛫15:47' }), 'anjo-d2': R('in', 'LGA', '', '', { booked: true, note: '🛬15:10 🛫16:10' }) };
+      d.decision = Object.assign({}, d.decision, { stage: o.stage || 'chosen', actual_total: o.paid || null, chosen: { airport: o.dest || 'ORD', city: '', departure: d.idea.dates.departure, return: d.idea.dates.return } });
+      if (o.checks !== '') d.idea.notes = '💲' + M.fareSig(at(d, '2026-10-25')) + ':' + (o.checks || '612@261025,655@261018,590@261004'); return d; };
+    const last = at(trip()), o = last.memory[0];
+    check(last.memory.length === 1 && eq([o.s, o.e, o.t, o.paid, o.heads, o.low, o.before], ['2026-11-20', '2026-11-30', 612, false, 2, 590, 47]) && eq(o.land.map((x) => x.time), ['14:35', '15:10']) && o.drive.length === 1 && o.drive[0].n === 2,
+      'a finished trip remembers its days, its last total, its lowest check and how long before the trip that was, who landed when, and the two drives Mom & Dad claimed', o);
+    const draft = (names, dest, x) => Object.assign({ emoji: '🦃', name: 'P town', dest: { airport: dest == null ? 'ORD' : dest }, dates: { departure: '2027-11-19', return: '2027-11-29' }, members: names.map((n) => ({ name: n, airport: 'LAX', headcount: 1 })) }, x || {});
+    const ALL = ['Mom & Dad', 'Ashwin', 'Anjo'], mem = M.memoryFor(draft(ALL), [last]), body = M.createRequest(draft(ALL, 'ORD', { memory: mem, caption: 'Bring coats' }), { today: LATER }).body, N = M.parseNotes(body.idea.notes);
+    check(/^📖ORD:261120\+10:612\/2,590@47:\w{3}1435,\w{3}1510:\w{3}x2 Bring coats$/u.test(body.idea.notes) && !/mom|dad|ashwin|anjo/i.test(body.idea.notes) && eq(N.mem.list, last.memory) && N.caption === 'Bring coats',
+      'the next trip there with them is created carrying it, in one short marker with no name in it, and reads back whole', body.idea.notes);
+    // the organizer's later edits (a caption, a price check, new days) keep it; another place puts it away
+    const next = clone(DW); next.idea = Object.assign({}, next.idea, body.idea); next.responses = {}; next.decision = Object.assign({}, next.decision, { stage: 'proposed', chosen: null });
+    const ed = (delta) => M.updateRequest(next, 'k'.repeat(43), delta).body.idea.notes, keeps = [{ caption: 'Bring boots' }, { fare: { k: 'a1b2c3', t: 570, d: LATER } }, { dates: { departure: '2027-11-20', return: '2027-11-29' } }].map(ed);
+    const moved = clone(next); moved.idea.destination = { city: 'Miami', airport: 'MIA' };
+    check(keeps.every((n) => eq((M.parseNotes(n).mem || {}).list, last.memory)) && /^💲a1b2c3:570@270910 📖ORD:/u.test(keeps[1]) && at(next).memory.length === 1 && at(moved).memory.length === 0, 'a new caption, price check or date keeps the memory; a trip moved to another place no longer shows it', keeps);
+    const long = 'x'.repeat(440), four = { ap: 'ORD', list: [0, 1, 2, 3].map((i) => Object.assign({}, o, { s: '202' + (6 - i) + '-11-20', e: '202' + (6 - i) + '-11-30' })) }, fare = { k: 'a1b2c3', h: [{ t: 570, d: LATER }] };
+    const tight = [0, 380, 440, 470, 490].map((n) => M.buildNotes('', null, 'x'.repeat(n), fare, four)), left = tight.map((n) => { const p = M.parseNotes(n); return [p.caption.length, p.fare ? p.fare.h.length : 0, p.mem ? p.mem.list.length : 0]; });
+    check(eq(left, [[0, 1, 4], [380, 1, 2], [440, 1, 0], [470, 1, 0], [490, 0, 0]]) && tight.every((n) => n.length <= 500), 'with little room the oldest memories go first, then the price check; the caption is never cut for them', left);
+    const text = ['📖', '📖 a book', '📖ORD:', '📖ORD:nonsense', '📖ORD:261320+3:::', '📖ORD:261120+10:612:::', '📖ORD:261120+10::zg72535:', '📖ORD:261120+10:::zg7', '📖ORD:' + Array(5).fill('261120+10:::').join(';'), '📖ORD:261120+10::<img:'];
+    check(text.every((t) => { const p = M.parseNotes(t); return !p.mem && p.caption === t; }), 'anything else that begins with 📖 is the caption, untouched', text.filter((t) => M.parseNotes(t).mem));
+    // never a guess
+    const none = { 'not over yet': at(trip(), '2026-11-25'), 'nobody booked': at(trip({ resp: { 'ashwin-d1': R('in', 'LAX'), 'anjo-d2': R('in', 'LGA') } })), removed: at(trip({ stage: 'dropped' })) };
+    const noclaim = trip(); noclaim.responses['momdad-d0'].note = ''; const shifted = trip(); shifted.responses['anjo-d2'].available_from = '2026-11-22';
+    const a = at(noclaim).memory[0], b = at(shifted).memory[0], c = at(trip({ checks: '612@261025' })).memory[0], p = at(trip({ stage: 'booked', paid: 705 })).memory[0];
+    check(Object.values(none).every((m) => m.memory.length === 0) && a.drive.length === 0 && b.t === null && b.low === null && eq(b.land.map((x) => x.off), [0, 2]) && c.t === 612 && c.low === null && p.t === 705 && p.paid === true,
+      'nothing is guessed: no memory of a trip not over, never booked or removed; no driver nobody claimed; no total once the plan had changed; no lowest from one check; what was paid beats the last check', { none: Object.keys(none).filter((k) => none[k].memory.length), a, b, c, p });
+    // whose memory it is
+    const who = (names, dest, ms) => { const x = M.memoryFor(draft(names, dest), ms || [last]); return x ? x.list.length : 0; };
+    const solo = at(trip({ id: '0000002', dest: 'DEN', crew: [['ashwin-d1', '💪 Ashwin', 'LAX', 1]], resp: { 'ashwin-d1': R('in', 'LAX', '', '', { booked: true, note: '🛬09:05' }) } }));
+    check(who(ALL) === 1 && who(['Ashwin', 'Anjo', 'Bea']) === 1 && who(['Ashwin', 'Bea']) === 0 && who(['Ashwin']) === 0 && who(ALL, 'MIA') === 0 && who(ALL, '') === 0 && who(['Ashwin'], 'DEN', [solo]) === 1 && who(['Ashwin', 'Anjo'], 'DEN', [solo]) === 0,
+      'it goes along only to the same place with two of the same people (or me alone both times): another crew never sees this one\'s total or landings', [who(ALL), who(['Ashwin', 'Anjo', 'Bea']), who(['Ashwin', 'Bea']), who(['Ashwin']), who(ALL, 'MIA'), who(ALL, ''), who(['Ashwin'], 'DEN', [solo]), who(['Ashwin', 'Anjo'], 'DEN', [solo]), solo.memory]);
+    // the chain: each trip hands on what it carried, so a memory outlives the record it came from
+    let d = trip({ s: '2022-11-18', e: '2022-11-28', resp: undefined }), m = at(d, '2023-01-02'); const seen = [];
+    for (let y = 2023; y <= 2027; y++) { const nx = trip({ s: y + '-11-17', e: y + '-11-27', checks: '' }); nx.idea.notes = M.buildNotes('', null, '', null, M.memoryFor(draft(ALL), [m])); m = at(nx, (y + 1) + '-01-02'); seen.push(m.memory.map((x) => x.s.slice(0, 4)).join(' ')); }
+    check(seen[0] === '2023 2022' && seen[4] === '2027 2026 2025 2024 2023', 'each trip hands on the ones before it (at most four), so a memory outlives its deleted record', seen);
+    const dup = M.memoryFor(draft(ALL), [last, at(Object.assign(trip({ id: '0000003', s: '2027-06-01', e: '2027-06-05', checks: '' }), {})), last]); check(eq(dup.list.map((x) => x.s), ['2027-06-01', '2026-11-20']), 'two trips there: the newest first, each once', dup.list.map((x) => x.s));
+    const plan = { s: '2026-11-20', e: '2026-11-30' }, tg = M.holidayNamed('P town thanksgiving', LATER), xm = M.holidayNamed('xmas', LATER);
+    check(eq(M.holidayLike(tg, plan, LATER), { s: '2027-11-19', e: '2027-11-29' }) && M.holidayLike(xm, plan, LATER) === null && M.holidayLike(tg, null, LATER) === null && M.holidayLike(tg, plan, '2027-11-21') === null,
+      'a holiday is taken as last time: the same days around it (11/20–11/30 becomes 11/19–11/29); not from a trip over other days, nor once its first day has passed', M.holidayLike(tg, plan, LATER));
+  }
+
   section('PIA-150 family faces: Ashwin 💪 and Anjo 🗽 from the preset, the legacy review and the history import; every face chosen before stays put');
   {
     // FACES as it was before PIA-150: 💪 is appended after it, so none of these may move

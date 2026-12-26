@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="pialax-version" content="2.0.0">
-<meta name="pialax-build" content="178">
+<meta name="pialax-build" content="179">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
@@ -641,6 +641,7 @@ button.pill { cursor: pointer; text-align: center; color: inherit; }
 .dorun { display: flex; align-items: flex-start; gap: var(--sp-2); line-height: 28px; padding-top: var(--sp-1); font-size: var(--fs-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .doleg { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
 .dolegs { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+.memlow { margin: 0; }
 .doend { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-3); white-space: nowrap; }
 .droad { color: var(--ink2); font-size: var(--fs-2); }
 .trow { display: flex; align-items: center; gap: 8px; min-height: 52px; border-bottom: 1px solid var(--line); }
@@ -1649,14 +1650,16 @@ function noteMark(s) {
   return null;
 }
 function parseNotes(notes) {
-  var s = typeof notes === 'string' ? notes : '', pin = '', nights = null, fare = null, m;
+  var s = typeof notes === 'string' ? notes : '', pin = '', nights = null, fare = null, mem = null, m;
   for (;;) {
     if ((m = /^📌(\d{4}-\d{2}-\d{2})(?: |$)/u.exec(s)) && isIso(m[1])) { pin = m[1]; s = s.slice(m[0].length); continue; }
     if ((m = /^🌙(\d{1,3})(?: |$)/u.exec(s)) && +m[1] > 0) { nights = +m[1]; s = s.slice(m[0].length); continue; }
     if (!fare && (m = FARE_MARK_RE.exec(s)) && (fare = readFareMark(m[1], m[2]))) { s = s.slice(m[0].length); continue; }
+    if (!mem && (m = MEM_MARK_RE.exec(s)) && (mem = readMemMark(m[1], m[2]))) { s = s.slice(m[0].length); continue; }
     break;
   }
-  return { pin: pin, nights: nights, caption: s, fare: fare };
+  var out = { pin: pin, nights: nights, caption: s, fare: fare }; if (mem) out.mem = mem;
+  return out;
 }
 /* PIA-171: 💲<plan>:<total>@<yymmdd>,… after 📌 and 🌙: the group's real total at the organizer's last checks, newest first, one a day.
    <plan> (fareSig) is what was priced: the place, and each traveler's days, airports and headcount, so a total is never shown for
@@ -1676,16 +1679,78 @@ function addFare(old, add) {
   if (h[0] && h[0].d > add.d) return old;
   return { k: add.k, h: [{ t: t, d: add.d }].concat(h.filter(function (x) { return x.d < add.d; })).slice(0, FARE_CHECKS) };
 }
-/* the notes as they are stored. The caption wins: a fare that does not fit loses its oldest checks, then goes whole (never clipped) */
-function buildNotes(pin, nights, caption, fare) {
-  var parts = [], cap = caption && String(caption).trim() ? String(caption).trim() : '';
+/* PIA-179: family memory. 📖<place>:<trip>;<trip>… after 💲: the last trips there with these people, newest first, at most 4, carried
+   from trip to trip (a record is deleted 400 days after its last change; the next trip keeps what it was). Each trip is
+   <yymmdd>+<nights>:<money>:<landings>:<drivers>:
+   • money <total>[p]/<flying>[,<low>@<days before>]: what the organizer recorded as paid (p), else the last check's total; the heads
+     that flew; the lowest check and how long before the trip it was (only with two checks or more). Empty: nobody checked that plan
+   • landings <who><hhmm>[+<days after the first>],…; drivers <who>x<drives>,… (only drives someone said they would make)
+   <who> is three characters of the person's name (who3), never the name: it reads as a face only on a trip they are on.
+   An older build reads it as the start of the caption and sends it back byte for byte. */
+var MEM_MARK_RE = /^📖([A-Z]{3}):(\S+)(?: |$)/u, MEM_MAX = 4;
+function who3(norm) { return norm ? ('00' + fnv1a(norm).toString(36)).slice(-3) : '000'; }
+function readMemMark(ap, s) {
+  var parts = function (str, re) { var L = str ? str.split(',').map(function (x) { return re.exec(x); }) : []; return L.every(Boolean) ? L : null; };
+  var L = s.split(';').map(function (e) {
+    var q = e.split(':'), d = /^(\d\d)(\d\d)(\d\d)\+(\d{1,3})$/.exec(q[0]), m = /^(?:(\d{1,6})(p?)\/(\d{1,2})(?:,(\d{1,6})@(\d{1,3}))?)?$/.exec(q[1] || '');
+    var land = parts(q[2], /^([0-9a-z]{3})([01]\d|2[0-3])([0-5]\d)(?:\+(\d{1,2}))?$/), drive = parts(q[3], /^([0-9a-z]{3})x(\d{1,2})$/), day = d ? '20' + d[1] + '-' + d[2] + '-' + d[3] : '';
+    if (q.length !== 4 || !isIso(day) || !m || !land || !drive) return null;
+    return { s: day, e: addD(day, +d[4]), t: m[1] ? +m[1] : null, paid: !!m[2], heads: +(m[3] || 0), low: m[4] ? +m[4] : null, before: +(m[5] || 0),
+      land: land.map(function (x) { return { who: x[1], time: x[2] + ':' + x[3], off: +(x[4] || 0) }; }), drive: drive.map(function (x) { return { who: x[1], n: +x[2] }; }) };
+  });
+  return L.length <= MEM_MAX && L.every(Boolean) ? { ap: ap, list: L } : null;
+}
+function memMark(ap, list) {
+  return '📖' + ap + ':' + list.map(function (o) {
+    return o.s.slice(2).replace(/-/g, '') + '+' + diffD(o.s, o.e) + ':' + (o.t ? o.t + (o.paid ? 'p' : '') + '/' + o.heads + (o.low ? ',' + o.low + '@' + o.before : '') : '') + ':' +
+      o.land.map(function (x) { return x.who + x.time.replace(':', '') + (x.off ? '+' + x.off : ''); }).join(',') + ':' + o.drive.map(function (x) { return x.who + 'x' + x.n; }).join(',');
+  }).join(';');
+}
+/* the notes as they are stored. The caption wins: what does not fit goes, the oldest memories first, then the oldest checks (never clipped) */
+function buildNotes(pin, nights, caption, fare, mem) {
+  var parts = [], cap = caption && String(caption).trim() ? String(caption).trim() : '', h = fare && fare.h ? fare.h.slice() : [], M = mem && mem.list ? mem.list.slice(0, MEM_MAX) : [];
   if (pin && isIso(pin)) parts.push('📌' + pin);
   if (nights && +nights > 0) parts.push('🌙' + Math.round(+nights));
-  for (var h = fare && fare.h ? fare.h.slice() : []; h.length; h.pop()) {
-    var all = parts.concat(fareMark({ k: fare.k, h: h }), cap || []).join(' ');
-    if (all.length <= TEXT_MAX.notes) return all;
+  for (;;) {
+    var all = parts.concat(h.length ? fareMark({ k: fare.k, h: h }) : [], M.length ? memMark(mem.ap, M) : [], cap || []).join(' ');
+    if (all.length <= TEXT_MAX.notes || (!M.length && !h.length)) return clip(all, TEXT_MAX.notes);
+    (M.length ? M : h).pop();
   }
-  return clip(parts.concat(cap || []).join(' '), TEXT_MAX.notes);
+}
+/* what a trip that is over leaves behind, from its own record; null while it is not over, or when nobody on it booked or paid (a plan
+   that never happened is no memory). Nothing is guessed: a total only for the plan as it was, a drive only when someone claimed it */
+function tripMemory(model, fare, today) {
+  if (!model.past || model.legacy || model.decision === 'dropped' || !model.plan || !isIata(model.dest)) return null;
+  var on = model.travelers.filter(function (x) { return x.booked; }); if (!on.length && model.paid == null) return null;
+  var s = model.plan.s, f = fare && fare.k === fareSig(model) ? fare.h.filter(function (x) { return x.d < s; }) : [], lo = f.slice().sort(function (a, b) { return a.t - b.t || (a.d < b.d ? -1 : 1); })[0];
+  var o = { s: s, e: model.plan.e, t: model.paid != null ? model.paid : f[0] ? f[0].t : null, paid: model.paid != null, heads: flyHeads(model), low: f.length > 1 ? lo.t : null, before: f.length > 1 ? diffD(lo.d, s) : 0, land: [], drive: [] };
+  on.forEach(function (x) { var off = x.d1 ? diffD(s, x.d1) : -1; if (x.arrTime && off >= 0) o.land.push({ who: who3(x.norm), time: x.arrTime, off: off }); });
+  o.land.sort(function (a, b) { return a.off - b.off || (a.time < b.time ? -1 : a.time > b.time ? 1 : 0); });
+  var R = rides(model, today), n = {};
+  if (R) R.runs.forEach(function (r) { uniq([].concat.apply([], r.legs.map(function (l) { return l.ride.by; }))).forEach(function (c) { n[c] = (n[c] || 0) + 1; }); });
+  model.members.forEach(function (x) { if (n[x.code]) o.drive.push({ who: who3(x.norm), n: n[x.code] }); });
+  return o;
+}
+/* the people a group total is for (someone who needs no flight is not in it) */
+function flyHeads(model) { return model.travelers.reduce(function (n, x) { return n + (x.why === 'local' ? 0 : x.headcount); }, 0); }
+/* what a new trip brings along: the memories of this phone's trips to the same place with the same people (two of them at least, or me
+   alone both times: another crew never sees this one's), theirs and the ones they carried; null with none */
+function memoryFor(draft, models) {
+  var ap = normIata(draft && draft.dest && draft.dest.airport), who = uniq(((draft && draft.members) || []).map(function (x) { return normName(x && x.name); }).filter(Boolean)), at = {};
+  if (!isIata(ap) || !who.length) return null;
+  (models || []).forEach(function (m) {
+    if (!m || m.dest !== ap || !m.memory.length) return;
+    var n = m.members.filter(function (x) { return x.norm && who.indexOf(x.norm) >= 0; }).length;
+    if (n >= 2 || (n === 1 && who.length === 1 && m.members.length === 1)) m.memory.forEach(function (o) { if (!hasOwn(at, o.s)) at[o.s] = o; });
+  });
+  var L = Object.keys(at).sort().reverse().slice(0, MEM_MAX).map(function (k) { return at[k]; });
+  return L.length ? { ap: ap, list: L } : null;
+}
+/* a coming holiday's days as this family last took it: the last trip's days, held where they were around the holiday itself */
+function holidayLike(hd, plan, today) {
+  if (!hd || !plan) return null;
+  var y = +plan.s.slice(0, 4), h = holidays(y).concat(holidays(y + 1)).filter(function (x) { return x.k === hd.k && plan.s <= x.d && x.d <= plan.e; })[0]; if (!h) return null;
+  var s = addD(hd.d, diffD(h.d, plan.s)); return s < today ? null : { s: s, e: addD(hd.d, diffD(h.d, plan.e)) };
 }
 /* what a group total is a price of: the place, and each traveler's own days, airports and headcount (never who has answered or booked) */
 function fareSig(model) {
@@ -2095,6 +2160,8 @@ function tripModel(doc, ctx) {
   model.fare = sharedFare(N.fare, model, today);   // PIA-171: on every phone
   model.best = bestWindow(model, today);
   model.range = boardRange(model);
+  // PIA-179: what this trip was, once it is over, then the memories it carries of the same place (another place's are not shown)
+  model.memory = [tripMemory(model, N.fare, today)].concat(N.mem && N.mem.ap === dest ? N.mem.list : []).filter(Boolean);
   return model;
 }
 
@@ -3258,7 +3325,7 @@ function createRequest(draft, opts) {
   var city = clip((draft.dest && draft.dest.city) || airportInfo(airport).city, TEXT_MAX.city);
   var title = draft.title != null ? clip(draft.title, TEXT_MAX.title) : titleOf(draft.emoji, draft.name);
   var idea = { title: title, destination: { city: city, airport: airport }, dates: dates, members: members,
-    notes: buildNotes(draft.pin, dates.departure ? null : draft.nights, draft.caption), recommendation: null };
+    notes: buildNotes(draft.pin, dates.departure ? null : draft.nights, draft.caption, null, draft.memory), recommendation: null };   // (memory, PIA-179)
   return docLegacy({ idea: idea }) ? null : { method: 'POST', path: '/idea', body: { idea: idea } };
 }
 
@@ -3391,7 +3458,7 @@ function nextIdea(fresh, delta, rand) {
   return {
     title: hasOwn(delta, 'title') ? clip(delta.title, TEXT_MAX.title) : clip(I.title, TEXT_MAX.title),
     destination: destination, dates: dates, members: members,
-    notes: buildNotes(hasOwn(delta, 'pin') ? delta.pin : N.pin, hasOwn(delta, 'nights') ? delta.nights : N.nights, hasOwn(delta, 'caption') ? delta.caption : N.caption, hasOwn(delta, 'fare') ? addFare(N.fare, delta.fare) : N.fare),
+    notes: buildNotes(hasOwn(delta, 'pin') ? delta.pin : N.pin, hasOwn(delta, 'nights') ? delta.nights : N.nights, hasOwn(delta, 'caption') ? delta.caption : N.caption, hasOwn(delta, 'fare') ? addFare(N.fare, delta.fare) : N.fare, N.mem),
     recommendation: null
   };
 }
@@ -4947,7 +5014,7 @@ function endPrices(model, code, end, fares, now, today) {
 /* PIA-152: the build this file is, as one number: the newest ticket (scripts/messages/PIA-<n>.msg). ⚙ shows it as #<n> (free
    under the word rule), so a phone's build can be checked against main's; <meta name="pialax-build"> says the same. Every
    ticket bumps it: test-app fails while it is not the newest ticket's number, or the meta disagrees. */
-var BUILD = 178;
+var BUILD = 179;
 var APP_LIST_MAX = 50;                        // ids one list or devices link may import
 var POLL_MS = 60000;                          // background GET /idea while the page is visible
 var FOCUS_GAP_MS = 5000;                      // a focus refresh at most this often
@@ -6068,6 +6135,7 @@ var LEGEND = {
   down: ['▼', 'Cheaper'], up: ['▲', 'Pricier'], cap: ['⛔', 'Limit reached'], month: ['📆', 'This month'], cheapest: ['★', 'Cheapest'],
   // PIA-140 fix pass: every part of a fare explained (P-total's and P-person's ⓘ), the visit, the token
   road: ['🚗 5h', 'Time driving'], costs: ['+$60', 'Costs more'],   // PIA-178
+  last: ['📖', 'Last time'],   // PIA-179
   watch: ['🔔', 'Watch fares'], checked: ['2d', 'Last checked'], trend: ['<svg class="spark" viewBox="0 0 40 20" aria-hidden="true"><path d="M4 5L20 9L35 15"/><circle cx="35" cy="15" r="4"/></svg>', 'Price history'],   // PIA-171
   age: [ageRing(6 * 36e5, true), 'Fare age'], level: [lvlBars(1, true), 'Price level'], stops: [stopsLine(1, true), 'Stops'],
   unsearched: ['—', 'Not searched'], nofare: ['$∅', 'No fares'], rt: ['↔', 'Round trip fare'],   // (PIA-156: ↔, as ✈ is booked)
@@ -7162,6 +7230,14 @@ function priceAsk(m, cls, word) {
   // (beside a total the faces name themselves on a long press, the row being the total's; alone, the row's own name says it)
   return '<span class="' + cls + '"' + (word ? '' : ' data-lbl="' + esc(priceWho(m, un)) + '"') + '><span aria-hidden="true" data-k="search">🔍</span>' + (word ? ' Price ' : '') + faces + '</span>';
 }
+/* PIA-179: family memory. 📖 Last time $612 under the price row, on every phone, while this trip carries what the last one there was (a trip
+   that is over shows its own); P-last says the rest. A crowded trip's names take the page's words: 📖 $612 */
+function lastSaid(o) { return o.t != null ? money(o.t) : md(o.s) + '–' + md(o.e); }
+function lastRow(m) {
+  var o = m.memory[0]; if (!o || m.legacy || m.decision === 'dropped') return '';
+  return '<div class="rowc"><button class="tool wordy" data-act="last" data-id="' + m.id + '" aria-label="' + esc('Last time, ' + lastSaid(o)) + '" data-lbl="Last time"><span data-k="last" aria-hidden="true">📖</span>' +
+    (m.members.length > 4 ? '' : ' Last time') + ' <span class="tn">' + lastSaid(o) + '</span></button></div>';
+}
 function totalRow(m) {
   if (!m.prices) return fareRow(m);   // PIA-171
   var p = m.price, paid = m.paid != null, open = !m.closed && m.travelers.some(function (x) { return !x.booked; });
@@ -7381,7 +7457,7 @@ function renderTrip(id) {
   // (🚗 Rides, 🏠 Hosting), with the marked label words the screen has left (5, less the card's own: Lock dates, I booked, Landing
   // time, Track, Rides)
   var budget = 5 - ({ lock: 2, book: 2, times: 2, track: 1, rides: 1 }[prim] || 0);
-  var html = nav + tripHead(m) + dateRow(m) + mineLine(m) + pathHTML(m) + stepCard(m, ns) + peopleBoard(m) + totalRow(m) + paidDoor(m) + whoKey(m, prim, budget);
+  var html = nav + tripHead(m) + dateRow(m) + mineLine(m) + pathHTML(m) + stepCard(m, ns) + peopleBoard(m) + totalRow(m) + lastRow(m) + paidDoor(m) + whoKey(m, prim, budget);
   return { id: m.org ? 'trip-organizer' : m.iHost ? 'trip-portal-host' : 'trip-portal', html: html };
 }
 /* Map and Calendar (PIA-143 / PIA-144) show the selected trip, the one Trips opened last */
@@ -8242,6 +8318,24 @@ SHEETS.drives = function (sh) {
   for (var cut = 0; cut < 3; cut++) { out = body(cut); if (wordsIn((h + out).replace(/<[^>]*>/g, ' ')) <= POPUP_MAX) break; }
   return h + out;
 };
+/* PIA-179: P-last, on every phone: the last trip there, its days, its total (💵 what was paid, else the last check's), the lowest check and
+   how long before the trip it was, who landed when and who drove how often; then this trip's own total beside it, only for as many
+   flying; then the trips before it, their days and totals. A person not on this trip is a time alone (the model keeps no names) */
+SHEETS.last = function (sh) {
+  var m = modelOf(sh.p.id), o = m && m.memory[0], h = shHd('<span data-k="last" aria-hidden="true">📖</span> Last time', { right: '<button class="ib" data-act="skey" aria-label="Key" data-k="key">ⓘ</button>' });
+  if (!o) return h + '<div class="rowc">' + staleMark() + '</div>';
+  var face = function (w) { var x = m.members.filter(function (y) { return y.norm && who3(y.norm) === w; })[0]; return x ? '<span role="img" aria-label="' + esc(rideLabel(x)) + '" data-lbl="' + esc(rideLabel(x)) + '">' + avatar(x, 28, { plain: true }) + '</span>' : ''; };
+  var tot = function (x) { return x.t == null ? '' : (x.paid ? '<span data-k="paid" aria-hidden="true">💵</span> ' : '') + '<span class="tot" data-k="total">' + money(x.t) + '</span>'; };
+  var far = o.before >= 14 ? Math.round(o.before / 7) : o.before, now = !m.past && m.fare && o.t != null && o.heads === flyHeads(m) ? m.fare.t : null;
+  h += '<div class="dopt"><div class="dohd"><span class="tn">' + md(o.s) + '–' + md(o.e) + '</span><span class="doend"><span class="droad tn">' + o.s.slice(0, 4) + '</span>' + tot(o) + '</span></div>';
+  if (o.low != null) h += '<p class="memlow">Low <b class="tn">' + money(o.low) + '</b>, <span class="tn">' + far + '</span> ' + (o.before >= 14 ? 'weeks' : far === 1 ? 'day' : 'days') + ' before</p>';
+  if (o.land.length) h += '<div class="dorun"><span data-k="arrive" role="img" aria-label="Landed">🛬</span><span class="dolegs">' + o.land.map(function (x) { return '<span class="doleg">' + face(x.who) + (x.off ? '<span class="tn">' + md(addD(o.s, x.off)) + '</span>' : '') + clockHTML(x.time) + '</span>'; }).join('') + '</span></div>';
+  if (o.drive.length) h += '<div class="dorun"><span data-k="drive" role="img" aria-label="Drove">🚗</span><span class="dolegs">' + o.drive.map(function (x) { return '<span class="doleg">' + face(x.who) + '<span class="tn" role="img" aria-label="' + x.n + (x.n > 1 ? ' drives' : ' drive') + '">×' + x.n + '</span></span>'; }).join('') + '</span></div>';
+  h += '</div>';
+  if (now != null) h += '<div class="dopt"><div class="dohd"><span>This time</span><span class="doend">' + deltaTag(now - o.t) + '<span class="tot" data-k="total">' + money(now) + '</span></span></div></div>';
+  if (m.memory.length > 1) h += '<ul class="checks">' + m.memory.slice(1).map(function (x) { return '<li><span class="tn">' + md(x.s) + '–' + md(x.e) + ' ' + x.s.slice(0, 4) + '</span><span>' + tot(x) + '</span></li>'; }).join('') + '</ul>';
+  return h;
+};
 /* PIA-171: P-watch, on every phone: the group's real total with its age and its last checks, then my own Google Flights search and
    the one switch there that emails me when its price moves. Google has no link that turns it on, so the app says where it is and
    never says a fare is being tracked. */
@@ -8492,7 +8586,7 @@ function draftFromLegacy(x) {
 /* what a failed Create keeps (pialax_ui_v1.draft), and reading it back (anything off-shape is dropped) */
 function draftOut(D) {
   return { step: D.step, scene: D.scene, scenePicked: !!D.scenePicked, name: D.name, dest: D.dest, destT: D.destT || undefined, preset: D.preset, mode: D.mode, s: D.s, e: D.e, pin: D.pin, nights: D.nights, ym: D.ym,
-    caption: D.caption, captionCut: !!D.captionCut, pinAuto: D.pinAuto || undefined,
+    caption: D.caption, captionCut: !!D.captionCut, pinAuto: D.pinAuto || undefined, nomem: D.nomem || undefined,
     rows: D.rows.map(function (r) { var o = { face: r.face, name: r.name, ap: r.ap, n: r.n, me: !!r.me, preset: r.preset || '' }; if (r.apT) o.apT = r.apT; if (r.name0 != null) o.name0 = r.name0; return o; }) };
 }
 function keptDraft() {
@@ -8508,7 +8602,7 @@ function keptDraft() {
     return o;
   });
   D.preset = typeof k.preset === 'string' ? k.preset : null; D.mode = k.mode === 'window' ? 'window' : 'dates';
-  D.s = iso(k.s); D.e = D.s ? iso(k.e) : ''; D.pin = iso(k.pin); D.pinAuto = !!k.pinAuto; D.nights = Math.max(1, Math.min(30, Math.round(+k.nights) || 3));
+  D.s = iso(k.s); D.e = D.s ? iso(k.e) : ''; D.pin = iso(k.pin); D.pinAuto = !!k.pinAuto; D.nomem = !!k.nomem; D.nights = Math.max(1, Math.min(30, Math.round(+k.nights) || 3));
   // the caption is shown (📝) and capped like any typed caption: what comes back is never more than the sheet can show
   var fw = firstWords(spaced(str(k.caption, TEXT_MAX.notes)), CAPTION_WORDS), cap = clip(fw.text, CAPTION_CHARS);
   D.caption = cap; D.captionCut = !!k.captionCut || fw.more || cap !== fw.text;
@@ -8839,6 +8933,9 @@ function whenHTML(sh, D) {
   // (PIA-166: while no date is picked, "Dates optional": an idea may start undated, and Create works without them)
   if (!D.s) h += '<p class="hintl">Dates optional</p>';
   else if (dated) h += whenReadout(D, st);   // (PIA-177: in its place once a day is picked; under the grid, Create covered it)
+  // PIA-179: what the last trip there was, where the days are picked. It goes along with the new trip, for everyone on it; a tap leaves it out
+  var mem = memoryFor(requestDraft(D), seenModels());
+  if (mem) h += '<div class="rowc"><button class="tool wordy" data-act="nmem" aria-pressed="' + !D.nomem + '" aria-label="' + esc('Last time, ' + lastSaid(mem.list[0]) + ', shared with this trip') + '" data-lbl="' + (D.nomem ? 'Not shared' : 'Shared with trip') + '"><span data-k="last" aria-hidden="true">📖</span> Last time <span class="tn">' + lastSaid(mem.list[0]) + '</span></button></div>';
   h += coachHTML('dates', D.s && D.e ? 'days' : 'dates');
   var hols = soonHolidays();
   if (hols.length) h += '<div class="rowc">' + hols.map(function (hd) { return '<button class="hchip" data-act="nhol" data-v="' + hd.d + '" aria-label="Holiday ' + md(hd.d) + '" data-lbl="Holiday">' + hd.g + ' ' + md(hd.d) + '</button>'; }).join('') + '</div>';
@@ -10709,7 +10806,8 @@ function draftFromTrip(m) {
   }
   D.name = spaced(m.name).replace(/ (?:19|20)\d\d$/, ''); D.dest = m.dest || '';
   if (SCENES.indexOf(m.emoji) >= 0) { D.scene = m.emoji; D.scenePicked = true; } else D.scene = guessScene(D.name);
-  nameHoliday(D); D.again = JSON.stringify(draftOut(D));
+  nameHoliday(D); var lk = D.hol && holidayLike(holidayOn(D.hol), m.plan, RT.today); if (lk) { D.s = lk.s; D.e = lk.e; }   // (PIA-179: the days this family takes around it)
+  D.again = JSON.stringify(draftOut(D));
   if (keptDraft()) D.prev = uiRead().draft;   // (another trip's kept draft is still there once this one is made)
   return D;
 }
@@ -11324,7 +11422,7 @@ var ACTS = {
   ncreate: function () {
     var sh = S.sheet, D = sh.local.d; if (D.busy || !whenState(D).ok) return null;
     closeEditor(D);
-    var draft = requestDraft(D);
+    var draft = requestDraft(D); draft.memory = D.nomem ? null : memoryFor(draft, seenModels());   // PIA-179
     D.busy = true; D.failed = ''; renderSheet(false);
     // the create sheet, wherever it is now (↩ may have brought it back as a new sheet over the same draft)
     var mine = function () { return !!(S.sheet && S.sheet.type === 'new' && S.sheet.local.d === D); };
@@ -11468,6 +11566,8 @@ var ACTS = {
     shareLink(url, function (how) { if (how !== 'link') toast(SHARED); }, null, drivesText(m, D.few));
   },
   /* PIA-171: P-watch: the shared total and its last checks, and my own Google Flights search. It never searches and never spends. */
+  last: function (el) { var m = modelOf(el.dataset.id); if (m && m.memory.length) openSheet('last', { id: m.id }); return null; },   // PIA-179
+  nmem: function () { var D = S.sheet.local.d; D.nomem = !D.nomem; renderSheet(false); },
   watch: function (el) { var m = modelOf(el.dataset.id); if (m) openSheet('watch', { id: m.id }, { back: !!S.sheet }); return null; },
   /* PIA-140: P-total (the organizer's token phone): who costs what, how fresh, which airport won, and the one spend */
   total: function (el) { var m = modelOf(el.dataset.id); if (!m || !m.prices) return null; openSheet('total', { id: m.id }); accountSync(); return null; },
