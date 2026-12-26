@@ -12,6 +12,15 @@ heading to the version + date and tag the merge commit (see `CLAUDE.md` → Vers
 
 ## [Unreleased]
 
+### Added (PIA-178) — Fewest drives
+The cheapest flight for each person can cost the family that picks them up a second five-hour drive. PIALAX knows who drives and how far, so it can say so before anyone books.
+- **The group's total offers 🚗 Fewest drives +$60** (the organizer's token phone), once every fare is here and the choice of flights changes how much the family drives. ★ in its place: the cheapest flights already are the fewest drives.
+- **One tap sets the two choices side by side:** ★ Cheapest and Fewest drives, each with its hours on the road, its total and a line per drive: who is on it, when they land, and what it costs over their own cheapest fare.
+- **Tell the group** sends the landing times with the trip's link: "one drive picks up everyone if you land around these times…". Never a price.
+- The drives are P-rides' own runs, over O'Hare, Midway and Peoria; a booked traveler stays where and when they land. Real cached fares only: nothing is searched and nothing is stored.
+- **What it cannot see:** pickups only (a fare keeps no time for the way home), the three cheapest flights kept per person, and drives between Peoria, O'Hare and Midway.
+- New words, the owner's choice: "Fewest drives" (and "Cheapest" on its card). ⚙ #178.
+
 ### Fixed (PIA-177) — Three snags a newbie hits on the live site
 Found by walking production as a first-time phone: a trip idea, the Watchlist, the message to the family, the answer, 🔒, 🎫, and removing the trip.
 - **Setup survives leaving Safari.** A phone may drop the tab while its owner looks up a city, and everything typed was gone. Setup still open when the page is hidden is now kept, as closing it already did.

@@ -1067,3 +1067,18 @@ two new phones. The path, the words in each message and the removal held up; thr
   before Create, which covered them. A Flexible window's stay beside its nights buttons.
 - **The list share's +n** counts trips that have gone out neither in a list link nor by their own
   link, and has no dot: the dot covered the number.
+
+### PIA-178 amendment: fewest drives (2026-12-26)
+
+Other apps now line up flights from several cities and total the group's cost, so that alone is no
+longer ours. What they do not have is who drives, from where, and how far. This compares flights by
+what the whole family spends, the road included.
+
+- **When:** the organizer's token phone, a trip the family drives for (`rideHome`), every unbooked
+  traveler's fare fresh with a landing time, every booked one's landing known, and at least two
+  choices that differ in driving. Otherwise nothing is offered: never a guess.
+- **What:** ★ Cheapest (the trip's own total) beside Fewest drives (the least time on the road, then
+  the least money). The runs are `rides`' own, so the answer holds once those flights are booked.
+- **Limits, said in the changelog:** pickups only; three offers a person; the drives in `DRIVE`.
+  An unbooked traveler is compared at the airport their search used; Midway counts once booked.
+- **Telling the family** is a message with the landing times. The price stays on the organizer's phone.

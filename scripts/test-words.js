@@ -3792,6 +3792,31 @@ async function main() {
       'PIA-174 with every trip over the list asks what is next, the last crew\'s faces and two holidays above the Archive; a past trip has one step, and Plan again opens setup with its name, place and people, no old day, and nothing written; made, it leaves another trip\'s kept draft where it was', Object.assign(q, { names, rows: undefined }));
     await ctx.close();
   });
+  defSection('b', 'PIA-178 fewest drives with real taps through the real Worker: the group\'s total to the two choices in one tap, told to the family in another; never past 20 words, however many fly', async () => {
+    const day = '2026-11-20', F = [['ashwin-d1', '💪 Ashwin', 'LAX'], ['anjo-d2', '🗽 Anjo', 'LGA'], ['bartholomew-d3', '🦊 Bartholomew Montgomery-Fitzgerald', 'DEN'], ['cy-d4', '🐨 Cy', 'SEA'], ['dee-d5', '🦁 Dee', 'BOS'], ['eve-d6', '🐯 Eve', 'ATL'], ['fay-d7', '🐸 Fay', 'MIA']];
+    const OF = [[[300, '14:35'], [340, '16:00']], [[280, '20:05'], [340, '15:10']]], q = {};
+    // how far anything in the popup runs past the screen, at the default text size and at a 23px root
+    const wide = async (pg) => { const m = () => pg.evaluate(() => Math.round(Math.max(...[...document.querySelectorAll('#sheet *')].map((e) => e.getBoundingClientRect().right)) - innerWidth)); const w0 = await m(), tag = await pg.addStyleTag({ content: 'html{font-size:23px!important}' }); await settle(pg, 80); const w1 = await m(); await tag.evaluate((e) => e.remove()); return Math.max(w0, w1); };
+    const go = async (id, n, resp, width) => {
+      DOC[id] = mkDoc(id, '🎂 Dad turns 70', 'ORD', { departure: day, return: '2026-11-23' }, '', [['momdad-d0', '🌽 Mom & Dad', 'PIA', 2]].concat(F.slice(0, n)), Object.fromEntries(F.slice(0, n).map(([c,, ap], i) => [c, Object.assign({ origin: ap }, resp[i])])));
+      const f = {}; MODEL.tripModel(DOC[id], { today: '2026-10-17', now: NOW_MS, hasEditKey: true, hasToken: true }).travelers.forEach((x, i) => x.keys.forEach((k) => { const o = OF[i % 2]; f[k.key] = { p: o[0][0], f: NOW_MS - 36e5, off: o.map(([p, t]) => ({ p, a: 'ORD', ar: day + ' ' + t })) }; }));
+      const P = await phone('organizer', { worker: true, share: true, width, ls: { pialax_watchlist_v2: listRec([id]), pialax_idea_keys_v1: keyRec([id]), pialax_idea_me_v1: { [id]: F[0][0] }, pialax_proxy_token: TOKEN, pialax_fares_v2: f, pialax_ui_v1: { v1read: 1 } }, url: '?idea=' + id });
+      await P.page.click('#screen .pricerow'); await settle(P.page, 150); return P;
+    };
+    const a = await go('fdFewestDrivesTwo00001', 2, [], 320), p = a.page, posts = a.net.posts;
+    await measurePopup(p, 'PIA-178 › P-total (Fewest drives)'); let taps = 0; if (await fingerTap(p, '#sheet [data-act="drives"]')) taps++; await settle(p, 150);
+    q.pop = await popupId(p); q.two = await measurePopup(p, 'PIA-178 › P-drives (two flyers)'); q.over = await wide(p);
+    await labelCheck(p, 'PIA-178 › P-drives', 'drives', 'sheet'); const kd = await sheetKey(p, 'PIA-178 › P-drives'); q.key = ['cheapest', 'drive', 'road', 'arrive', 'costs'].filter((k) => !kd.has(k));
+    q.cards = await p.$$eval('#sheet .dopt', (es) => es.map((e) => [e.querySelectorAll('.dorun').length, e.querySelector('.dohd').textContent.replace(/\s+/g, ' ').trim()]));
+    if (await fingerTap(p, '#sheet [data-act="telldrives"]')) taps++; await settle(p, 150); q.sent = await p.evaluate(() => JSON.stringify(window.__shared || window.__shares || [])); q.taps = taps; q.posts = a.net.posts - posts; q.paid = a.net.paid.filter((x) => x.path === '/search').length; await a.ctx.close();
+    // seven flyers over two airports: the cheapest gives up its times, then the legs their airports
+    const b = await go('fdFewestDrivesSeven002', 7, [{}, { booked: true, note: '🛬14:35 🛬MDW' }], 360); await b.page.click('#sheet [data-act="drives"]'); await settle(b.page, 150);
+    q.seven = await measurePopup(b.page, 'PIA-178 › P-drives (seven flyers, two airports)'); q.legs = await b.page.$$eval('#sheet .dopt:last-of-type .tm', (e) => e.length); q.over7 = await wide(b.page); await b.ctx.close();
+    check(q.pop === 'P-drives' && q.taps === 2 && q.cards.length === 2 && q.cards[0][0] === 2 && q.cards[1][0] === 1 && /10h.*\$580/.test(q.cards[0][1]) && /5h.*\$640/.test(q.cards[1][1]) && !q.key.length && q.two.length <= POPUP_MAX && q.over <= 0 && !q.posts && !q.paid,
+      'PIA-178 from the group\'s total, one tap sets the cheapest flights (two drives) beside the fewest drives (one), one more tells the family; nothing searched or written', q);
+    check(/one drive picks up everyone/.test(q.sent) && /3:10 PM/.test(q.sent) && !/\$/.test(q.sent), 'PIA-178 the message carries the landing times and no price', q.sent);
+    check(q.seven.length <= POPUP_MAX && q.legs === 7 && q.over7 <= 0, 'PIA-178 seven flyers over two airports still fit the 20 words, every landing time in the choice that matters', q);
+  });
   defSection('serp', 'PIA-171 the watchlist with real taps through the real Worker: a check on two days leaves the group\'s total in the trip; a guest sees it with its age, change and line, watches their own flight on Google, and never searches', async () => {
     const SERP = fx('serp-flights.json'), offline = globalThis.fetch, serp = []; let price = 230;
     globalThis.fetch = async (u) => {

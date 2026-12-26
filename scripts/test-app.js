@@ -3610,6 +3610,22 @@ function norm(doc) {
       'PIA-140 AC7 a guest (holding the token) and the organizer\'s phone without the token make no /search or /account call, whatever is tapped, and see no fare of their own; PIA-171: the only $ they show is the group\'s total, and its change, that the organizer\'s checks left in the trip; the muted 🔑🔍 left the trip page (the token\'s field is in ⚙)', { g: only(screen(g)), nt: only(ntv), sum });
     nt.api.closeSheet();
 
+    // PIA-178: fewest drives: P-total's button, P-drives, and Tell; nothing is searched or written, and only the organizer's token phone has it
+    {
+      const DD = seedAs(DWX, (d) => { d.idea.title = '🎂 Dad turns 70'; d.idea.destination = { city: 'Chicago', airport: 'ORD' }; d.idea.dates = { departure: '2026-11-20', return: '2026-11-23', searchStart: '', searchEnd: '' };
+        d.idea.members = [['momdad-k3', '🌽 Mom & Dad', 'PIA', 2], ['ashwin-p8', '💪 Ashwin', 'LAX', 1], ['anjo-z5', '🗽 Anjo', 'LGA', 1]].map(([code, label, airport, headcount]) => ({ code, label, airport, headcount }));
+        d.responses = Object.fromEntries([['ashwin-p8', 'LAX'], ['anjo-z5', 'LGA']].map(([c, o]) => [c, { member: c, status: 'in', origin: o, available_from: '', available_to: '', note: '', arrive_at: '', leave_from: '', updated_at: d.updated_at }])); });
+      const fr = {}, two = [[[300, '14:35'], [340, '16:00']], [[280, '20:05'], [340, '15:10']]], sent = [];
+      TM.tripModel(srv.read(DD), { today: '2026-10-17', now: NOW, hasEditKey: true, hasToken: true, multiAirport: true }).travelers.forEach((x, i) => x.keys.forEach((k) => { fr[k.key] = { p: two[i][0][0], f: NOW - 36e5, off: two[i].map(([p, t]) => ({ p, a: 'ORD', ar: '2026-11-20 ' + t })) }; }));
+      const o = loadApp({ fetch: pfetch, ls: orgLs(DD, { pialax_fares_v2: fr }), navigator: { userAgent: 'x', share: (x) => { sent.push(x); return Promise.resolve(); }, clipboard: { writeText: () => Promise.resolve() } } }); await o.api.refreshAll(true); await tick(); o.api.render();
+      const n0 = o.fetches.length, tot = ptotal(o, DD); act(o, 'open', { id: DD }); act(o, 'total', { id: DD }); act(o, 'drives', { id: DD }); const pd = sheet(o); act(o, 'telldrives', { id: DD }); await tick(); const spent = o.fetches.slice(n0).filter((x) => !/\/account/.test(x.url) && (/\/search/.test(x.url) || (x.opts && x.opts.method && x.opts.method !== 'GET')));
+      check(/data-act="drives"[^>]*>.*Fewest drives <span class="tn" data-k="costs">\+\$60</.test(tot) && (pd.match(/class="dopt"/g) || []).length === 2 && (pd.match(/class="dorun"/g) || []).length === 3 && /\$580/.test(pd) && /\$640/.test(pd) && />🚗 10h</.test(pd) && />🚗 5h</.test(pd),
+        'PIA-178 P-total offers Fewest drives +$60; P-drives sets $580 and two drives (10h) beside $640 and one (5h)', { tot: tot.slice(-700), pd });
+      check(sent.length === 1 && /^🎂 Dad turns 70: one drive picks up everyone/.test(sent[0].text) && !/\$|640|340|280/.test(sent[0].text) && sent[0].url.endsWith('/i/' + DD) && !JSON.stringify(sent).includes(KEY) && !JSON.stringify(sent).includes(TOKEN) && !spent.length,
+        'PIA-178 Tell sends the landing times with the guest link: no price, key or token; nothing was searched or written', { sent, spent: spent.map((x) => x.url) });
+      const g = await boot140(lsOf([DD], { pialax_idea_me_v1: { [DD]: 'anjo-z5' }, pialax_proxy_token: TOKEN, pialax_fares_v2: fr })); act(g, 'open', { id: DD }); act(g, 'drives', { id: DD });
+      check(g.api.S.sheet === null && !/Fewest drives/.test(screen(g)), 'PIA-178 a guest\'s phone has no fares to compare, so no such popup', g.api.S.sheet);
+    }
     // PIA-171: the watchlist: what the check wrote, what every phone shows of it, and when it goes
     {
       const DF = seedAs(DWX), a = await boot140(orgLs(DF)); act(a, 'open', { id: DF }); await tap(a, ptotal(a, DF), 'search'); await until(() => !(a.api.PEND[DF] > 0)); await tick(20);
@@ -6557,8 +6573,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 177,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #177 (PIA-177)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 178,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #178 (PIA-178)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══
