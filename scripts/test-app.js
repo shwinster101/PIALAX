@@ -62,7 +62,7 @@ const EXPECT = ['S', 'DOCS', 'STAT', 'FAIL', 'PEND', 'WSEQ', 'KEYBAD', 'ST', 're
   'ACTS', 'renderIdeas', 'renderTabbar', 'renderSelected', 'activeItems', 'shelfItems', 'tripsBadge', 'unsharedIds', 'shareModels', 'sharedWl', 'recordShared', 'saveState',
   'SAVED_NEW', 'freshCodes', 'myFace', 'dirBase', 'shareBase', 'seenFor', 'readFares', 'listAdd', 'uiSet',
   // PIA-136
-  'uiRead', 'openCreate', 'presetChips', 'shareFare', 'cityMatches', 'onTyped', 'keptDraft', 'requestDraft', 'whoMode', 'whoWords', 'profileLabel', 'renderTrip', 'popupName', 'openTrip', 'renderSheet', 'meFor',
+  'uiRead', 'openCreate', 'presetChips', 'shareFare', 'cityMatches', 'onTyped', 'keptDraft', 'keepOpenCreate', 'requestDraft', 'whoMode', 'whoWords', 'profileLabel', 'renderTrip', 'popupName', 'openTrip', 'renderSheet', 'meFor',
   'sheetName', 'OWED',
   // PIA-137
   'whoFor', 'meCode', 'listEntry', 'sharePulse', 'faceCheck',
@@ -858,6 +858,8 @@ function norm(doc) {
       'PIA-135 AC4 📣 Share hands the phone\'s share sheet the URL only: (PIA-164) the short address ?l=<checked ids>&f=<my face>, no key, token, hash or price', shared);
     check(eq(t.api.sharedWl().sort(), [A, C].sort()) && eq(t.api.unsharedIds().sort(), [B, M8].sort()) && !t.api.S.sheet && /<span class="badge" data-lbl="Not shared">\+2<\/span>/.test(t.api.renderIdeas().html),
       'PIA-135 AC5 once shared: pialax_shared_at_v1.wl holds the ids, the sheet closes, and the count drops by exactly those two (+4 → +2)');
+    const own = await boot135({ ls: seedLs({ pialax_watchlist_v2: listOf([A, B]), pialax_idea_keys_v1: keyOf([A]), pialax_idea_me_v1: ME, pialax_shared_at_v1: { [A]: 'plan' }, pialax_ui_v1: { v1read: 1 } }) }), ownH = own.api.renderIdeas().html;
+    check(eq(own.api.unsharedIds(), [B]) && /class="badge" data-lbl="Not shared">\+1</.test(ownH) && !/share dot" data-act="sharelist"/.test(ownH), 'PIA-177 a trip whose own link was shared is not "not shared"; the +n has no dot on top of it', own.api.unsharedIds());
     const g2 = await boot135({ ls: seedLs({ pialax_watchlist_v2: listOf([A, B]), pialax_idea_me_v1: { [A]: 'anjo-z5', [B]: 'maya-s9' }, pialax_ui_v1: { v1read: 1 } }) });
     const g2h = g2.api.renderIdeas().html;
     check(eq(g2.api.unsharedIds().sort(), [A, B].sort()) && /data-act="sharelist" aria-label="Share list" data-lbl="Share list" data-k="sharelist"><svg class="shr"/.test(g2h) && g2h.indexOf('class="badge"') < 0 && !/class="ib share dot"/.test(g2h),
@@ -1689,6 +1691,21 @@ function norm(doc) {
     const h = t.api.SHEETS.new(t.api.S.sheet);
     check(n1 === 'New trip, step 1 of 3' && n2 === 'New trip, step 2 of 3' && /aria-label="Me: Priya Shah" data-lbl="Me"/.test(h) && /aria-label="Me: Leo" data-lbl="Me"/.test(h) && /aria-label="Headcount 2" data-lbl="Headcount" data-k="count">×2/.test(h),
       'PIA-136 a screen reader hears the create step ("New trip, step 2 of 3"), whose 🙋 each toggle is ("Me: Priya Shah"), and the headcount\'s value ("Headcount 2"); long-press labels stay "Me" and "Headcount"', [n1, n2]);
+  }
+  {
+    // PIA-177: the newbie walk on production. A create sheet still open when the page is hidden is kept, as closing it does
+    const t = loadApp({ ls: seedLs({ pialax_ui_v1: { v1read: 1 } }) }), kept = () => t.api.uiRead().draft;
+    act(t, 'new'); t.api.keepOpenCreate(); const empty = !('draft' in t.api.uiRead());
+    const d = D(t); d.name = 'Nashville'; d.dest = 'BNA'; act(t, 'nnext'); t.api.openSheet('note', { draft: true }, { back: true }); t.api.keepOpenCreate();
+    const under = kept(), t2 = loadApp({ ls: t.ls }); act(t2, 'new'); const b = D(t2);
+    check(empty && under && under.name === 'Nashville' && under.step === 2 && b.kept && b.name === 'Nashville' && b.dest === 'BNA' && b.step === 2,
+      'PIA-177 the page hidden with setup open (its note over it, too) keeps the draft, and a fresh page opens ＋ where it was; an empty sheet keeps nothing', { empty, under });
+    d.name = ''; d.dest = ''; d.step = 1; t.api.closeSheet(); t.api.closeSheet(); check(!('draft' in t.api.uiRead()), 'PIA-177 …and emptied after that, it goes');
+    // the picked days stand in "Dates optional"'s place, over the month; a window's stay beside its 🌙− 🌙+
+    const n = loadApp({ ls: seedLs({ pialax_ui_v1: { v1read: 1 } }) }), step3 = () => n.api.SHEETS.new(n.api.S.sheet), at = (h, x) => h.indexOf(x);
+    act(n, 'new'); const e = D(n); e.name = 'X'; e.dest = 'BNA'; e.step = 3; const h0 = step3(); Object.assign(e, { s: '2027-05-28', e: '2027-05-31' }); const h1 = step3(); e.mode = 'window'; const h2 = step3();
+    check(/Dates optional/.test(h0) && at(h0, 'class="readout"') < 0 && !/Dates optional/.test(h1) && at(h1, '5/28–5/31') > 0 && at(h1, 'class="readout"') < at(h1, 'data-act="nmonth"') && (h1.match(/class="readout"/g) || []).length === 1 &&
+      at(h2, 'class="readout"') > at(h2, 'data-act="nday"') && at(h2, 'class="readout"') < at(h2, 'data-act="nnights"') && (h2.match(/class="readout"/g) || []).length === 1, 'PIA-177 the picked days read above the month, where "Dates optional" was; a window reads beside its nights', { h1: at(h1, 'class="readout"') });
   }
   {
     // PIA-167: an unsent create closed (⌄, the scrim, Back) keeps what is in it with its step; ＋ reopens it there, its 🗑 in the header;
@@ -4846,8 +4863,8 @@ function norm(doc) {
       migc(cardOf(h2, TG)) === 'pulse' && posts(tl).length === 0,
       'PIA-153 AC2/AC4b + PIA-155 on the v1 trip P-stage\'s 🗑 Remove for everyone is live (one tap opens P-drop); while a ⤒ update of it is half done on this phone it is greyed: a tap says "⤒ Update trip first", nothing is sent, and its card\'s ⤒ pulses again once the sheet closes', { h0: migc(cardOf(h0, TG)), h1: migc(cardOf(h1, TG)), h2: migc(cardOf(h2, TG)), dl, live });
     // one pulse at a time on the list: while the card's ⤒ pulses, ⓘ (first run) and the list share wait; after it, they pulse
-    check(keyP(h0) === 'still' && /class="ib share"/.test(h0) && !/class="ib share dot"/.test(h0) && keyP(h1) === 'pulse' && /class="ib share dot"/.test(h1),
-      'PIA-153 AC5 one pulse at a time: on the list ⓘ\'s first-run pulse and the list share wait while the cards\' ⤒ pulses, and pulse once it is over', { k0: keyP(h0), k1: keyP(h1) });
+    check(keyP(h0) === 'still' && /class="ib share"/.test(h0) && !/class="ib share dot"/.test(h0) && keyP(h1) === 'pulse' && /class="ib share"/.test(h1) && !/class="ib share dot"/.test(h1) && /class="badge"/.test(h1),
+      'PIA-153 AC5 one pulse at a time: on the list ⓘ\'s first-run pulse waits while the cards\' ⤒ pulses, and pulses once it is over; (PIA-177) the list share has its +n and no dot on top of it', { k0: keyP(h0), k1: keyP(h1) });
     // a guest's P-stage has no 🗑; a dropped trip's has ↩ on the organizer's phone
     const g = await boot136({ ls: lsOf([TG], { pialax_idea_me_v1: { [TG]: 'PIA' } }) }), gl = g.api.renderIdeas().html;
     g.api.ACTS.stage({ dataset: { id: TG } }); const gs = sheet(g);
@@ -5597,7 +5614,7 @@ function norm(doc) {
     check(tapped === 0 && next === 1, 'PIA-175 a tap while the number is on its way holds it; the next return, even within UPD_GAP_MS, reloads without asking again', { tapped, next });
     // a creation is a request no trip counts yet
     const d2 = deferred(), n2 = p.st.reloads; srv.hold = d2.p; const mk = A.createTrip({ emoji: '🎿', name: 'Ski', dest: { airport: 'DEN' }, dates: null, members: [{ name: 'Anjo', face: '🗽', airport: 'LGA', heads: 1 }] }, { me: 0 }); await tick();
-    await p.again(); const during = p.st.reloads - n2; srv.hold = null; d2.res(); const m2 = await mk; await until(() => (srv.read(m2.id).responses[m2.code] || {}).status === 'in'); await tick(); await p.again();
+    await p.again(); const during = p.st.reloads - n2; srv.hold = null; d2.res(); const m2 = await mk; await until(() => (srv.read(m2.id).responses[m2.code] || {}).status === 'in' && Object.values(A.PEND).every((x) => !x)); await tick(); await p.again();   // (stored there, and this phone has heard so)
     check(during === 0 && m2.ok && p.st.reloads - n2 === 1, 'PIA-175 never while a trip is being created, or its first answer is on its way', { during, after: p.st.reloads - n2 });
     p.t.ss.setItem = () => { throw new Error('full'); }; const n3 = p.st.reloads; await p.again();
     check(p.st.reloads === n3, 'PIA-175 a try it could not remember is not made (it could loop)');
@@ -6540,8 +6557,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 176,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #176 (PIA-176)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 177,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #177 (PIA-177)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══
