@@ -12,6 +12,16 @@ heading to the version + date and tag the merge commit (see `CLAUDE.md` → Vers
 
 ## [Unreleased]
 
+### Added (PIA-181) — Meet anywhere, not only at an airport
+On 11/22 the family met at Swadesi Cafe for lunch, after Mom & Dad drove in from O'Hare, and home took 3 hours. #180 offered three airports and would have said 2:30.
+- **📍 in 🤝 Ride home:** beside the airports, name a place and type how long the drive home is ("3" is 3:00). PIALAX never guesses that drive, so Save waits for it.
+- **It says the place wherever the ride is shown:** 🚗 Rides, the driver's button, the message, and the calendar event's location.
+- **Where the drivers come from:** when they fly in that day, the ride starts with their landing ("🛬 ORD 10:15 AM"). The drive from there to the place is not timed.
+- **Fixed from #180:** ↩ after changing or removing a ride did nothing; it now gives the ride before it back.
+- **Fixed, older:** with a full car, the driver's button lined up every face and stretched the page past the screen, so a popup's ⌄ could sit out of reach. It shows two faces, then "+N".
+- **Limits:** a place is up to 28 characters, and anyone with the trip's link can read it: a cafe's name, not a friend's address. A phone on an older version shows it as 🤝… text in a note until it updates.
+- No search, no server change. New word: "Place" as the field's hint. ⚙ #181.
+
 ### Added (PIA-180) — Rides that match the real plan
 Thanksgiving showed it: Ashwin and Anjo landed 11/20 and stayed with friends, and Mom & Dad flew in on 11/22 to take everyone home. PIALAX still sent Mom & Dad to O'Hare on 11/20, and had no way to say "we all ride home on the 22nd".
 - **Nobody is asked to drive on a day they are not there.** Mom & Dad's line has 🗓 with the days they are home, theirs or the organizer's to set. Their bar, the day counts, the driver's faces and the asks all follow it.

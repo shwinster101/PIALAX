@@ -2187,6 +2187,33 @@ function makeServer(worker) {
       'the marker reads back whole after 🧭, anything like it is text, and typed text never forges one', txts.filter((t) => M.parseRespNote(t).meet));
     const stale = [mk(HOME, '', '', (d) => { d.responses['ashwin-d1'].note += M1; d.responses['ashwin-d1'].available_from = '2026-11-24'; }), mk(HOME, M1, '', (d) => { d.responses['ashwin-d1'].booked = false; }), mk(HOME, ' 🤝SEA11221300'), mk(HOME, ' 🤝ORD11201300'), mk(HOME, ' 🚌a' + M1)];
     check(stale.every((d) => at(d).members[1].meet === null) && M.rides(at(stale[4]), T).self.length === 1, 'moved past, unbooked, another airport, before the landing, or on the coach: the family meets them where they land', stale.map((d) => at(d).members[1].meet));
+    // PIA-181: they met at a cafe, at noon, and home was 3 hours away; Mom & Dad came from O'Hare
+    {
+      const MC = ' 🤝ORD11221200+180@Swadesi_Cafe', CAFE = { ap: 'ORD', day: '2026-11-22', t: '12:00', place: 'Swadesi Cafe', mins: 180 }, FLY10 = Object.assign({}, FLY, { n: '🛬10:15' }), ctx = { today: T, now: Date.parse(T + 'T12:00:00Z'), worker: 'https://w.dev' };
+      const cafe = mk(HOME, MC, MC), rc = run(cafe)[0], tc = M.rideText(at(cafe), [rc], 'ask');
+      check(eq(say(cafe), ['11-22 ashwin+anjo 12:00–15:00 [momdad-d0] one-way', D30]) && rc.place === 'Swadesi Cafe' && rc.drive === 180 && rc.key === 'aORD1122-ashwin-d1' && rc.from === undefined && eq(at(cafe).members[1].meet, CAFE) &&
+        tc === '🚗 Can you drive? Sun 11/22: pick up Ashwin + Nebby 🐈, Anjo at Swadesi Cafe, at 12:00 PM (home about 3:00 PM).',
+        'PIA-181 lunch at a named place: the ride starts there at noon and is home when the typed drive says, never O\'Hare\'s 2:30', { say: say(cafe), tc });
+      const fc = mk(FLY10, MC, MC), rf = run(fc)[0];
+      check(eq(rf.from, [{ code: 'momdad-d0', ap: 'ORD', t: '10:15' }]) && rf.oneway === true && rf.leave.t === '12:00' && / \(from O'Hare \(ORD\), landing 10:15 AM, home about 3:00 PM\)\.$/.test(M.rideText(at(fc), [rf], 'ask')) && run(mk(FLY, M1, M1))[0].from === undefined &&
+        eq(say(mk({}, MC, MC)), ['11-22 ashwin+anjo 09:00–15:00 [momdad-d0]', D30]),
+        'PIA-181 Mom & Dad fly into O\'Hare first: the ride says where they come from, no drive between is guessed; home already, they leave 3 hours before', { rf, home: say(mk({}, MC, MC)) });
+      const took = (d) => { const c = M.ridesRequest(d, 'momdad-d0', 'aORD1122-ashwin-d1', 'on', 'self', T); d.responses['momdad-d0'] = Object.assign({}, d.responses['momdad-d0'], { note: c[0] ? c[0].body.note : c.body.note }); return M.rideEvents(at(d), 'momdad-d0', ctx); };
+      const ec = took(mk(HOME, MC, MC)), eo = took(mk(HOME, ' 🤝ORD11221200+180@Union_Station', ' 🤝ORD11221200+180@Union_Station')), ics = ec.ics.text.replace(/\r\n /g, '');
+      check(/DTSTART:20261122T120000\r\nDTEND:20261122T150000\r\nSUMMARY:[^\r]*– Swadesi Cafe\\, at 12:00 PM\r\nLOCATION:Swadesi Cafe\r\n/.test(ics) && ec.sig !== eo.sig && ec.sig.split(';').length === ec.n,
+        'PIA-181 the calendar event is at the place, noon to three; another place there is a change to tell the driver\'s calendar', ics);
+      const mix = run(mk(HOME, MC, ' 🤝ORD11221230')), two = run(mk(HOME, MC, ' 🤝ORD11221210+200@swadesi_cafe'));
+      check(mix.length === 2 && mix.map((r) => r.place || r.ap).join() === 'Swadesi Cafe,ORD' && M.rides(at(mk(HOME, MC, ' 🤝ORD11221230')), T).apart.length === 0 && two.length === 1 && two[0].drive === 200 && two[0].legs.length === 2,
+        'PIA-181 the cafe and the airport behind it are two rides; one place typed twice is one, with the longer drive', mix.map((r) => [r.key, r.place, r.ap]));
+      const cId = srv.seed(mk(HOME)), cd = async () => srv.get(cId), s1 = await srv.send(M.meetRequest(await cd(), 'ashwin-d1', CAFE, 'self', T)), c1 = (await cd()).responses['ashwin-d1'].note, s2 = await srv.send(M.meetRequest(await cd(), 'ashwin-d1', MT, 'self', T)), old = M.parseRespNote(c1).meet;
+      const s3 = await srv.send(M.meetRequest(await cd(), 'ashwin-d1', old, 'self', T)), c3 = (await cd()).responses['ashwin-d1'].note, s4 = await srv.send(M.meetRequest(await cd(), 'ashwin-d1', null, 'self', T)), s5 = await srv.send(M.meetRequest(await cd(), 'ashwin-d1', old, 'self', T));
+      check([s1, s2, s3, s4, s5].every(srv.allOk) && c1 === '🛬14:35 🛫15:47 🐈ad 🤝ORD11221200+180@Swadesi_Cafe' && c3 === c1 && (await cd()).responses['ashwin-d1'].note === c1 && M.meetGuard(await cd(), 'ashwin-d1', CAFE, T) === 'same',
+        'PIA-181 the place goes into their own answer through the Worker; ↩ gives a changed or removed ride back (it said "gone" in #180)', [c1, c3]);
+      const badM = ['🤝ORD11221200+180@', '🤝ORD11221200+3@X', '🤝ORD11221200+999@X', '🤝ORD11221200@X', '🤝ORD11221200+180@__', '🤝ORD11221200+180@a__b', '🤝ORD11221200+180@' + 'x'.repeat(29)];
+      check(badM.every((t) => M.parseRespNote(t).meet === null && M.parseRespNote(t).text === t) && eq([M.placeOf('  Swadesi \n Cafe_  '), M.placeOf('☕'), M.placeOf('328 S Jefferson St, #120 Chicago'), M.placeOf('\u202eabc')], ['Swadesi Cafe', '', '328 S Jefferson St, #120 Chi', 'abc']) &&
+        ['3', '3:00', '300', '3h', '2:45', '45', '0', '3:', '1700', ''].map(M.driveRead).join() === '180,180,180,180,165,45,,,,' && M.meetRequest(mk(HOME), 'ashwin-d1', Object.assign({}, CAFE, { mins: null }), 'self', T) === null,
+        'PIA-181 a marker with no place or no real drive is text; a place is one line of 28 characters; a drive is read as typed, and none is written without it', badM.filter((t) => M.parseRespNote(t).meet));
+    }
     const yr = mk({ f: '2027-01-02' }, ' 🤝ORD01021300', '', (d) => { d.idea.dates = { departure: '2026-12-30', return: '2027-01-05', searchStart: '', searchEnd: '' }; Object.assign(d.decision.chosen, { departure: '2026-12-30', return: '2027-01-05' }); });
     check(eq(at(yr).members[1].meet, { ap: 'ORD', day: '2027-01-02', t: '13:00' }), 'over New Year the ride is in the new year', at(yr).members[1].meet);
 

@@ -1099,6 +1099,17 @@ days; the next trip now remembers.
   four trips; a trip nobody plans again within 400 days is still forgotten; the same airport only (ORD
   and PIA are two places).
 
+### PIA-181 amendment: meet anywhere, not only at an airport (2026-12-26)
+
+The owner's account of 11/22 (lunch at Swadesi Cafe, Mom & Dad there by car from O'Hare, 3 hours home) replaces
+PIA-180's "the place is an airport". What still holds is its reason: PIALAX does not know that drive.
+
+- **The place is the family's words, and so is the drive.** Both are typed; no map, no address lookup, no estimate.
+- **An airport stays behind it,** because a driver's claim names an airport and a day. The ride is its own all the
+  same: never joined to a pickup at that airport.
+- **The drivers' own landing is said, not timed:** where they land and when, from their answer.
+- **Not here:** a drive time between two places, a saved list of places, the drop-off at the trip's end.
+
 ### PIA-180 amendment: rides that match the real plan (2026-12-26)
 
 The first real trip broke the ride plan: it knew a host as home for the whole trip or as a flyer who never
