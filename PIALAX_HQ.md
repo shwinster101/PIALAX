@@ -1082,3 +1082,19 @@ what the whole family spends, the road included.
 - **Limits, said in the changelog:** pickups only; three offers a person; the drives in `DRIVE`.
   An unbooked traveler is compared at the airport their search used; Midway counts once booked.
 - **Telling the family** is a message with the landing times. The price stays on the organizer's phone.
+
+### PIA-179 amendment: family memory (2026-12-26)
+
+What a competitor cannot copy is what this family's own trips were. The record forgets them after 400
+days; the next trip now remembers.
+
+- **Kept in the shared trip** (the owner's choice, over one phone's storage): every phone sees it, a new
+  phone too, and it lasts as long as the family keeps planning. Whoever holds the new trip's link sees
+  last time's total and landings, so it only goes to the same place with two of the same people, and the
+  days step shows it before Create, where one tap leaves it out.
+- **Monitoring data** is the trip's own price checks (💲): the last total, the lowest and how long before
+  the trip it was. One trip's checks are a fact about that trip, not a forecast, and the app never says
+  when to buy.
+- **Limits:** a total is what the last check said unless 💵 was recorded; at most six checks a trip and
+  four trips; a trip nobody plans again within 400 days is still forgotten; the same airport only (ORD
+  and PIA are two places).

@@ -376,14 +376,16 @@ function noteMark(s) {
   return null;
 }
 function parseNotes(notes) {
-  var s = typeof notes === 'string' ? notes : '', pin = '', nights = null, fare = null, m;
+  var s = typeof notes === 'string' ? notes : '', pin = '', nights = null, fare = null, mem = null, m;
   for (;;) {
     if ((m = /^📌(\d{4}-\d{2}-\d{2})(?: |$)/u.exec(s)) && isIso(m[1])) { pin = m[1]; s = s.slice(m[0].length); continue; }
     if ((m = /^🌙(\d{1,3})(?: |$)/u.exec(s)) && +m[1] > 0) { nights = +m[1]; s = s.slice(m[0].length); continue; }
     if (!fare && (m = FARE_MARK_RE.exec(s)) && (fare = readFareMark(m[1], m[2]))) { s = s.slice(m[0].length); continue; }
+    if (!mem && (m = MEM_MARK_RE.exec(s)) && (mem = readMemMark(m[1], m[2]))) { s = s.slice(m[0].length); continue; }
     break;
   }
-  return { pin: pin, nights: nights, caption: s, fare: fare };
+  var out = { pin: pin, nights: nights, caption: s, fare: fare }; if (mem) out.mem = mem;
+  return out;
 }
 /* PIA-171: 💲<plan>:<total>@<yymmdd>,… after 📌 and 🌙: the group's real total at the organizer's last checks, newest first, one a day.
    <plan> (fareSig) is what was priced: the place, and each traveler's days, airports and headcount, so a total is never shown for
@@ -403,16 +405,78 @@ function addFare(old, add) {
   if (h[0] && h[0].d > add.d) return old;
   return { k: add.k, h: [{ t: t, d: add.d }].concat(h.filter(function (x) { return x.d < add.d; })).slice(0, FARE_CHECKS) };
 }
-/* the notes as they are stored. The caption wins: a fare that does not fit loses its oldest checks, then goes whole (never clipped) */
-function buildNotes(pin, nights, caption, fare) {
-  var parts = [], cap = caption && String(caption).trim() ? String(caption).trim() : '';
+/* PIA-179: family memory. 📖<place>:<trip>;<trip>… after 💲: the last trips there with these people, newest first, at most 4, carried
+   from trip to trip (a record is deleted 400 days after its last change; the next trip keeps what it was). Each trip is
+   <yymmdd>+<nights>:<money>:<landings>:<drivers>:
+   • money <total>[p]/<flying>[,<low>@<days before>]: what the organizer recorded as paid (p), else the last check's total; the heads
+     that flew; the lowest check and how long before the trip it was (only with two checks or more). Empty: nobody checked that plan
+   • landings <who><hhmm>[+<days after the first>],…; drivers <who>x<drives>,… (only drives someone said they would make)
+   <who> is three characters of the person's name (who3), never the name: it reads as a face only on a trip they are on.
+   An older build reads it as the start of the caption and sends it back byte for byte. */
+var MEM_MARK_RE = /^📖([A-Z]{3}):(\S+)(?: |$)/u, MEM_MAX = 4;
+function who3(norm) { return norm ? ('00' + fnv1a(norm).toString(36)).slice(-3) : '000'; }
+function readMemMark(ap, s) {
+  var parts = function (str, re) { var L = str ? str.split(',').map(function (x) { return re.exec(x); }) : []; return L.every(Boolean) ? L : null; };
+  var L = s.split(';').map(function (e) {
+    var q = e.split(':'), d = /^(\d\d)(\d\d)(\d\d)\+(\d{1,3})$/.exec(q[0]), m = /^(?:(\d{1,6})(p?)\/(\d{1,2})(?:,(\d{1,6})@(\d{1,3}))?)?$/.exec(q[1] || '');
+    var land = parts(q[2], /^([0-9a-z]{3})([01]\d|2[0-3])([0-5]\d)(?:\+(\d{1,2}))?$/), drive = parts(q[3], /^([0-9a-z]{3})x(\d{1,2})$/), day = d ? '20' + d[1] + '-' + d[2] + '-' + d[3] : '';
+    if (q.length !== 4 || !isIso(day) || !m || !land || !drive) return null;
+    return { s: day, e: addD(day, +d[4]), t: m[1] ? +m[1] : null, paid: !!m[2], heads: +(m[3] || 0), low: m[4] ? +m[4] : null, before: +(m[5] || 0),
+      land: land.map(function (x) { return { who: x[1], time: x[2] + ':' + x[3], off: +(x[4] || 0) }; }), drive: drive.map(function (x) { return { who: x[1], n: +x[2] }; }) };
+  });
+  return L.length <= MEM_MAX && L.every(Boolean) ? { ap: ap, list: L } : null;
+}
+function memMark(ap, list) {
+  return '📖' + ap + ':' + list.map(function (o) {
+    return o.s.slice(2).replace(/-/g, '') + '+' + diffD(o.s, o.e) + ':' + (o.t ? o.t + (o.paid ? 'p' : '') + '/' + o.heads + (o.low ? ',' + o.low + '@' + o.before : '') : '') + ':' +
+      o.land.map(function (x) { return x.who + x.time.replace(':', '') + (x.off ? '+' + x.off : ''); }).join(',') + ':' + o.drive.map(function (x) { return x.who + 'x' + x.n; }).join(',');
+  }).join(';');
+}
+/* the notes as they are stored. The caption wins: what does not fit goes, the oldest memories first, then the oldest checks (never clipped) */
+function buildNotes(pin, nights, caption, fare, mem) {
+  var parts = [], cap = caption && String(caption).trim() ? String(caption).trim() : '', h = fare && fare.h ? fare.h.slice() : [], M = mem && mem.list ? mem.list.slice(0, MEM_MAX) : [];
   if (pin && isIso(pin)) parts.push('📌' + pin);
   if (nights && +nights > 0) parts.push('🌙' + Math.round(+nights));
-  for (var h = fare && fare.h ? fare.h.slice() : []; h.length; h.pop()) {
-    var all = parts.concat(fareMark({ k: fare.k, h: h }), cap || []).join(' ');
-    if (all.length <= TEXT_MAX.notes) return all;
+  for (;;) {
+    var all = parts.concat(h.length ? fareMark({ k: fare.k, h: h }) : [], M.length ? memMark(mem.ap, M) : [], cap || []).join(' ');
+    if (all.length <= TEXT_MAX.notes || (!M.length && !h.length)) return clip(all, TEXT_MAX.notes);
+    (M.length ? M : h).pop();
   }
-  return clip(parts.concat(cap || []).join(' '), TEXT_MAX.notes);
+}
+/* what a trip that is over leaves behind, from its own record; null while it is not over, or when nobody on it booked or paid (a plan
+   that never happened is no memory). Nothing is guessed: a total only for the plan as it was, a drive only when someone claimed it */
+function tripMemory(model, fare, today) {
+  if (!model.past || model.legacy || model.decision === 'dropped' || !model.plan || !isIata(model.dest)) return null;
+  var on = model.travelers.filter(function (x) { return x.booked; }); if (!on.length && model.paid == null) return null;
+  var s = model.plan.s, f = fare && fare.k === fareSig(model) ? fare.h.filter(function (x) { return x.d < s; }) : [], lo = f.slice().sort(function (a, b) { return a.t - b.t || (a.d < b.d ? -1 : 1); })[0];
+  var o = { s: s, e: model.plan.e, t: model.paid != null ? model.paid : f[0] ? f[0].t : null, paid: model.paid != null, heads: flyHeads(model), low: f.length > 1 ? lo.t : null, before: f.length > 1 ? diffD(lo.d, s) : 0, land: [], drive: [] };
+  on.forEach(function (x) { var off = x.d1 ? diffD(s, x.d1) : -1; if (x.arrTime && off >= 0) o.land.push({ who: who3(x.norm), time: x.arrTime, off: off }); });
+  o.land.sort(function (a, b) { return a.off - b.off || (a.time < b.time ? -1 : a.time > b.time ? 1 : 0); });
+  var R = rides(model, today), n = {};
+  if (R) R.runs.forEach(function (r) { uniq([].concat.apply([], r.legs.map(function (l) { return l.ride.by; }))).forEach(function (c) { n[c] = (n[c] || 0) + 1; }); });
+  model.members.forEach(function (x) { if (n[x.code]) o.drive.push({ who: who3(x.norm), n: n[x.code] }); });
+  return o;
+}
+/* the people a group total is for (someone who needs no flight is not in it) */
+function flyHeads(model) { return model.travelers.reduce(function (n, x) { return n + (x.why === 'local' ? 0 : x.headcount); }, 0); }
+/* what a new trip brings along: the memories of this phone's trips to the same place with the same people (two of them at least, or me
+   alone both times: another crew never sees this one's), theirs and the ones they carried; null with none */
+function memoryFor(draft, models) {
+  var ap = normIata(draft && draft.dest && draft.dest.airport), who = uniq(((draft && draft.members) || []).map(function (x) { return normName(x && x.name); }).filter(Boolean)), at = {};
+  if (!isIata(ap) || !who.length) return null;
+  (models || []).forEach(function (m) {
+    if (!m || m.dest !== ap || !m.memory.length) return;
+    var n = m.members.filter(function (x) { return x.norm && who.indexOf(x.norm) >= 0; }).length;
+    if (n >= 2 || (n === 1 && who.length === 1 && m.members.length === 1)) m.memory.forEach(function (o) { if (!hasOwn(at, o.s)) at[o.s] = o; });
+  });
+  var L = Object.keys(at).sort().reverse().slice(0, MEM_MAX).map(function (k) { return at[k]; });
+  return L.length ? { ap: ap, list: L } : null;
+}
+/* a coming holiday's days as this family last took it: the last trip's days, held where they were around the holiday itself */
+function holidayLike(hd, plan, today) {
+  if (!hd || !plan) return null;
+  var y = +plan.s.slice(0, 4), h = holidays(y).concat(holidays(y + 1)).filter(function (x) { return x.k === hd.k && plan.s <= x.d && x.d <= plan.e; })[0]; if (!h) return null;
+  var s = addD(hd.d, diffD(h.d, plan.s)); return s < today ? null : { s: s, e: addD(hd.d, diffD(h.d, plan.e)) };
 }
 /* what a group total is a price of: the place, and each traveler's own days, airports and headcount (never who has answered or booked) */
 function fareSig(model) {
@@ -822,6 +886,8 @@ function tripModel(doc, ctx) {
   model.fare = sharedFare(N.fare, model, today);   // PIA-171: on every phone
   model.best = bestWindow(model, today);
   model.range = boardRange(model);
+  // PIA-179: what this trip was, once it is over, then the memories it carries of the same place (another place's are not shown)
+  model.memory = [tripMemory(model, N.fare, today)].concat(N.mem && N.mem.ap === dest ? N.mem.list : []).filter(Boolean);
   return model;
 }
 
@@ -1985,7 +2051,7 @@ function createRequest(draft, opts) {
   var city = clip((draft.dest && draft.dest.city) || airportInfo(airport).city, TEXT_MAX.city);
   var title = draft.title != null ? clip(draft.title, TEXT_MAX.title) : titleOf(draft.emoji, draft.name);
   var idea = { title: title, destination: { city: city, airport: airport }, dates: dates, members: members,
-    notes: buildNotes(draft.pin, dates.departure ? null : draft.nights, draft.caption), recommendation: null };
+    notes: buildNotes(draft.pin, dates.departure ? null : draft.nights, draft.caption, null, draft.memory), recommendation: null };   // (memory, PIA-179)
   return docLegacy({ idea: idea }) ? null : { method: 'POST', path: '/idea', body: { idea: idea } };
 }
 
@@ -2118,7 +2184,7 @@ function nextIdea(fresh, delta, rand) {
   return {
     title: hasOwn(delta, 'title') ? clip(delta.title, TEXT_MAX.title) : clip(I.title, TEXT_MAX.title),
     destination: destination, dates: dates, members: members,
-    notes: buildNotes(hasOwn(delta, 'pin') ? delta.pin : N.pin, hasOwn(delta, 'nights') ? delta.nights : N.nights, hasOwn(delta, 'caption') ? delta.caption : N.caption, hasOwn(delta, 'fare') ? addFare(N.fare, delta.fare) : N.fare),
+    notes: buildNotes(hasOwn(delta, 'pin') ? delta.pin : N.pin, hasOwn(delta, 'nights') ? delta.nights : N.nights, hasOwn(delta, 'caption') ? delta.caption : N.caption, hasOwn(delta, 'fare') ? addFare(N.fare, delta.fare) : N.fare, N.mem),
     recommendation: null
   };
 }
@@ -3652,7 +3718,7 @@ if (typeof module !== 'undefined' && module.exports) {
     legWhy: legWhy, docDest: docDest, docPlan: docPlan, docLegacy: docLegacy, memberOf: memberOf, personDatesIn: personDatesIn,
     tripModel: tripModel, priceRows: priceRows, priceTrip: priceTrip, hostDay: hostDay, presentOn: presentOn, dotsOn: dotsOn, bestWindow: bestWindow, boardRange: boardRange,
     candStarts: candStarts, windowRow: windowRow, cheapCandidates: cheapCandidates, pickups: pickups,
-    candidateWhy: candidateWhy, destinationCandidate: destinationCandidate, pickupPair: pickupPair, fewestDrives: fewestDrives, drivesText: drivesText,
+    candidateWhy: candidateWhy, destinationCandidate: destinationCandidate, pickupPair: pickupPair, fewestDrives: fewestDrives, drivesText: drivesText, memoryFor: memoryFor, holidayLike: holidayLike,
     familyForDate: familyForDate, familyPreset: familyPreset, migrateLabel: migrateLabel, v1SharedIds: v1SharedIds, v1PinFor: v1PinFor,
     familyOf: familyOf, memberFaces: memberFaces, nameFaces: nameFaces, migrateLabels: migrateLabels, autoFace: autoFace,
     typedNote: typedNote, noteRoom: noteRoom, faceOf: faceOf, decisionBody: decisionBody,

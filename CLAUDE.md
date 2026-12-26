@@ -93,6 +93,14 @@ keeps it. The caption wins the 500 characters: oldest checks go first, then the 
 never clipped. Totals only: no names, flights or token. PIALAX links to the traveler's own
 Google Flights search and never claims a fare is tracked.
 
+Family memory (PIA-179, the owner's choices: price checks, kept in the next trip) lives in `idea.notes`
+after 💲: `📖<place>:<trip>;…`, newest first, at most 4 (`readMemMark`, `memMark`). `tripMemory` derives a
+finished trip's from its own record: booked or paid trips only, a driver only from a claim, a total only of
+the plan as it was. `memoryFor` hands them to a new trip at Create, only to the same place with two of the
+same people (or me alone both times); the days step's 📖 chip leaves it out. People are three characters of
+their name (`who3`), never the name; another place's memory is not shown. With little room the oldest
+memories go first, then the oldest checks, never the caption.
+
 Fewest drives (PIA-178) is the model's `fewestDrives`, derived and never stored: every choice of the
 offers the unbooked travelers' fresh fares keep, run through `rides`, so a drive there is a run in
 P-rides; the least total beside the least road. Pickups only, the organizer's token phone only (from
@@ -200,7 +208,8 @@ fares", 165 states re-baselined, and the "Add token" label dropped; PIA-172 adde
 and "Tell" with a name or "the group", 17 states re-baselined;
 PIA-173 added "Just me" ("Just us"), "Plan", "Ready to book" and "Planning", 6 states re-baselined;
 PIA-174 added "Same crew again?" ("Go again?") and "Plan again", 20 states re-baselined;
-PIA-178 added "Fewest drives" and "Cheapest" (P-drives, and its button in P-total), no recorded state changed.
+PIA-178 added "Fewest drives" and "Cheapest" (P-drives, and its button in P-total), no recorded state changed;
+PIA-179 added "Last time" (trip page, P-last, the days step), "Low", "weeks before" and "This time", no recorded state changed.
 
 Preserve strict CSP, exact d3/topojson paths and their frozen SRI hashes, exact
 world-atlas@2.0.2 URL and runtime SHA-256, no external fonts/styles/images, and

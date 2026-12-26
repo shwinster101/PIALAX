@@ -3792,6 +3792,33 @@ async function main() {
       'PIA-174 with every trip over the list asks what is next, the last crew\'s faces and two holidays above the Archive; a past trip has one step, and Plan again opens setup with its name, place and people, no old day, and nothing written; made, it leaves another trip\'s kept draft where it was', Object.assign(q, { names, rows: undefined }));
     await ctx.close();
   });
+  defSection('b', 'PIA-179 family memory with real taps through the real Worker: a finished trip says what it was, Plan again carries it into the next one, everyone there reads it; within the words however many fly', async () => {
+    const F = [['ashwin-m1', '💪 Ashwin', 'LAX'], ['anjo-m2', '🗽 Anjo', 'LGA'], ['bartholomew-m3', '🦊 Bartholomew Montgomery-Fitzgerald', 'DEN'], ['cy-m4', '🐨 Cy', 'SEA'], ['dee-m5', '🦁 Dee', 'BOS'], ['eve-m6', '🐯 Eve', 'ATL'], ['fay-m7', '🐸 Fay', 'MIA']], q = {}, day = (d) => '2025-' + d;
+    const past = (id, n) => { const cl = F.slice(0, n).map((f) => f[0] + '.aORD1121').join(',');
+      DOC[id] = mkDoc(id, '🦃 P town thanksgiving', 'ORD', { departure: day('11-21'), return: day('11-30') }, '', [['momdad-m0', '🌽 Mom & Dad', 'PIA', 2]].concat(F.slice(0, n)), Object.assign({ 'momdad-m0': { origin: 'PIA', note: '🚗' + cl } }, Object.fromEntries(F.slice(0, n).map(([c,, ap], i) => [c, { origin: ap, booked: true, note: '🛬' + ['14:35', '15:10'][i % 2] }]))), 'chosen');
+      DOC[id].decision.chosen = { airport: 'ORD', city: 'Chicago', departure: day('11-21'), return: day('11-30') };
+      DOC[id].idea.notes = '💲' + MODEL.fareSig(MODEL.tripModel(DOC[id], { today: '2026-10-17', now: NOW_MS })) + ':1612@251010,1590@251001'; };
+    const wide = async (pg) => { const m = () => pg.evaluate(() => Math.round(Math.max(...[...document.querySelectorAll('#sheet *, #screen [data-act="last"]')].map((e) => e.getBoundingClientRect().right)) - innerWidth)); const w0 = await m(), tag = await pg.addStyleTag({ content: 'html{font-size:23px!important}' }); await settle(pg, 80); const w1 = await m(); await tag.evaluate((e) => e.remove()); return Math.max(w0, w1); };
+    const run = async (id, n, width) => {
+      past(id, n); const P = await phone('organizer', { worker: true, share: true, width, ls: { pialax_watchlist_v2: listRec([id]), pialax_idea_me_v1: { [id]: F[0][0] }, pialax_ui_v1: { v1read: 1 } } }), p = P.page, o = {}, at = 'PIA-179 (' + n + ' flying) › ';
+      await p.click('#screen [data-act="shelf"]'); await settle(p, 80); await p.click('#screen .card [data-act="open"]'); await settle(p, 200);
+      await measureScreen(p, at + 'a finished trip'); await labelCheck(p, at + 'a finished trip', 'last', 'screen'); o.tap = await fingerTap(p, '#screen [data-act="last"]'); await settle(p, 150);
+      o.pop = await popupId(p); o.words = (await measurePopup(p, at + 'P-last')).length; o.wide = await wide(p); o.key = ['last', 'total', 'arrive', 'drive']; const kd = await sheetKey(p, at + 'P-last'); o.key = o.key.filter((k) => !kd.has(k)); o.legs = await p.$$eval('#sheet .dorun', (es) => es.map((e) => e.querySelectorAll('.doleg').length)); await closeSheet(p);
+      await p.click('#screen .step [data-act="again"]'); await settle(p, 120); await p.click('#sheet [data-act="nnext"]'); await settle(p, 80); await p.click('#sheet [data-act="nnext"]'); await settle(p, 80);
+      await measurePopup(p, at + 'P-new-when (last time goes along)'); o.chip = await p.$eval('#sheet [data-act="nmem"]', (e) => [e.getAttribute('aria-pressed'), e.getBoundingClientRect().height >= 44]); o.wideNew = await wide(p);
+      await p.click('#sheet [data-act="ncreate"]'); await settle(p, 500); await measureScreen(p, at + 'the next trip\'s page'); await keyCheck(p, at + 'the next trip\'s page');
+      const nid = [...P.net.kv.map.keys()].filter((k) => /^idea:/.test(k) && !DOC[k.slice(5)])[0], d = JSON.parse(P.net.kv.map.get(nid)); o.notes = d.idea.notes; o.row = await p.$eval('#screen [data-act="last"]', (e) => e.textContent.trim());
+      // the total it is checked at now, read by someone else on it
+      d.idea.notes = MODEL.buildNotes('', null, 'Bring coats', { k: MODEL.fareSig(MODEL.tripModel(d, { today: '2026-10-17', now: NOW_MS })), h: [{ t: 1570, d: '2026-10-16' }] }, MODEL.parseNotes(d.idea.notes).mem);
+      const g = await phone('guest', { worker: true, width, dark: true, ls: { pialax_watchlist_v2: listRec([d.id]), pialax_idea_me_v1: { [d.id]: d.idea.members[2].code }, pialax_ui_v1: { v1read: 1 } } }); g.net.kv.map.set(nid, JSON.stringify(d)); await g.page.reload(); await settle(g.page, 400); await openCard(g.page, d.id); await settle(g.page, 200);
+      await measureScreen(g.page, at + 'a guest\'s page of it'); await g.page.click('#screen [data-act="last"]'); await settle(g.page, 150); o.gw = (await measurePopup(g.page, at + 'P-last (this time)')).length; o.now = await g.page.$eval('#sheet', (e) => e.textContent.replace(/\s+/g, ' ')); o.gwide = await wide(g.page); o.guestPosts = g.net.posts; o.paid = P.net.paid.length + g.net.paid.length;
+      await P.ctx.close(); await g.ctx.close(); return o;
+    };
+    q.two = await run('fmFamilyMemoryTwo00001', 2, 320); q.seven = await run('fmFamilyMemorySeven002', 7, 360);
+    const ok = (o, n) => o.tap && o.pop === 'P-last' && o.words <= POPUP_MAX && o.gw <= POPUP_MAX && Math.max(o.wide, o.wideNew, o.gwide) <= 0 && !o.key.length && o.legs[0] === n && o.legs[1] === 1 && o.chip.join() === 'true,true' && /📖ORD:251121\+9:1612\/\d,1590@51:/u.test(o.notes) && !/ashwin|anjo|mom/i.test(o.notes) && /This time▼\$42\$1,570/.test(o.now) && !o.guestPosts && !o.paid;
+    check(ok(q.two, 2) && q.two.row === '📖 Last time $1,612', 'PIA-179 a finished trip says its days, total, lowest check, landings and who drove; Plan again carries it (said before Create), and a guest reads it with today\'s total beside it, at 320px and at the largest text', q);
+    check(ok(q.seven, 7) && q.seven.row === '📖 $1,612', 'PIA-179 the same for seven flyers, inside the words of the page and the popup', q);
+  });
   defSection('b', 'PIA-178 fewest drives with real taps through the real Worker: the group\'s total to the two choices in one tap, told to the family in another; never past 20 words, however many fly', async () => {
     const day = '2026-11-20', F = [['ashwin-d1', '💪 Ashwin', 'LAX'], ['anjo-d2', '🗽 Anjo', 'LGA'], ['bartholomew-d3', '🦊 Bartholomew Montgomery-Fitzgerald', 'DEN'], ['cy-d4', '🐨 Cy', 'SEA'], ['dee-d5', '🦁 Dee', 'BOS'], ['eve-d6', '🐯 Eve', 'ATL'], ['fay-d7', '🐸 Fay', 'MIA']];
     const OF = [[[300, '14:35'], [340, '16:00']], [[280, '20:05'], [340, '15:10']]], q = {};

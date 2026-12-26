@@ -12,6 +12,16 @@ heading to the version + date and tag the merge commit (see `CLAUDE.md` → Vers
 
 ## [Unreleased]
 
+### Added (PIA-179) — Family memory
+A trip's record is deleted 400 days after its last change, and everything the family learned from it went with it. Now the next trip there carries what the last one was.
+- **📖 Last time $612** on a finished trip's page and on the next trip's, on every phone. One tap says its days, its last total (💵 what was paid, when that was recorded), its lowest price check and how long before the trip that was ("Low $590, 7 weeks before"), who landed when, and who drove how many times.
+- **This time ▼$42 $570** beside it once the new trip has a price check, only when as many people are flying.
+- **It goes along by itself** when a new trip is to the same place with two of the same people (or you alone both times). The days step says so before Create; a tap leaves it out. Up to four trips are handed on, so a memory outlives the record it came from.
+- **Plan again takes a holiday as you last took it:** 11/20–11/30 around Thanksgiving becomes 11/19–11/29 the next year.
+- **Never a guess:** no memory of a trip nobody booked, no driver nobody claimed, no total once the plan had changed since its check.
+- Everyone with the new trip's link can see last time's total and landing times. The marker holds no names. No search, no server change. ⚙ #179.
+- Fixed a check from #178 that could not fail: "nothing is written" now looks at every request.
+
 ### Added (PIA-178) — Fewest drives
 The cheapest flight for each person can cost the family that picks them up a second five-hour drive. PIALAX knows who drives and how far, so it can say so before anyone books.
 - **The group's total offers 🚗 Fewest drives +$60** (the organizer's token phone), once every fare is here and the choice of flights changes how much the family drives. ★ in its place: the cheapest flights already are the fewest drives.
