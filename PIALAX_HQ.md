@@ -1098,3 +1098,18 @@ days; the next trip now remembers.
 - **Limits:** a total is what the last check said unless 💵 was recorded; at most six checks a trip and
   four trips; a trip nobody plans again within 400 days is still forgotten; the same airport only (ORD
   and PIA are two places).
+
+### PIA-180 amendment: rides that match the real plan (2026-12-26)
+
+The first real trip broke the ride plan: it knew a host as home for the whole trip or as a flyer who never
+drives. Fewest drives (PIA-178) and family memory (PIA-179) both read that plan, so it has to be right.
+
+- **A host has days too.** Their own days in the shared record are the days they are home. They bound who can
+  be asked, who is counted there and what the board draws; a host who set none is home throughout, as before.
+- **A later ride home is the traveler's own answer,** one marker, 🤝, last in the fixed order. It moves the
+  pickup, never the flight. It is ignored, not guessed at, once the plan no longer holds it.
+- **The place is an airport.** Drive times are known only between Peoria, O'Hare and Midway; an address would
+  be a time PIALAX does not have.
+- **One way:** when every driver gets back that day, the ride starts where they meet. With someone already
+  home, it is an ordinary pickup from Peoria.
+- **Not here:** a later drop-off, a ride between two stays, a parked car's whereabouts, their flight's status.
