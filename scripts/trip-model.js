@@ -1268,6 +1268,65 @@ function rides(model, today) {
   return { home: home, runs: runs, notime: notime, self: self, waiting: model.travelers.filter(function (x) { return !x.booked; }).map(function (x) { return x.code; }),
     open: runs.filter(function (r) { return r.state === 'open' && r.upcoming; }).length, apart: apart };
 }
+/* PIA-178: fewest drives. The offers each unbooked traveler's fresh fare keeps (their cheapest three), tried together, and what each
+   choice asks of the family that drives: rides' own pickup runs, so "one drive" means here what it means in P-rides. A booked
+   traveler stays at their recorded landing. Real cached fares only, nothing is searched; pickups only (a fare keeps no time for the
+   way home). road = the minutes driven, home to home. → null, or {cheap, few, same, more}: the lowest total and the least road (then
+   the lower total), same when the cheapest already is it, more = what few costs over cheap; each {total, road, runs [{day, road, legs
+   [{code, time, ap, booked, more}]}]}, a leg's more = over that traveler's own cheapest.
+   null off the organizer's token phone, on a trip nobody drives for, while someone's fare is missing, a day old or has no landing
+   time, while a booked traveler's landing is unknown, and when every choice drives the same */
+function fewestDrives(model, fares, now) {
+  var home = rideHome(model), p = home && model.prices ? model.price : null;
+  if (!p || p.total == null || model.legacy || model.closed || model.past) return null;
+  var ok = true, open = [];
+  model.travelers.forEach(function (x) {
+    if (x.booked) { if (!x.arrTime && !x.ground.a) ok = false; return; }
+    if (x.why === 'local') return;
+    var per = p.per[x.code], f = x.keys.length && fares && hasOwn(fares, x.keys[0].key) ? fares[x.keys[0].key] : null, low = legTotal(f), pool = [];
+    if (!per || !per.complete || low == null) { ok = false; return; }
+    (Array.isArray(f.off) ? f.off : []).slice().sort(function (a, b) { return legTotal(a) - legTotal(b); }).forEach(function (o) {
+      var t = cachedTime(o && o.ar), c = legTotal(o), day = t && /^\d{4}-/.test(o.ar) ? o.ar.slice(0, 10) : x.d1;
+      if (!t || c == null || !isFinite(c) || c <= 0 || (o.a && o.a !== x.A) || !isIso(day) || day < x.d1 || day > addD(x.d1, 1)) return;
+      if (!pool.some(function (q) { return q.day === day && q.time === t; })) pool.push({ day: day, time: t, more: c - low });
+    });
+    if (!pool.length || pool[0].more !== 0) ok = false; else open.push({ x: x, pool: pool });
+  });
+  if (!ok || !open.length) return null;
+  var tryAll = open.reduce(function (sets, o) { var out = []; sets.forEach(function (s) { o.pool.forEach(function (c) { out.push(s.concat(c)); }); }); return out; }, [[]]);
+  var worst = 0, cheap = null, few = null;
+  tryAll.forEach(function (pick) {
+    var as = {}, more = {}, total = p.total;
+    pick.forEach(function (c, i) {
+      var x = open[i].x; total += c.more; more[x.code] = c.more;
+      as[x.code] = Object.assign({}, x, { booked: true, answered: true, bad: false, d1: c.day, arrTime: c.time, arrAp: x.A });
+    });
+    var swap = function (x) { return as[x.code] || x; };
+    var R = rides(Object.assign({}, model, { members: model.members.map(swap), travelers: model.travelers.map(swap) }), ''), road = 0;
+    var runs = R.runs.filter(function (r) { return r.kind === 'a'; }).map(function (r) {
+      var mins = homeDrive(home, r.aps[0]) + homeDrive(home, r.aps[r.aps.length - 1]);
+      for (var i = 1; i < r.aps.length; i++) mins += driveMin(r.aps[i - 1], r.aps[i]);
+      road += mins;
+      return { day: r.day, road: mins, legs: r.legs.map(function (l) { return { code: l.code, time: l.time, ap: l.ap, booked: !as[l.code], more: more[l.code] || 0 }; }) };
+    });
+    var o = { total: total, road: road, runs: runs };
+    worst = Math.max(worst, road);
+    if (!cheap || total < cheap.total || (total === cheap.total && road < cheap.road)) cheap = o;
+    if (!few || road < few.road || (road === few.road && total < few.total)) few = o;
+  });
+  return worst === few.road ? null : { cheap: cheap, few: few, same: cheap.road === few.road, more: few.total - cheap.total };
+}
+/* …in words, to go with the trip's guest link: who lands when for that few drives. Never a price, a note, a key or a token */
+function drivesText(model, o) {
+  var n = o.runs.length, day = '';
+  var who = o.runs.map(function (r) {
+    return r.legs.map(function (l) {
+      var x = model.members.filter(function (m) { return m.code === l.code; })[0], d = r.day === day ? '' : DOW3[dowOf(r.day)] + ' ' + md(r.day) + ': '; day = r.day;
+      return d + rideName(x) + ', ' + h12(l.time) + ' at ' + rideWhere(l.ap) + (l.booked ? ', booked' : '');
+    }).join('; ');
+  }).join('; ');
+  return (String(model.title || '').trim() || 'Our trip') + ': ' + (n === 1 ? 'one drive picks' : n + ' drives pick') + ' up everyone if you land around these times. ' + who + '.';
+}
 /* one traveler's leg on a rides trip: {run, ride} in a run, {ride, notime: true} booked with no time yet, {mode} their own 🚌 / 🚙;
    null for a leg nobody flies yet. PIA-159: each also says the leg's airport and day (ap, day) */
 function rideLeg(R, code, kind) {
@@ -3593,7 +3652,7 @@ if (typeof module !== 'undefined' && module.exports) {
     legWhy: legWhy, docDest: docDest, docPlan: docPlan, docLegacy: docLegacy, memberOf: memberOf, personDatesIn: personDatesIn,
     tripModel: tripModel, priceRows: priceRows, priceTrip: priceTrip, hostDay: hostDay, presentOn: presentOn, dotsOn: dotsOn, bestWindow: bestWindow, boardRange: boardRange,
     candStarts: candStarts, windowRow: windowRow, cheapCandidates: cheapCandidates, pickups: pickups,
-    candidateWhy: candidateWhy, destinationCandidate: destinationCandidate, pickupPair: pickupPair,
+    candidateWhy: candidateWhy, destinationCandidate: destinationCandidate, pickupPair: pickupPair, fewestDrives: fewestDrives, drivesText: drivesText,
     familyForDate: familyForDate, familyPreset: familyPreset, migrateLabel: migrateLabel, v1SharedIds: v1SharedIds, v1PinFor: v1PinFor,
     familyOf: familyOf, memberFaces: memberFaces, nameFaces: nameFaces, migrateLabels: migrateLabels, autoFace: autoFace,
     typedNote: typedNote, noteRoom: noteRoom, faceOf: faceOf, decisionBody: decisionBody,

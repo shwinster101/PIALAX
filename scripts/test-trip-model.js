@@ -2021,6 +2021,53 @@ function makeServer(worker) {
     check(M.pickupPair(bought, fares, NOW, ap, day) === null, 'a bought flight is never replaced by an alternative cached offer');
   }
 
+  section('PIA-178 fewest drives');
+  {
+    const D1 = '2026-11-20', NAMES = [['ashwin-f1', '💪 Ashwin', 'LAX'], ['anjo-f2', '🗽 Anjo', 'LGA'], ['bea-f3', '🐼 Bea', 'DEN'], ['cy-f4', '🐨 Cy', 'SEA'], ['dee-f5', '🦁 Dee', 'BOS'], ['eve-f6', '🐯 Eve', 'ATL'], ['fay-f7', '🐸 Fay', 'MIA']];
+    const doc = (n, resp) => { const d = clone(DW); d.idea = Object.assign({}, d.idea, { title: '🎂 Dad turns 70', destination: { city: 'Chicago', airport: 'ORD' }, dates: { departure: D1, return: '2026-11-23', searchStart: '', searchEnd: '' }, notes: '',
+      members: [{ code: 'momdad-f0', label: '🌽 Mom & Dad', airport: 'PIA', headcount: 2 }].concat(NAMES.slice(0, n).map(([code, label, airport]) => ({ code, label, airport, headcount: 1 }))) });
+      d.responses = {}; NAMES.slice(0, n).forEach(([c,, ap], i) => { if (!resp || resp[i] !== null) d.responses[c] = Object.assign(R('in', ap), resp && resp[i]); }); d.decision = Object.assign({}, d.decision, { stage: 'proposed', chosen: null }); return d; };
+    // offers: per traveler [[price, 'HH:MM' (or 'YYYY-MM-DD HH:MM')]…], cheapest first
+    const run = (d, offers, o) => { const cc = Object.assign({ hasEditKey: true, hasToken: true }, o && o.ctx), f = {};
+      M.tripModel(d, ctx(cc)).travelers.forEach((x, i) => x.keys.forEach((k) => { const of = offers[i]; if (of) f[k.key] = { p: of[0][0], f: NOW - ((o && o.age) || HOUR), off: of.map(([p, t]) => ({ p, a: x.A, ar: t && t.length === 5 ? D1 + ' ' + t : t })) }; }));
+      const m = M.tripModel(d, ctx(Object.assign({ fares: f }, cc))); return { m, f, r: M.fewestDrives(m, f, NOW) }; };
+    const say = (o) => [o.total, o.road, o.runs.map((r) => r.legs.map((l) => l.code.split('-')[0] + ' ' + l.time + ' ' + l.ap + (l.booked ? ' ✈' : '') + (l.more ? ' +' + l.more : '')).join(', ')).join(' | ')];
+    const two = [[[300, '14:35'], [340, '16:00']], [[280, '20:05'], [340, '15:10'], [420, '14:00']]], a = run(doc(2), two);
+    check(a.r && eq(say(a.r.cheap), [580, 600, 'ashwin 14:35 ORD | anjo 20:05 ORD']) && eq(say(a.r.few), [640, 300, 'ashwin 14:35 ORD, anjo 15:10 ORD +60']) && a.r.more === 60 && !a.r.same && a.r.cheap.total === a.m.price.total,
+      'the cheapest flights are two drives from Peoria (10 hours on the road); $60 more on Anjo\'s makes it one (5 hours); the cheapest total is the trip\'s own', a.r);
+    const words = M.drivesText(a.m, a.r.few);
+    check(words === "🎂 Dad turns 70: one drive picks up everyone if you land around these times. Fri 11/20: Ashwin, 2:35 PM at O'Hare (ORD); Anjo, 3:10 PM at O'Hare (ORD)." && !/\$|640|340|300/.test(words),
+      'the message says who lands when and where, and never a price', words);
+    const mdw = run(doc(2, [{}, { booked: true, note: '🛬14:35 🛬MDW' }]), [[[300, '20:35'], [340, '16:00']], [[280, '20:05'], [340, '15:10']]]);
+    check(mdw.r && eq(say(mdw.r.few), [620, 360, 'anjo 14:35 MDW ✈, ashwin 16:00 ORD +40']) && mdw.r.cheap.road === 630 && /Anjo, 2:35 PM at Midway \(MDW\), booked; Ashwin/.test(M.drivesText(mdw.m, mdw.r.few)),
+      'a booked traveler stays where and when they land (Midway), and the one drive goes on to O\'Hare for the other', mdw.r);
+    const same = run(doc(2), [[[300, '14:35'], [340, '20:00']], [[280, '15:05'], [340, '21:10']]]);
+    check(same.r && same.r.same && same.r.more === 0 && eq(say(same.r.few), [580, 300, 'ashwin 14:35 ORD, anjo 15:05 ORD']), 'when the cheapest flights already are one drive, it says so', same.r);
+    // the drives are P-rides' own: book exactly those flights and rides() draws the same runs; and no choice of flights beats few's road or cheap's total
+    let s = 7; const rnd = (n) => { s = (s * 1103515245 + 12345) % 2147483648; return s % n; }, bad = []; let seen = 0;
+    for (let t = 0; t < 60; t++) {
+      const n = 2 + rnd(2), of = Array.from({ length: n }, () => { let p = 200 + rnd(100); return Array.from({ length: 3 }, () => { p += 1 + rnd(80); return [p, ('0' + (6 + rnd(17))).slice(-2) + ':' + ('0' + 5 * rnd(12)).slice(-2)]; }); });
+      const x = run(doc(n), of); if (!x.r) continue; seen++;
+      [x.r.cheap, x.r.few].forEach((o) => { const at = {}; o.runs.forEach((r) => r.legs.forEach((l) => { at[l.code] = l.time; }));
+        const b = M.rides(M.tripModel(doc(n, NAMES.slice(0, n).map(([c]) => ({ booked: true, note: '🛬' + at[c] }))), ctx()), '2026-10-17');
+        if (!eq(b.runs.filter((r) => r.kind === 'a').map((r) => r.legs.map((l) => l.code)), o.runs.map((r) => r.legs.map((l) => l.code)))) bad.push(['runs', t]); });
+      if (x.r.cheap.total !== x.m.price.total || x.r.few.road > x.r.cheap.road || x.r.few.total < x.r.cheap.total || x.r.more !== x.r.few.runs.reduce((a, r) => a + r.legs.reduce((b, l) => b + l.more, 0), 0)) bad.push(['sums', t]);
+    }
+    check(seen > 20 && !bad.length, 'on ' + seen + ' random trips each option\'s drives are the runs P-rides draws once those flights are booked, and the sums hold', bad);
+    const nul = { guest: run(doc(2), two, { ctx: { hasEditKey: false } }), 'no token': run(doc(2), two, { ctx: { hasToken: false } }), 'a day old': run(doc(2), two, { age: 25 * HOUR }), 'one not searched': run(doc(2), [two[0]]),
+      'a cheapest fare with no landing time': run(doc(2), [two[0], [[280, ''], [340, '15:10']]]), 'booked, no landing time yet': run(doc(2, [{}, { booked: true }]), two), 'one flyer': run(doc(1), two), 'every choice drives the same': run(doc(2), [[[300, '08:00'], [310, '08:30']], [[280, '20:05'], [300, '21:00']]]),
+      'nobody left to book': run(doc(2, [{ booked: true, note: '🛬14:35' }, { booked: true, note: '🛬20:35' }]), two), 'hostile offers': run(doc(2), [two[0], [[280, '<img src=x>'], [-5, '15:10']]]) };
+    const nohost = doc(2); nohost.idea.members[0].airport = 'DEN'; nul['nobody drives'] = run(nohost, two); const gone = doc(2); gone.decision.stage = 'dropped'; nul.removed = run(gone, two);
+    check(Object.values(nul).every((x) => x.r === null), 'nothing is compared for: ' + Object.keys(nul).join(', '), Object.keys(nul).filter((k) => nul[k].r !== null));
+    const late = run(doc(2), [[[300, '22:30'], [340, '14:00']], [[280, '2026-11-21 00:20'], [340, '14:30']]]);
+    check(late.r && eq(late.r.cheap.runs.map((r) => r.day), [D1, '2026-11-21']) && /Fri 11\/20: Ashwin, 10:30 PM .*Sat 11\/21: Anjo, 12:20 AM/.test(M.drivesText(late.m, late.r.cheap)), 'a red-eye is picked up on the day it lands', late.r && say(late.r.cheap));
+    const bus = run(doc(3, [{}, {}, { note: '🚌a' }]), two.concat([[[200, '09:00'], [220, '15:00']]]));
+    check(bus.r && !JSON.stringify(bus.r).includes('bea-f3') && bus.r.few.total === 840, 'someone taking the bus from the airport is in the total and in no drive', bus.r && [say(bus.r.few), bus.m.members.filter((x) => x.code === 'bea-f3')[0].ground]);
+    const big = run(doc(7), NAMES.map((_, i) => (i % 2 ? two[1] : [[300, '08:35'], [340, '16:00'], [350, '19:00']])));
+    check(big.r && big.r.few.runs.length === 1 && big.r.few.runs[0].legs.length === 7 && big.r.few.road === 300, 'seven flyers, every choice tried, one drive', big.r && say(big.r.few));
+    const before = JSON.stringify(a.m); M.fewestDrives(a.m, a.f, NOW); check(JSON.stringify(a.m) === before, 'comparing changes nothing in the trip');
+  }
+
   section('PIA-150 family faces: Ashwin 💪 and Anjo 🗽 from the preset, the legacy review and the history import; every face chosen before stays put');
   {
     // FACES as it was before PIA-150: 💪 is appended after it, so none of these may move

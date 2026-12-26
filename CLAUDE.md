@@ -93,6 +93,12 @@ keeps it. The caption wins the 500 characters: oldest checks go first, then the 
 never clipped. Totals only: no names, flights or token. PIALAX links to the traveler's own
 Google Flights search and never claims a fare is tracked.
 
+Fewest drives (PIA-178) is the model's `fewestDrives`, derived and never stored: every choice of the
+offers the unbooked travelers' fresh fares keep, run through `rides`, so a drive there is a run in
+P-rides; the least total beside the least road. Pickups only, the organizer's token phone only (from
+P-total), never a search. It is null rather than a guess while any fare or landing time is unknown.
+`drivesText` says the landing times, never a price.
+
 The trip page has one call to action (PIA-169): the model's `tripPath` (Ask → Lock →
 Book → Go, travelers standing at the stop they still have to do; hosts and Out stand
 nowhere) and `nextStep` (what this phone does next, or whom the trip waits on) are
@@ -193,7 +199,8 @@ PIA-171 added "Watchlist" for "Ideas", a card's status line, a price's age and "
 fares", 165 states re-baselined, and the "Add token" label dropped; PIA-172 added "Everyone’s in"
 and "Tell" with a name or "the group", 17 states re-baselined;
 PIA-173 added "Just me" ("Just us"), "Plan", "Ready to book" and "Planning", 6 states re-baselined;
-PIA-174 added "Same crew again?" ("Go again?") and "Plan again", 20 states re-baselined.
+PIA-174 added "Same crew again?" ("Go again?") and "Plan again", 20 states re-baselined;
+PIA-178 added "Fewest drives" and "Cheapest" (P-drives, and its button in P-total), no recorded state changed.
 
 Preserve strict CSP, exact d3/topojson paths and their frozen SRI hashes, exact
 world-atlas@2.0.2 URL and runtime SHA-256, no external fonts/styles/images, and

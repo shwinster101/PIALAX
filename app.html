@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="pialax-version" content="2.0.0">
-<meta name="pialax-build" content="177">
+<meta name="pialax-build" content="178">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
@@ -635,6 +635,14 @@ button.pill { cursor: pointer; text-align: center; color: inherit; }
 .lgp.stale .lvl i.on { background: var(--mute); }
 .lvl i:nth-child(1) { height: 5px; } .lvl i:nth-child(2) { height: 9px; } .lvl i:nth-child(3) { height: 13px; }
 .notep { display: flex; align-items: center; gap: 8px; min-height: 48px; font-size: var(--fs-3); font-weight: 400; text-align: left; border-radius: var(--r-2); padding: 0 12px; border: 1.5px solid var(--edge); width: 100%; }
+/* PIA-178: P-drives: an option's hours on the road and its total, then a line per drive */
+.dopt { border: 1px solid var(--line); border-radius: var(--r-3); padding: var(--sp-3); margin-bottom: var(--sp-2); display: grid; gap: var(--sp-1); }
+.dohd { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); font-size: var(--fs-4); font-weight: 700; }
+.dorun { display: flex; align-items: flex-start; gap: var(--sp-2); line-height: 28px; padding-top: var(--sp-1); font-size: var(--fs-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.doleg { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
+.dolegs { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+.doend { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-3); white-space: nowrap; }
+.droad { color: var(--ink2); font-size: var(--fs-2); }
 .trow { display: flex; align-items: center; gap: 8px; min-height: 52px; border-bottom: 1px solid var(--line); }
 .trow:last-child { border-bottom: 0; }
 .trow .legsx { display: flex; flex-wrap: wrap; gap: 4px 12px; flex: 1; justify-content: flex-end; font-size: var(--fs-2); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -2532,6 +2540,65 @@ function rides(model, today) {
   runs.sort(function (a, b) { return (a.day + a.first + a.kind).localeCompare(b.day + b.first + b.kind); });
   return { home: home, runs: runs, notime: notime, self: self, waiting: model.travelers.filter(function (x) { return !x.booked; }).map(function (x) { return x.code; }),
     open: runs.filter(function (r) { return r.state === 'open' && r.upcoming; }).length, apart: apart };
+}
+/* PIA-178: fewest drives. The offers each unbooked traveler's fresh fare keeps (their cheapest three), tried together, and what each
+   choice asks of the family that drives: rides' own pickup runs, so "one drive" means here what it means in P-rides. A booked
+   traveler stays at their recorded landing. Real cached fares only, nothing is searched; pickups only (a fare keeps no time for the
+   way home). road = the minutes driven, home to home. → null, or {cheap, few, same, more}: the lowest total and the least road (then
+   the lower total), same when the cheapest already is it, more = what few costs over cheap; each {total, road, runs [{day, road, legs
+   [{code, time, ap, booked, more}]}]}, a leg's more = over that traveler's own cheapest.
+   null off the organizer's token phone, on a trip nobody drives for, while someone's fare is missing, a day old or has no landing
+   time, while a booked traveler's landing is unknown, and when every choice drives the same */
+function fewestDrives(model, fares, now) {
+  var home = rideHome(model), p = home && model.prices ? model.price : null;
+  if (!p || p.total == null || model.legacy || model.closed || model.past) return null;
+  var ok = true, open = [];
+  model.travelers.forEach(function (x) {
+    if (x.booked) { if (!x.arrTime && !x.ground.a) ok = false; return; }
+    if (x.why === 'local') return;
+    var per = p.per[x.code], f = x.keys.length && fares && hasOwn(fares, x.keys[0].key) ? fares[x.keys[0].key] : null, low = legTotal(f), pool = [];
+    if (!per || !per.complete || low == null) { ok = false; return; }
+    (Array.isArray(f.off) ? f.off : []).slice().sort(function (a, b) { return legTotal(a) - legTotal(b); }).forEach(function (o) {
+      var t = cachedTime(o && o.ar), c = legTotal(o), day = t && /^\d{4}-/.test(o.ar) ? o.ar.slice(0, 10) : x.d1;
+      if (!t || c == null || !isFinite(c) || c <= 0 || (o.a && o.a !== x.A) || !isIso(day) || day < x.d1 || day > addD(x.d1, 1)) return;
+      if (!pool.some(function (q) { return q.day === day && q.time === t; })) pool.push({ day: day, time: t, more: c - low });
+    });
+    if (!pool.length || pool[0].more !== 0) ok = false; else open.push({ x: x, pool: pool });
+  });
+  if (!ok || !open.length) return null;
+  var tryAll = open.reduce(function (sets, o) { var out = []; sets.forEach(function (s) { o.pool.forEach(function (c) { out.push(s.concat(c)); }); }); return out; }, [[]]);
+  var worst = 0, cheap = null, few = null;
+  tryAll.forEach(function (pick) {
+    var as = {}, more = {}, total = p.total;
+    pick.forEach(function (c, i) {
+      var x = open[i].x; total += c.more; more[x.code] = c.more;
+      as[x.code] = Object.assign({}, x, { booked: true, answered: true, bad: false, d1: c.day, arrTime: c.time, arrAp: x.A });
+    });
+    var swap = function (x) { return as[x.code] || x; };
+    var R = rides(Object.assign({}, model, { members: model.members.map(swap), travelers: model.travelers.map(swap) }), ''), road = 0;
+    var runs = R.runs.filter(function (r) { return r.kind === 'a'; }).map(function (r) {
+      var mins = homeDrive(home, r.aps[0]) + homeDrive(home, r.aps[r.aps.length - 1]);
+      for (var i = 1; i < r.aps.length; i++) mins += driveMin(r.aps[i - 1], r.aps[i]);
+      road += mins;
+      return { day: r.day, road: mins, legs: r.legs.map(function (l) { return { code: l.code, time: l.time, ap: l.ap, booked: !as[l.code], more: more[l.code] || 0 }; }) };
+    });
+    var o = { total: total, road: road, runs: runs };
+    worst = Math.max(worst, road);
+    if (!cheap || total < cheap.total || (total === cheap.total && road < cheap.road)) cheap = o;
+    if (!few || road < few.road || (road === few.road && total < few.total)) few = o;
+  });
+  return worst === few.road ? null : { cheap: cheap, few: few, same: cheap.road === few.road, more: few.total - cheap.total };
+}
+/* …in words, to go with the trip's guest link: who lands when for that few drives. Never a price, a note, a key or a token */
+function drivesText(model, o) {
+  var n = o.runs.length, day = '';
+  var who = o.runs.map(function (r) {
+    return r.legs.map(function (l) {
+      var x = model.members.filter(function (m) { return m.code === l.code; })[0], d = r.day === day ? '' : DOW3[dowOf(r.day)] + ' ' + md(r.day) + ': '; day = r.day;
+      return d + rideName(x) + ', ' + h12(l.time) + ' at ' + rideWhere(l.ap) + (l.booked ? ', booked' : '');
+    }).join('; ');
+  }).join('; ');
+  return (String(model.title || '').trim() || 'Our trip') + ': ' + (n === 1 ? 'one drive picks' : n + ' drives pick') + ' up everyone if you land around these times. ' + who + '.';
 }
 /* one traveler's leg on a rides trip: {run, ride} in a run, {ride, notime: true} booked with no time yet, {mode} their own 🚌 / 🚙;
    null for a leg nobody flies yet. PIA-159: each also says the leg's airport and day (ap, day) */
@@ -4880,7 +4947,7 @@ function endPrices(model, code, end, fares, now, today) {
 /* PIA-152: the build this file is, as one number: the newest ticket (scripts/messages/PIA-<n>.msg). ⚙ shows it as #<n> (free
    under the word rule), so a phone's build can be checked against main's; <meta name="pialax-build"> says the same. Every
    ticket bumps it: test-app fails while it is not the newest ticket's number, or the meta disagrees. */
-var BUILD = 177;
+var BUILD = 178;
 var APP_LIST_MAX = 50;                        // ids one list or devices link may import
 var POLL_MS = 60000;                          // background GET /idea while the page is visible
 var FOCUS_GAP_MS = 5000;                      // a focus refresh at most this often
@@ -6000,6 +6067,7 @@ var LEGEND = {
   // PIA-140: prices
   down: ['▼', 'Cheaper'], up: ['▲', 'Pricier'], cap: ['⛔', 'Limit reached'], month: ['📆', 'This month'], cheapest: ['★', 'Cheapest'],
   // PIA-140 fix pass: every part of a fare explained (P-total's and P-person's ⓘ), the visit, the token
+  road: ['🚗 5h', 'Time driving'], costs: ['+$60', 'Costs more'],   // PIA-178
   watch: ['🔔', 'Watch fares'], checked: ['2d', 'Last checked'], trend: ['<svg class="spark" viewBox="0 0 40 20" aria-hidden="true"><path d="M4 5L20 9L35 15"/><circle cx="35" cy="15" r="4"/></svg>', 'Price history'],   // PIA-171
   age: [ageRing(6 * 36e5, true), 'Fare age'], level: [lvlBars(1, true), 'Price level'], stops: [stopsLine(1, true), 'Stops'],
   unsearched: ['—', 'Not searched'], nofare: ['$∅', 'No fares'], rt: ['↔', 'Round trip fare'],   // (PIA-156: ↔, as ✈ is booked)
@@ -8138,8 +8206,41 @@ SHEETS.total = function (sh) {
   if (m.closed) return h;
   // the one spend: every unbooked traveler's missing or day-old legs (a booked traveler's flight is bought: shown, never searched).
   // PIA-154: the budget row (🔍 n/30, the visit's dots) only once it matters: ≤10 searches left today, ≤4 left this visit, or a lock on
-  if (watchLink(m)) h += '<div class="rowc"><button class="tool wordy" data-act="watch" data-id="' + m.id + '"><span data-k="watch" aria-hidden="true">🔔</span> Watch fares</button></div>';
+  // PIA-178: 🚗 Fewest drives, once every fare is here and the choice of flights changes how much the family drives: what it costs
+  // over the cheapest, or ★ when the cheapest already is it
+  var fd = fewest(m), tools = fd ? '<button class="tool wordy" data-act="drives" data-id="' + m.id + '"><span data-k="drive" aria-hidden="true">🚗</span> Fewest drives ' +
+    (fd.same ? '<span data-k="cheapest" aria-label="Cheapest">★</span>' : '<span class="tn" data-k="costs">+' + money(fd.more) + '</span>') + '</button>' : '';
+  if (watchLink(m)) tools += '<button class="tool wordy" data-act="watch" data-id="' + m.id + '"><span data-k="watch" aria-hidden="true">🔔</span> Watch fares</button>';
+  if (tools) h += '<div class="rowc">' + tools + '</div>';
   return h + (budgetMatters() ? budgetHTML() : '') + spendBtn(m, tapKeys(m));
+};
+/* PIA-178: P-drives (the organizer's token phone, from P-total): the cheapest flights beside the ones that ask the least driving of
+   the family that picks everyone up, each drive a line: who is on it, when they land (✈ booked already), what it costs over their
+   own cheapest. The model's fewestDrives, kept with the model it was read from. Tell sends the landing times, never a price */
+function fewest(m) { if (m.fewest === undefined) { try { m.fewest = fewestDrives(m, readFares(), RT.now); } catch (e) { m.fewest = null; } } return m.fewest; }
+function roadShort(n) { return n < 60 ? n + 'm' : Math.round(n / 30) / 2 + 'h'; }
+SHEETS.drives = function (sh) {
+  var m = modelOf(sh.p.id), D = m ? fewest(m) : null, head = m ? '<span class="temo" aria-hidden="true" data-pic>' + m.emoji + '</span>' : '';
+  if (!D) return shHd(head) + '<div class="rowc">' + staleMark() + '</div>';
+  var opts = D.same ? [['★', 'Cheapest, fewest drives', D.few]] : [['★', 'Cheapest', D.cheap], ['', 'Fewest drives', D.few]];
+  var uniqOf = function (k) { var out = []; opts.forEach(function (o) { o[2].runs.forEach(function (r) { r.legs.forEach(function (l) { var v = k === 'day' ? r.day : l.ap; if (out.indexOf(v) < 0) out.push(v); }); }); }); return out; };
+  var days = uniqOf('day'), aps = uniqOf('ap');
+  // the 20 words: past them the cheapest gives up its times, then every leg its airport (Tell says them all)
+  var body = function (cut) {
+    return opts.map(function (o, i) {
+      var bare = cut && !D.same && !i;
+      return '<div class="dopt"><div class="dohd"><span>' + (o[0] ? '<span data-k="cheapest" aria-hidden="true">' + o[0] + '</span> ' : '') + o[1] + '</span><span class="doend"><span class="droad" data-k="road" role="img" aria-label="' + esc(hmin(o[2].road) + ' driving') + '" data-lbl="' + esc(hmin(o[2].road) + ' driving') + '">🚗 ' + roadShort(o[2].road) + '</span><span class="tn">' + money(o[2].total) + '</span></span></div>' + o[2].runs.map(function (r) {
+        return '<div class="dorun"><span data-k="drive" role="img" aria-label="' + esc(hmin(r.road) + ' driving') + '" data-lbl="' + esc(hmin(r.road) + ' driving') + '">🚗</span>' + (days.length > 1 ? '<span class="tn">' + md(r.day) + '</span>' : '') + '<span class="dolegs">' + r.legs.map(function (l) {
+          var x = memberIn(m, l.code);
+          return '<span class="doleg">' + (x ? '<span role="img" aria-label="' + esc(rideLabel(x)) + '" data-lbl="' + esc(rideLabel(x)) + '">' + avatar(x, 28, { plain: true }) + '</span>' : '') + (l.booked ? '<span data-k="booked" aria-hidden="true">✈</span>' : '') +
+            (bare ? '' : clockHTML(l.time) + (aps.length > 1 && cut < 2 ? apHTML(l.ap) : '')) + (l.more ? '<span class="tn" data-k="costs">+' + money(l.more) + '</span>' : '') + '</span>';
+        }).join('') + '</span></div>';
+      }).join('') + '</div>';
+    }).join('') + '<button class="btn pri wide" data-act="telldrives" data-id="' + m.id + '"><span data-k="share">' + SHARE + '</span> Tell the group</button>';
+  };
+  var h = shHd(head, { right: '<button class="ib" data-act="skey" aria-label="Key" data-k="key">ⓘ</button>' }) + '<div class="rday"><span data-k="arrive" aria-hidden="true">🛬</span> ' + (aps.length === 1 ? apHTML(aps[0]) + ' ' : '') + (days.length === 1 ? '<span class="tn">' + md(days[0]) + '</span>' : '') + '</div>', out = '';
+  for (var cut = 0; cut < 3; cut++) { out = body(cut); if (wordsIn((h + out).replace(/<[^>]*>/g, ' ')) <= POPUP_MAX) break; }
+  return h + out;
 };
 /* PIA-171: P-watch, on every phone: the group's real total with its age and its last checks, then my own Google Flights search and
    the one switch there that emails me when its price moves. Google has no link that turns it on, so the app says where it is and
@@ -11360,6 +11461,12 @@ var ACTS = {
   key: function () { S.keyPulse = false; uiSet({ keySeen: true }); openSheet('key', {}); },
   settings: function () { openSheet('organizer', {}, { back: !!(S.sheet && S.sheet.type === 'key') }); accountSync(); },
   /* PIA-140: 🔑🔍 on the organizer's phone without the token: ⚙ with the token field ready */
+  drives: function (el) { var m = modelOf(el.dataset.id); if (m && fewest(m)) openSheet('drives', { id: m.id }, { back: !!S.sheet }); return null; },
+  /* PIA-178: the landing times that make for the fewest drives, in words, with the trip's guest link */
+  telldrives: function (el) {
+    var m = modelOf(el.dataset.id), D = m ? fewest(m) : null, url = m ? handoffs(m, '', RT.hctx).share : ''; if (!D || !url) return;
+    shareLink(url, function (how) { if (how !== 'link') toast(SHARED); }, null, drivesText(m, D.few));
+  },
   /* PIA-171: P-watch: the shared total and its last checks, and my own Google Flights search. It never searches and never spends. */
   watch: function (el) { var m = modelOf(el.dataset.id); if (m) openSheet('watch', { id: m.id }, { back: !!S.sheet }); return null; },
   /* PIA-140: P-total (the organizer's token phone): who costs what, how fresh, which airport won, and the one spend */
