@@ -116,6 +116,10 @@ It counts only while it fits (`meetOf`: booked, after the landing, inside their 
 airports), and 🚌 / 🚙 on the way in replaces it. Someone who lives with the family by the preset's name but
 flies in themselves (`keepsHome`) still drives, from the day they land. A run whose drivers get back that very
 day is `oneway`: it starts where they meet, with no "leave home". Fixes to a ride never touch a flight.
+They can meet anywhere (PIA-181): the marker may end in `+<minutes>@<place>`, spaces as `_`, at most 28 characters (`placeOf`),
+both typed (P-meet's 📍); the drive home from there is never guessed. The airport before it stays, for the drivers' claims, but
+`run.place` is where they meet: use `stopWhere`, never `rideWhere(r.ap)`, to name it. Such a run joins no other. `run.from` is
+where its drivers land first, untimed. The place is readable by anyone with the trip's link.
 
 The trip page has one call to action (PIA-169): the model's `tripPath` (Ask → Lock →
 Book → Go, travelers standing at the stop they still have to do; hosts and Out stand
@@ -220,7 +224,8 @@ PIA-173 added "Just me" ("Just us"), "Plan", "Ready to book" and "Planning", 6 s
 PIA-174 added "Same crew again?" ("Go again?") and "Plan again", 20 states re-baselined;
 PIA-178 added "Fewest drives" and "Cheapest" (P-drives, and its button in P-total), no recorded state changed;
 PIA-179 added "Last time" (trip page, P-last, the days step), "Low", "weeks before" and "This time", no recorded state changed;
-PIA-180 added "Ride home" (P-meet), no recorded state changed.
+PIA-180 added "Ride home" (P-meet), no recorded state changed;
+PIA-181 added "Place" (P-meet's field), no recorded state changed.
 
 Preserve strict CSP, exact d3/topojson paths and their frozen SRI hashes, exact
 world-atlas@2.0.2 URL and runtime SHA-256, no external fonts/styles/images, and

@@ -5782,6 +5782,33 @@ function norm(doc) {
       'PIA-180 offline, the picks stay and a second Save sends them; a full note says "Too long" and nothing is cut; someone not booked has no ride to set', { still, none, d4: note(D4, 'anjo-z5'), n5: posts(t5, q5).length, m6 });
   }
   {
+    // PIA-181: they met at Swadesi Cafe at noon, 3 hours from home; Mom & Dad had flown into O'Hare that morning
+    const real = (f) => seedAs(DWX, (d) => { d.idea.title = '🦃 P town thanksgiving'; d.idea.destination = { city: 'Chicago', airport: 'ORD' }; d.idea.dates = { departure: '2026-11-20', return: '2026-11-30', searchStart: '', searchEnd: '' };
+      d.idea.members = [['momdad-k3', '🌽 Mom & Dad', 'PHX', 2], ['ashwin-p8', '💪 Ashwin', 'LAX', 1], ['anjo-z5', '🗽 Anjo', 'LGA', 1]].map(([code, label, airport, headcount]) => ({ code, label, airport, headcount }));
+      d.responses = { 'momdad-k3': Object.assign(RESP('in'), { member: 'momdad-k3', origin: 'PHX', booked: true, available_from: '2026-11-22', note: '🛬10:15' }), 'ashwin-p8': Object.assign(RESP('in'), { member: 'ashwin-p8', origin: 'LAX', booked: true, note: '🛬14:35 🛫15:47' }), 'anjo-z5': Object.assign(RESP('in'), { member: 'anjo-z5', origin: 'LGA', booked: true, note: '🛬15:10 🛫17:10' }) };
+      chosenAt(d, '2026-11-20', '2026-11-30', 'ORD'); if (f) f(d); });
+    const note = (id, c) => (srv.read(id).responses[c] || {}).note, bare = (h) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+    const D = real(), o = await boot136({ ls: lsOf([D], { pialax_idea_keys_v1: keyOf([D]), pialax_idea_me_v1: { [D]: 'ashwin-p8' } }), rec: ['#toast'] }); act(o, 'open', { id: D }); act(o, 'rides', { id: D }); act(o, 'meet', { id: D, code: 'ashwin-p8', v: 'aORD1120-ashwin-p8' });
+    const L = () => o.api.S.sheet.local, say = () => { o.api.renderSheet(true); return (/id="meet-save"[^>]*data-lbl="([^"]*)"/.exec(sheet(o)) || [])[1] || ''; }, w = {}, m0 = sheet(o);
+    L().T.t = '12'; act(o, 'meetseg', { v: 'pm' }); act(o, 'meetap', { v: 'spot' }); const m1 = sheet(o); w.place = say(); L().place = ' ☕ '; w.glyph = say(); L().place = ' Swadesi  Cafe '; w.drive = say(); L().dr = '0'; w.zero = say(); L().dr = '3'; w.ok = say();
+    act(o, 'meetap', { v: 'MDW' }); const air = sheet(o); act(o, 'meetap', { v: 'ORD' }); act(o, 'meetap', { v: 'spot' });
+    check(!/meet-p/.test(m0) && /data-v="spot" aria-label="Another place"/.test(m0) && /id="meet-p"[^>]*placeholder="Place"/.test(m1) && /id="meet-d"[^>]*aria-label="Drive home, hours and minutes"/.test(m1) && eq(w, { place: 'Which place?', glyph: 'Which place?', drive: 'Drive home?', zero: 'Drive home?', ok: '' }) && !/meet-p/.test(air) && L().place === ' Swadesi  Cafe ',
+      'PIA-181 📍 beside the airports asks for a place and the drive home from it; Save waits for both; an airport puts them away and 📍 brings them back', w);
+    await act(o, 'meetsave', { id: D }); await tick(); const n1 = [note(D, 'ashwin-p8'), note(D, 'anjo-z5')], h1 = sheet(o), t1 = bare(h1);
+    check(eq(n1, ['🛬14:35 🛫15:47 🤝ORD11221200+180@Swadesi_Cafe', '🛬15:10 🛫17:10 🤝ORD11221200+180@Swadesi_Cafe']) && /12:00–3:00/.test(t1) && /🛬 ORD 10:15 AM 📍 Swadesi Cafe/u.test(t1) && !/11\/20/.test(t1) && /aria-label="Mom &amp; Dad, from O&#39;Hare \(ORD\), landing 10:15 AM"/.test(h1) &&
+      /Rides home from Swadesi Cafe Sun 11\/22 at 12:00 PM, Ashwin and Anjo, no driver yet, from O&#39;Hare/.test(h1),
+      'PIA-181 Save writes the place for everyone in the car; P-rides says where Mom & Dad land, then the cafe, noon to 3:00 PM', { n1, t1, said: /id="run-aORD1122[^>]*/.exec(h1) });
+    // ✎ to another time, then ↩: the ride before it is back
+    act(o, 'meet', { id: D, code: 'ashwin-p8', v: 'aORD1122-ashwin-p8' }); const ed = [L().pl, L().place, L().dr, L().on.length]; L().T.t = '1';  act(o, 'meetseg', { v: 'pm' }); await act(o, 'meetsave', { id: D }); await tick(); const n2 = note(D, 'anjo-z5');
+    await tap(o, o.rec['#toast'].innerHTML, 'undo'); await until(() => /1200/.test(note(D, 'anjo-z5'))); await tick();
+    check(eq(ed, [true, 'Swadesi Cafe', '3:00', 2]) && /🤝ORD11221300\+180@Swadesi_Cafe$/u.test(n2) && eq([note(D, 'ashwin-p8'), note(D, 'anjo-z5')], n1), 'PIA-181 ✎ opens on the place and its drive; ↩ after a change gives the ride before it back (in #180 it did not)', { ed, n2, now: note(D, 'anjo-z5') });
+    // Mom & Dad: theirs in one tap; their page says when and where; someone else sees it on the Map without a ride at O'Hare
+    const g = await boot136({ ls: lsOf([D], { pialax_idea_me_v1: { [D]: 'momdad-k3' } }) }); act(g, 'open', { id: D }); act(g, 'rides', { id: D }); await act(g, 'ride', { id: D, v: 'aORD1122-ashwin-p8', code: 'momdad-k3' }); await tick(); g.api.closeSheet(); const pg = screen(g);
+    const btn = (/<button class="btn pri drv"[^>]*>[\s\S]*?<\/button>/.exec(pg) || [''])[0];
+    check(/🚗ashwin-p8\.aORD1122,anjo-z5\.aORD1122/u.test(note(D, 'momdad-k3')) && /aria-label="Meet 12:00 PM Sunday for Ashwin and Anjo, Swadesi Cafe"/.test(btn) && /11\/22 📍 Swadesi Cafe/u.test(bare(btn)) && !/ORD/.test(bare(btn)),
+      'PIA-181 Mom & Dad\'s page says noon at Swadesi Cafe, not O\'Hare', { btn, n: note(D, 'momdad-k3') });
+  }
+  {
     // PIA-169: the maker's own In did not land (offline right after Create): the trip is there, and its card asks them
     const t = await boot136({ ls: lsOf([]) }), p0 = nPosts(t); srv.failOn = '/idea/respond';
     const made = await t.api.createTrip({ emoji: '🎉', name: 'New Years', dest: { airport: 'MIA' }, dates: { departure: '2026-12-30', return: '2027-01-03' }, members: [{ name: 'Ashwin', face: '💪', airport: 'LAX', heads: 1 }, { name: 'Leo', face: '🦊', airport: 'JFK', heads: 1 }] }, { me: 0 });
@@ -6642,8 +6669,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 180,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #180 (PIA-180)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 181,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #181 (PIA-181)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══

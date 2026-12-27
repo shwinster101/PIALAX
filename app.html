@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="pialax-version" content="2.0.0">
-<meta name="pialax-build" content="180">
+<meta name="pialax-build" content="181">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
@@ -1114,12 +1114,12 @@ button.wkl { min-height: 44px; border-radius: var(--r-2); text-align: left; }
 .rk.sf { border: 1.5px solid var(--edge); background: none; }
 .rq { display: inline-flex; align-items: center; padding: 0 3px; border: 1.5px dashed var(--maybe); border-radius: var(--r-1); line-height: 1.2; }
 .slot.ride { border-style: dashed; border-color: var(--maybe); font-size: var(--fs-3); }
-.btn.pri .drvf { display: inline-flex; } .btn.pri .drvf .av { box-shadow: 0 0 0 1.5px var(--ink); }
+.btn.pri .drvf { display: inline-flex; align-items: center; gap: 0; flex: none; } .btn.pri .drvf .tn { margin-left: 3px; font-size: var(--fs-2); } .btn.pri .drvf .av { box-shadow: 0 0 0 1.5px var(--ink); }
 /* PIA-159: the drive primary; the card slot's two lines from the day before a drive. PIA-160: the primary in two lines, ⏰ and the
    time large ("⏰ 12:05 PM", never a date), the day of ⏰ and the code under it ("11/20 ORD"), the faces after them */
 .btn.pri.drv { gap: 12px; padding: 0 16px; }
 .btn.pri.drv .dg { font-size: 24px; line-height: 1; }
-.btn.pri.drv .dst { display: grid; justify-items: start; text-align: left; }
+.btn.pri.drv .dst { display: grid; justify-items: start; text-align: left; min-width: 0; } .btn.pri.drv .d2 { white-space: normal; } @media (max-width: 340px) { .btn.pri.drv { gap: 6px; padding: 0 8px; } }
 .btn.pri.drv .d1 { font: 700 var(--fs-4)/var(--lh-1) var(--font-num); }
 .btn.pri.drv .d2 { font-size: var(--fs-2); font-weight: 600; line-height: 1.2; color: color-mix(in srgb, var(--on-ink) 72%, var(--ink)); }
 .slot.wide.two { min-width: 72px; display: grid; grid-template-rows: auto auto; place-items: center; align-content: center; gap: 0; line-height: var(--lh-1); font-size: var(--fs-2); height: auto; min-height: 48px; padding: 4px 8px; }
@@ -1176,6 +1176,10 @@ button.wkl { min-height: 44px; border-radius: var(--r-2); text-align: left; }
 .facebtn.rcand[aria-pressed="true"] .av { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--in); }
 .facebtn.rcand[aria-pressed="false"] .av { opacity: .55; }
 .mday { margin: 0 auto; max-width: 320px; } .mday h3 { font-size: var(--fs-4); }
+/* PIA-181: a named meeting place: its line in P-rides, on the page's drive button, and P-meet's two fields */
+.spot { display: inline-flex; align-items: baseline; gap: 2px; min-width: 0; overflow-wrap: anywhere; } .btn .spot { display: inline; font-weight: 700; }
+.rhop.rplace { color: var(--ink); font-size: var(--fs-3); } .rhop.rplace, .rhop.rfrom { padding-left: 0; gap: var(--sp-1); }
+.mplace { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); } .mplace .fld { flex: 1 1 9em; } .mplace .fld.tiny { flex: 0 1 auto; width: calc(7.6 * var(--fs-3)); } .mplace .fld.tiny input { font-family: var(--font-num); }
 .pills.mpl { padding: 0; justify-content: center; } .mwho, .mtime { justify-content: center; } .mtime { border: 0; }
 .pline { flex-wrap: wrap; } .pline .hdays { font-size: var(--fs-2); }
 .rgr { min-width: 44px; min-height: 44px; font-size: 20px; padding: 0 4px; background: var(--surface); }
@@ -1628,7 +1632,9 @@ function legAp(x, k) { return !x ? '' : k === 'a' || k === 'arr' || k === 0 ? x.
    code), and only an airport outside the destination's hub pair is ever written (legChoices); one counts only under the honor rule
    (apHonored). PIA-172: then 🧭 (no value) in the answer of whoever organizes the trip, so a guest's phone can name them; the least of
    the markers, it gives way when the note is full. PIA-180: MEET = <IATA><MMDD><HHMM>, a later ride home in the traveler's own answer:
-   the family picks them up there, then, not where and when they land (meetOf says when it counts). The next new kind goes after 🤝. Read in any order (a new kind once): the first token that is none of them,
+   the family picks them up there, then, not where and when they land (meetOf says when it counts). PIA-181: it may end in
+   +<minutes>@<place>: they meet at that place (its spaces written _), that long a drive from home, both as someone typed them; the
+   airport stays, as what a driver's claim names. The next new kind goes after 🤝. Read in any order (a new kind once): the first token that is none of them,
    malformed, or a new kind seen again begins the text. So an older build, which knows fewer kinds, reads the rest as text and writes
    it back byte for byte. */
 var CLAIM_RE = /^([A-Za-z0-9_-]{1,32})\.([ad])([A-Z]{3})(\d\d)(\d\d)$/;
@@ -1639,9 +1645,33 @@ function claimOf(s) { var m = CLAIM_RE.exec(String(s || '')); return m && isIso(
 function claimTok(c) { var d = c ? mdKey(c.day) : ''; return c && MEMBER_CODE_RE.test(String(c.code)) && (c.kind === 'a' || c.kind === 'd') && isIata(c.ap) && d ? c.code + '.' + c.kind + c.ap + d : ''; }
 function legsOf(v) { return v === 'a' || v === 'd' || v === 'ad' ? v : v === 'da' ? 'ad' : ''; }
 function dishesOf(v) { var out = []; (Array.isArray(v) ? v : []).forEach(function (g) { if (DISH_PALETTE.indexOf(g) >= 0 && out.indexOf(g) < 0 && out.length < 3) out.push(g); }); return out; }
-/* PIA-180: a later ride home as its marker holds it: {ap, day 'MMDD', t 'HH:MM'}, or null; meetTok writes it ('' for anything else) */
-function meetRead(v) { var m = /^([A-Z]{3})(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(String(v || '')), t = m ? m[4] + ':' + m[5] : ''; return m && isIso('2000-' + m[2] + '-' + m[3]) && HHMM_RE.test(t) ? { ap: m[1], day: m[2] + m[3], t: t } : null; }
-function meetTok(o) { var d = o ? mdKey(o.day) : ''; return d && isIata(o.ap) && HHMM_RE.test(String(o.t || '')) ? o.ap + d + o.t.replace(':', '') : ''; }
+/* PIA-180: a later ride home as its marker holds it: {ap, day 'MMDD', t 'HH:MM'}, or null; meetTok writes it ('' for anything else).
+   PIA-181: at a named place, {place, mins} too: the place (placeOf), and the minutes from there home, typed, never guessed */
+function meetRead(v) {
+  var m = /^([A-Z]{3})(\d\d)(\d\d)(\d\d)(\d\d)(?:\+(\d{1,3})@(\S+))?$/.exec(String(v || '')), t = m ? m[4] + ':' + m[5] : '';
+  if (!m || !isIso('2000-' + m[2] + '-' + m[3]) || !HHMM_RE.test(t)) return null;
+  var o = { ap: m[1], day: m[2] + m[3], t: t }; if (!m[7]) return o;
+  o.place = placeOf(m[7]); o.mins = +m[6];
+  return meetTok(o) === String(v) ? o : null;
+}
+function meetTok(o) {
+  var d = o ? mdKey(o.day) : '', p = o && o.place ? placeOf(o.place) : '';
+  if (!d || !isIata(o.ap) || !HHMM_RE.test(String(o.t || '')) || (o.place && (!p || !minsOk(o.mins)))) return '';
+  return o.ap + d + o.t.replace(':', '') + (p ? '+' + o.mins + '@' + p.replace(/ /g, '_') : '');
+}
+/* PIA-181: a place as someone types it: one line, at most PLACE_MAX characters, with a letter or a digit in it; '' for anything else.
+   minsOk: a drive home in minutes. driveRead: one as typed, "3", "3:00", "300", "3h" or "45" (minutes past 12) → minutes, or null */
+var PLACE_MAX = 28;
+function placeOf(v) {
+  var t = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/[\s_]+/g, ' ').trim();
+  t = Array.from(t).slice(0, PLACE_MAX).join('').trim();
+  return /[\p{L}\p{N}]/u.test(t) ? t : '';
+}
+function minsOk(n) { return typeof n === 'number' && n % 1 === 0 && n >= 5 && n <= 960; }
+function driveRead(v) {
+  var t = String(v == null ? '' : v).replace(/[\sh]/gi, ''), m = /^(\d{1,2}):?([0-5]\d)$/.exec(t), n = /^\d{1,2}$/.test(t) ? (+t <= 12 ? +t * 60 : +t) : m ? +m[1] * 60 + +m[2] : null;
+  return minsOk(n) ? n : null;
+}
 /* the marker that begins s: {k (called arr dep claims bus rent pet dish arrAp depAp lead meet), v, n (its length with the space after it)}, or null */
 function noteMark(s) {
   var sp = s.indexOf(' '), tok = sp < 0 ? s : s.slice(0, sp), n = sp < 0 ? s.length : sp + 1, cps = Array.from(tok), g = cps[0] || '', rest = cps.slice(1).join('');
@@ -2027,7 +2057,9 @@ function personDatesIn(doc, norm) {
 function meetOf(v, dest, d1, d2, arr) {
   if (!v || !dest || legChoices(dest).indexOf(v.ap) < 0) return null;
   var y = +d1.slice(0, 4), day = [y, y + 1].map(function (n) { return n + '-' + v.day.slice(0, 2) + '-' + v.day.slice(2); }).filter(function (d) { return isIso(d) && d >= d1; })[0];
-  return !day || day > d2 || (day === d1 && arr && v.t <= arr) ? null : { ap: v.ap, day: day, t: v.t };
+  if (!day || day > d2 || (day === d1 && arr && v.t <= arr)) return null;
+  var o = { ap: v.ap, day: day, t: v.t }; if (v.place) { o.place = v.place; o.mins = v.mins; }   // (PIA-181)
+  return o;
 }
 
 /* ---- the model ----
@@ -2124,7 +2156,7 @@ function tripModel(doc, ctx) {
       // and each airport by themselves (🚌 the coach, 🚙 a rental car; else the family drives), the rides they drive (claims, in
       // their own note), their pet's legs (🐈; PIA-158) and what they bring (🧺; PIA-158)
       ground: { a: note.bus.indexOf('a') >= 0 ? 'bus' : note.rent.indexOf('a') >= 0 ? 'rent' : '', d: note.bus.indexOf('d') >= 0 ? 'bus' : note.rent.indexOf('d') >= 0 ? 'rent' : '' },
-      // PIA-180: their later ride home {ap, day, t}, null: the family meets them where and when they land
+      // PIA-180: their later ride home {ap, day, t} (PIA-181: and {place, mins}), null: the family meets them where and when they land
       meet: meet,
       claims: note.claims, pet: note.pet, dish: note.dish, marks: noteMarks(note), lead: note.lead,
       // PIA-158: the family preset's key ('' for anyone else): whose pet this member has (PETS, petOf)
@@ -2458,7 +2490,7 @@ function pickups(model, fares, now, showPredicted, meets) {
     // (PIA-157 self: the traveler's own 🚌 / 🚙 for that leg, which no ⏱ run takes; PIA-180: nor a landing whose ride home is later, 'meet')
     if (lanes[m.arrAp]) lanes[m.arrAp].push({ kind: 'arr', date: m.d1, time: arrT, pred: !(m.booked && m.arrTime) && !!arrT, faces: [m.face], codes: [m.code], maybe: m.status === 'maybe', booked: m.booked, self: m.ground.a || (home && m.meet ? 'meet' : '') });
     // PIA-180: their later ride is a pickup of its own, for rides alone (meets): the Map's lanes keep saying where they land
-    if (meets && home && m.meet && lanes[m.meet.ap]) lanes[m.meet.ap].push({ kind: 'arr', date: m.meet.day, time: m.meet.t, pred: false, faces: [m.face], codes: [m.code], maybe: m.status === 'maybe', booked: true, self: '', meet: true });
+    if (meets && home && m.meet && lanes[m.meet.ap]) lanes[m.meet.ap].push({ kind: 'arr', date: m.meet.day, time: m.meet.t, pred: false, faces: [m.face], codes: [m.code], maybe: m.status === 'maybe', booked: true, self: '', meet: true, place: m.meet.place || '', mins: m.meet.mins || 0 });
     if (lanes[m.depAp]) lanes[m.depAp].push({ kind: 'dep', date: m.d2, time: depT, pred: false, faces: [m.face], codes: [m.code], maybe: m.status === 'maybe', booked: m.booked, self: m.ground.d });
   });
   Object.keys(lanes).forEach(function (a) {
@@ -2474,9 +2506,13 @@ function pickups(model, fares, now, showPredicted, meets) {
     // arrivals no longer splits their run). run: every timed leg's run, a single one too; group: a run of two or more (the ⏱ bracket)
     var gid = 0, rid = 0;
     ['arr', 'dep'].forEach(function (k) {
-      runChain(merged.filter(function (c) { return c.kind === k && !!c.time && !c.self; })).forEach(function (run) {
-        var g = run.length > 1 ? ++gid : 0; rid++;
-        run.forEach(function (c) { c.run = rid; if (g) c.group = g; });
+      // (PIA-181: a ride from a named place is no part of a run at the airport it is kept under, nor of one from another place)
+      var timed = merged.filter(function (c) { return c.kind === k && !!c.time && !c.self; }), pk = function (c) { return String(c.place || '').toLowerCase(); };
+      uniq(timed.map(pk)).forEach(function (p) {
+        runChain(timed.filter(function (c) { return pk(c) === p; })).forEach(function (run) {
+          var g = run.length > 1 ? ++gid : 0; rid++;
+          run.forEach(function (c) { c.run = rid; if (g) c.group = g; });
+        });
       });
     });
     lanes[a] = merged;
@@ -2539,6 +2575,9 @@ function keeperOn(x, day) { return x.host ? !hostAway(x, day) : !x.bad && !!x.d1
    • PIA-180: a leg with meet: true is a later ride home (🤝: that airport, day and time, not their landing's); a run with oneway: true
      starts where it meets them, its leave the time they meet: whoever drives it gets back that very day (its drivers, else everyone
      whose home it is there that day), so nobody is at home to leave from. Never said of a landing a host drives to.
+   • PIA-181: a run with place meets them at that named place, not at ap (kept for the claims): drive is the time typed for it, it joins
+     no other run, and its one stop has place too. from [{code, ap, t}]: where whoever drives a one-way run lands first, when it is
+     not where they meet.
    • notime [{code, kind, ap, day, ride}]: booked legs with no time yet (🛬? / 🛫?); self [{code, kind, ap, day, mode, time}]: 🚌 / 🚙;
      waiting: the travelers not booked yet; open: the open runs still ahead (a past run never counts).
    A claim covers the leg whose traveler, kind, airport and day it names; the same traveler and kind elsewhere is "moved". A claim on a
@@ -2578,7 +2617,8 @@ function rides(model, today) {
           if (!byCode[code] || kept(code) || c.self === 'meet') return;
           if (c.self) { self.push({ code: code, kind: k, ap: ap, day: c.date, mode: c.self, time: c.time || '' }); return; }
           if (!c.time) { notime.push({ code: code, kind: k, ap: ap, day: c.date, ride: legRide(code, k, ap, c.date, candOf(c.date, [code])) }); return; }
-          if (!at[c.run]) gk[k].push(at[c.run] = { ap: ap, day: c.date, legs: [] });
+          if (!at[c.run]) gk[k].push(at[c.run] = { ap: ap, day: c.date, legs: [], place: c.place || '', mins: 0 });
+          at[c.run].mins = Math.max(at[c.run].mins, c.mins || 0);   // (PIA-181: two drives typed for one place: the longer)
           at[c.run].legs.push(c.meet ? { code: code, time: c.time, meet: true } : { code: code, time: c.time });
         });
       });
@@ -2591,7 +2631,8 @@ function rides(model, today) {
     // from max(its last landing, its arrival there) and at a drop-off stop on arriving; the next group joins a pickup when its
     // first landing is within RUN_GAP of the car's arrival there, and a drop-off when the car is there by its deadline (its first
     // flight − RIDE_LEAD) with at most RUN_GAP to spare
-    var gs = gk[k].map(function (g) { var ts = g.legs.map(function (l) { return hm(l.time); }); return { ap: g.ap, day: g.day, legs: g.legs, first: Math.min.apply(null, ts), last: Math.max.apply(null, ts) }; });
+    var gs = gk[k].map(function (g) { var ts = g.legs.map(function (l) { return hm(l.time); }); return { ap: g.ap, day: g.day, legs: g.legs, place: g.place, mins: g.mins, first: Math.min.apply(null, ts), last: Math.max.apply(null, ts) }; });
+    var far = function (g) { return g.place ? g.mins : homeDrive(home, g.ap); };   // (PIA-181: from home, a named place is as far as they said)
     gs.sort(function (x, y) { return x.day < y.day ? -1 : x.day > y.day ? 1 : x.first - y.first; });
     var chains = [], cur = null, held = [];
     var carAt = function (ch) {   // the car's exact minutes at each stop of a chain
@@ -2605,7 +2646,7 @@ function rides(model, today) {
     };
     gs.forEach(function (g) {
       var p = cur && cur[cur.length - 1], why = '';
-      if (p && p.day === g.day && cur[0].ap !== home && g.ap !== home && cur.every(function (s) { return s.ap !== g.ap; })) {
+      if (p && !p.place && !g.place && p.day === g.day && cur[0].ap !== home && g.ap !== home && cur.every(function (s) { return s.ap !== g.ap; })) {
         var d = driveMin(p.ap, g.ap), car = carAt(cur);
         if (d == null) why = 'nodrive';
         else {
@@ -2628,7 +2669,7 @@ function rides(model, today) {
       var oneway = k === 'a' && ds.length > 0 && ds.every(function (c) { return backThen(c, day, met); });
       var ts = legs.map(function (l) { return hm(l.time); }), lo = Math.min.apply(null, ts), hi = Math.max.apply(null, ts);
       var first = legs.filter(function (l) { return hm(l.time) === lo; })[0].time, last = legs.filter(function (l) { return hm(l.time) === hi; })[0].time;
-      var hd0 = homeDrive(home, ch[0].ap), hdN = homeDrive(home, ch[ch.length - 1].ap), stops = [], leave = null, back = null, exact = null;
+      var hd0 = far(ch[0]), hdN = far(ch[ch.length - 1]), stops = [], leave = null, back = null, exact = null;
       if (hd0 != null && hdN != null) {
         // exact (unrounded) times decide; then the leave is rounded down to 5 minutes, the stops are walked forward from it, and home
         // is rounded up to 5 minutes (for every single-airport run exact = PIA-157's leave and back)
@@ -2649,6 +2690,10 @@ function rides(model, today) {
         aps: ch.map(function (g) { return g.ap; }), first: first, last: last, spread: hi - lo, drive: hd0, leave: leave, back: back, exact: exact,
         state: legs.some(function (l) { return l.ride.state !== 'covered'; }) ? 'open' : 'covered', candidates: cands, upcoming: isIso(today) && day >= today };
       if (oneway && leave) run.oneway = true;
+      if (ch[0].place) { run.place = ch[0].place; run.stops[0].place = ch[0].place; }
+      // PIA-181: whoever drives lands somewhere else first (Mom & Dad at O'Hare, then to the cafe): where, and when
+      var from = run.oneway ? ds.map(function (c) { return byCode[c].x; }).filter(function (x) { return !x.host && x.arrTime && (run.place || x.arrAp !== run.ap); }).map(function (x) { return { code: x.code, ap: x.arrAp, t: x.arrTime }; }) : [];
+      if (from.length) run.from = from;
       runs.push(run);
       return run;
     });
@@ -2694,7 +2739,7 @@ function fewestDrives(model, fares, now) {
     var swap = function (x) { return as[x.code] || x; };
     var R = rides(Object.assign({}, model, { members: model.members.map(swap), travelers: model.travelers.map(swap) }), ''), road = 0;
     var runs = R.runs.filter(function (r) { return r.kind === 'a'; }).map(function (r) {
-      var mins = (r.oneway ? 0 : homeDrive(home, r.aps[0])) + homeDrive(home, r.aps[r.aps.length - 1]);
+      var mins = (r.oneway ? 0 : r.drive) + (r.place ? r.drive : homeDrive(home, r.aps[r.aps.length - 1]));
       for (var i = 1; i < r.aps.length; i++) mins += driveMin(r.aps[i - 1], r.aps[i]);
       road += mins;
       return { day: r.day, road: mins, legs: r.legs.map(function (l) { return { code: l.code, time: l.time, ap: l.ap, booked: !as[l.code], more: more[l.code] || 0 }; }) };
@@ -2850,7 +2895,8 @@ function meetPatch(doc, code, meet, by, today) {
   var x = model.members.filter(function (m) { return m.code === code; })[0] || null, home = rideHome(model);
   if (!home || !x || !x.traveler || !x.booked || !x.d1 || x.bad || model.past || (by !== 'self' && model.legacy) || keepsHome(x, home)) return null;
   var v = meet ? meetRead(meetTok(meet)) : null, at = v ? meetOf(v, model.dest, x.d1, x.d2, x.arrTime) : null;
-  if (meet && (!at || at.day !== meet.day || at.day < today)) return null;
+  // (PIA-181: ↩ after a change or a 🗑 gives back the ride as its marker holds it, its day 'MMDD': that day of this stay)
+  if (meet && (!at || (isIso(meet.day) && at.day !== meet.day) || at.day < today)) return null;
   if (meetTok(v) === meetTok(x.marks.meet) && !(v && x.ground.a)) return null;
   var off = function (s) { return v ? legsOf(s.replace('a', '')) : s; };
   return { meet: v, bus: off(x.marks.bus), rent: off(x.marks.rent) };
@@ -2935,17 +2981,21 @@ function rideWhen(kind, legs) {
 /* PIA-159: a run's stops in order ({ap, codes, at}), each with its legs */
 function rideStops(r) {
   var st = r.stops && r.stops.length ? r.stops : [{ ap: r.ap, codes: r.legs.map(function (l) { return l.code; }), at: null }];
-  return st.map(function (s) { return { ap: s.ap, at: s.at, legs: r.legs.filter(function (l) { return (l.ap || r.ap) === s.ap; }) }; });
+  return st.map(function (s) { return { ap: s.ap, place: s.place || '', at: s.at, legs: r.legs.filter(function (l) { return (l.ap || r.ap) === s.ap; }) }; });
 }
+/* PIA-181: where a stop is, in words: the named place, else its airport; and where a run's drivers land before it (''), "O'Hare (ORD),
+   landing 10:15 AM" */
+function stopWhere(s) { return s.place || rideWhere(s.ap); }
+function rideFrom(r) { return uniq((r.from || []).map(function (f) { return rideWhere(f.ap) + ', landing ' + h12(f.t); })).join(' and '); }
 /* one run: "Fri 11/20: pick up Ashwin at O'Hare (ORD), lands 2:35 PM (leave home 12:05 PM, home about 5:05 PM)."; PIA-159: its stops
    joined by ", then ", the day first on a time on another day ("leave home Fri 10:45 PM", "home about Sat 1:15 AM") */
 function rideLine(model, r) {
-  var stops = rideStops(r).map(function (s) { return rideWhoLegs(model, s.legs, r.kind) + ' at ' + rideWhere(s.ap) + ', ' + rideWhen(r.kind, s.legs); });
+  var stops = rideStops(r).map(function (s) { return rideWhoLegs(model, s.legs, r.kind) + ' at ' + stopWhere(s) + ', ' + rideWhen(r.kind, s.legs); });
   return DOW3[dowOf(r.day)] + ' ' + md(r.day) + ': ' + (r.kind === 'a' ? 'pick up ' : 'drop off ') + stops.join(', then ') +
-    (r.leave ? ' (' + (r.oneway ? '' : 'leave home ' + clock(r.leave, r.day)) + (r.back ? (r.oneway ? '' : ', ') + 'home about ' + clock(r.back, r.day) : '') + ')' : '') + '.';
+    (r.leave ? ' (' + (r.oneway ? (r.from ? 'from ' + rideFrom(r) : '') : 'leave home ' + clock(r.leave, r.day)) + (r.back ? (r.oneway && !r.from ? '' : ', ') + 'home about ' + clock(r.back, r.day) : '') + ')' : '') + '.';
 }
-/* how: 'ask' (can you drive?), 'remind' (the driver's runs), 'tell' (a time changed). A pure string: names, days, airports and
-   12-hour times only; never a key, a token or a price (the link goes beside it, guestLink's) */
+/* how: 'ask' (can you drive?), 'remind' (the driver's runs), 'tell' (a time changed). A pure string: names, days, airports (PIA-181: or
+   the place they meet) and 12-hour times only; never a key, a token or a price (the link goes beside it, guestLink's) */
 function rideText(model, runs, how) {
   var head = how === 'remind' ? '🚗 Reminder:' : how === 'tell' ? '🚗 Ride update:' : '🚗 Can you drive?';
   return [head].concat((runs || []).map(function (r) { return rideLine(model, r); })).join(' ');
@@ -2988,15 +3038,15 @@ function rideEvents(model, driverCode, ctx) {
     var st = rideStops(r), verb = '🚗 ' + (r.kind === 'a' ? 'Pick up ' : 'Drop off ');
     // one stop: "🚗 Pick up Ashwin + Nebby 🐈 – O'Hare (ORD), lands 2:35 PM"; two: "🚗 Drop off Ashwin + Nebby 🐈 (ORD 3:47 PM), then Anjo (MDW 5:10 PM)"
     var title = st.length > 1 ? verb + st.map(function (s) { return rideWhoLegs(model, s.legs, r.kind) + ' (' + s.ap + ' ' + s.legs.map(function (l) { return h12(l.time); }).join(', ') + ')'; }).join(', then ')
-      : verb + rideWho(model, r) + ' – ' + rideWhere(r.ap) + ', ' + rideWhen(r.kind, r.legs);
-    var lines = ['UID:' + id + '-' + driverCode + '-' + (r.uid || r.key) + '@pialax', 'DTSTAMP:' + stamp, 'DTSTART:' + at(r.leave), 'DTEND:' + at(r.back), 'SUMMARY:' + icsEsc(title), 'LOCATION:' + icsEsc(rideFull(r.ap))];
+      : verb + rideWho(model, r) + ' – ' + stopWhere(r) + ', ' + rideWhen(r.kind, r.legs);
+    var lines = ['UID:' + id + '-' + driverCode + '-' + (r.uid || r.key) + '@pialax', 'DTSTAMP:' + stamp, 'DTSTART:' + at(r.leave), 'DTEND:' + at(r.back), 'SUMMARY:' + icsEsc(title), 'LOCATION:' + icsEsc(r.place || rideFull(r.ap))];
     lines.push('DESCRIPTION:' + icsEsc(rideLine(model, r) + (link ? '\n' + link : '')));
     lines.push('STATUS:CONFIRMED');
     ['-P1D', '-PT30M'].forEach(function (t) { lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(title), 'TRIGGER:' + t, 'END:VALARM'); });
     return lines;
   });
   var petAt = function (r, l) { var p = petLeg(model.members.filter(function (m) { return m.code === l.code; })[0], r.kind); return p ? '+' + p.g : ''; };
-  var sig = mine.map(function (r) { return [r.key, r.day, r.leave.day, r.leave.t].concat(r.legs.map(function (l) { return l.code + '@' + l.time + petAt(r, l) + (l.ap && l.ap !== r.ap ? '@' + l.ap : ''); })).join('|') + (r.oneway ? '|1' : ''); }).join(';');
+  var sig = mine.map(function (r) { return [r.key, r.day, r.leave.day, r.leave.t].concat(r.legs.map(function (l) { return l.code + '@' + l.time + petAt(r, l) + (l.ap && l.ap !== r.ap ? '@' + l.ap : ''); })).join('|') + (r.oneway ? '|1' : '') + (r.place ? '|' + encodeURIComponent(r.place) + r.drive : ''); }).join(';');
   return { sig: sig, n: mine.length, ics: { kind: 'ics', filename: 'rides-' + (fileSlug(model.name) || fileSlug(model.dest) || 'trip') + '.ics', mime: 'text/calendar;charset=utf-8', text: icsCalendar(evs) } };
 }
 /* fix pass: a kept rideEvents signature less its runs now behind us (a run's day is its second field), so a run that passes is no
@@ -3450,7 +3500,7 @@ function noteRoom(called, arr, dep, mk) { var p = buildRespNote(called, arr, dep
    airport that fails it builds nothing; a carried one that fails it is dropped (a stale or hand-typed one never survives a write).
    An airport never answers for a host (their promotion counts only HOST_MARKS).
    PIA-172: lead (true: 🧭, this member organizes the trip) goes with an answer and never refuses one.
-   PIA-180: meet ({ap, day, t}, null none), a later ride home; and a host's first own days are an answer too (they are home then). */
+   PIA-180: meet ({ap, day, t}, PIA-181: and {place, mins}, null none), a later ride home; and a host's first own days are an answer too (they are home then). */
 var MARK_KEYS = ['claims', 'bus', 'rent', 'pet', 'dish', 'arrAp', 'depAp', 'meet'];
 var HOST_MARKS = ['claims', 'bus', 'rent', 'pet', 'dish'];
 function respondRequest(doc, code, patch, opts) {
@@ -5112,7 +5162,7 @@ function endPrices(model, code, end, fares, now, today) {
 /* PIA-152: the build this file is, as one number: the newest ticket (scripts/messages/PIA-<n>.msg). ⚙ shows it as #<n> (free
    under the word rule), so a phone's build can be checked against main's; <meta name="pialax-build"> says the same. Every
    ticket bumps it: test-app fails while it is not the newest ticket's number, or the meta disagrees. */
-var BUILD = 180;
+var BUILD = 181;
 var APP_LIST_MAX = 50;                        // ids one list or devices link may import
 var POLL_MS = 60000;                          // background GET /idea while the page is visible
 var FOCUS_GAP_MS = 5000;                      // a focus refresh at most this often
@@ -6249,6 +6299,7 @@ var LEGEND = {
   // PIA-153: the trip page's two ranges (👪 the group's plan, my face my days, ⚠ where they differ)
   plan: ['👪', 'Group plan'], mine: ['<span class="av s28" style="--pc:var(--p0)"><span class="f">🙂</span></span>', 'My days'], notplan: ['⚠', 'Not the plan'],
   // PIA-157: rides (🚗 keeps its one meaning, Drive; the share symbol is named Ask / Remind by its control, as Remind is)
+  spot: ['📍', 'Where you meet'], drivehome: ['🚗🏠', 'Drive home'],   // (PIA-181)
   noride: ['<span class="rq">🚗?</span>', 'No driver yet'], lvhome: ['⏰', 'Leave home'], bus: ['🚌', 'Bus'], rental: ['🚙', 'Rental car'], ridemoved: ['⚠', 'Ride changed'], meet: ['🤝', 'Later ride home'], meetoff: ['🗑', 'Meet where they land'], aday: ['◀ ▶', 'Another day'],
   ask: [SHARE, 'Ask'], notimed: ['🛫?', 'No leaving time'], ridenew: ['<span class="ndot"></span>', 'Rides changed'],
   // PIA-158: the pets (🐈 flies with its owner, 🐕 at home with a host), › to the pet's plan, P-pet's ticks (👜 the carrier: 🧳 is
@@ -7163,8 +7214,13 @@ function rideShut(m) { return m.closed ? (m.decision === 'dropped' ? 'Removed' :
    "Leaves O'Hare (ORD) Mon 11/30 at 3:47 PM, Ashwin, then Midway (MDW) at 5:10 PM, Anjo, no driver yet") */
 function runSaid(m, r) {
   var st = r.legs.some(function (l) { return l.ride.state === 'moved'; }) ? 'ride changed' : r.state === 'open' ? 'no driver yet' : namesOf(m, runDrivers(r)) + ' driving';
-  var stops = rideStops(r).map(function (s, i) { return rideWhere(s.ap) + (i ? '' : ' ' + DOW3[dowOf(r.day)] + ' ' + md(r.day)) + ' at ' + s.legs.map(function (l) { return h12(l.time); }).join(', ') + ', ' + namesOf(m, s.legs.map(function (l) { return l.code; })); });
-  return (r.legs.some(function (l) { return l.meet; }) ? 'Rides home from ' : r.kind === 'a' ? 'Lands ' : 'Leaves ') + stops.join(', then ') + ', ' + st;
+  var stops = rideStops(r).map(function (s, i) { return stopWhere(s) + (i ? '' : ' ' + DOW3[dowOf(r.day)] + ' ' + md(r.day)) + ' at ' + s.legs.map(function (l) { return h12(l.time); }).filter(function (t, j, a) { return !s.legs[j].meet || a.indexOf(t) === j; }).join(', ') + ', ' + namesOf(m, s.legs.map(function (l) { return l.code; })); });
+  return (r.legs.some(function (l) { return l.meet; }) ? 'Rides home from ' : r.kind === 'a' ? 'Lands ' : 'Leaves ') + stops.join(', then ') + ', ' + st + (r.from ? ', from ' + rideFrom(r) : '');
+}
+/* PIA-181: a named meeting place, "📍 Swadesi Cafe"; n: its first n words, for a button (all of it is in the button's name) */
+function spotHTML(place, n) {
+  var w = place.split(' '), t = n && w.length > n ? w.slice(0, n).join(' ') + '…' : place;
+  return '<span class="spot"><span data-k="spot" aria-hidden="true">📍</span><span>' + esc(t) + '</span></span>';
 }
 /* PIA-180: a run's glyph: 🛬 lands, 🛫 leaves, 🤝 a later ride home (everyone on it is met, nobody lands then) */
 function runGlyph(r) {
@@ -7413,14 +7469,15 @@ function primaryHTML(m, k) {
     var myAp = (st.filter(function (s) { return mineOf(s.legs).length; })[0] || { ap: dr.ap }).ap;
     var lv0 = dr.oneway ? 'Meet ' : 'Leave home ', daria = dr.leave ? lv0 + h12(dr.leave.t) + ' ' + dday : 'Drive ' + dday + ' ' + md(dr.day);
     if (st.length > 1) daria += ': ' + st.filter(function (s) { return mineOf(s.legs).length; }).map(function (s) { return rideWhere(s.ap) + ' for ' + namesOf(m, mineOf(s.legs)); }).join(', then ');
-    else daria += ' for ' + namesOf(m, dcodes) + ', ' + rideWhere(dr.ap) + (dr.leave && dr.leave.day !== dr.day ? ', ' + (dr.legs[0].meet ? 'meet ' : dr.kind === 'a' ? 'lands ' : 'flight ') + h12(dr.first) + ' ' + DOW_FULL[dowOf(dr.day)] : '');
+    else daria += ' for ' + namesOf(m, dcodes) + ', ' + stopWhere(dr) + (dr.leave && dr.leave.day !== dr.day ? ', ' + (dr.legs[0].meet ? 'meet ' : dr.kind === 'a' ? 'lands ' : 'flight ') + h12(dr.first) + ' ' + DOW_FULL[dowOf(dr.day)] : '');
     // (PIA-160: two lines, "⏰ 12:05 PM" over "11/20 ORD": the leave time the largest thing on the button, never with a date; the date
     // under it the day of ⏰; with no ⏰ yet the date on top. The spoken name and its words are #159's)
     var d1 = dr.leave ? leaveGlyph(dr) + ' ' + clockHTML(dr.leave.t) : '<span class="tn">' + md(ld) + '</span>';
-    var d2 = (dr.leave ? '<span class="tn">' + md(ld) + '</span> ' : '') + apHTML(myAp);
+    var d2 = (dr.leave ? '<span class="tn">' + md(ld) + '</span> ' : '') + (dr.place ? spotHTML(dr.place, 2) : apHTML(myAp));   // (PIA-181: the place's first two words)
     return wrap('<button class="btn pri drv" data-act="rides" data-id="' + m.id + '" data-v="' + esc(dr.key) + '" aria-label="' + esc(daria) + '" data-lbl="' + esc(dr.leave ? lv0 + h12(dr.leave.t) : 'Drive') + '"><span class="dg" data-k="drive" aria-hidden="true">🚗</span>' +
       '<span class="dst" aria-hidden="true"><span class="d1">' + d1 + '</span><span class="d2">' + d2 + '</span></span>' +
-      '<span class="drvf" aria-hidden="true">' + dcodes.map(function (c) { var x = memberIn(m, c); return x ? avatar(x, 28, { plain: true }) : ''; }).join('') + '</span></button>');
+      '<span class="drvf" aria-hidden="true">' + dcodes.slice(0, dcodes.length > PATH_FACES ? PATH_FACES - 1 : PATH_FACES).map(function (c) { var x = memberIn(m, c); return x ? avatar(x, 28, { plain: true }) : ''; }).join('') +
+      (dcodes.length > PATH_FACES ? '<span class="tn">+' + (dcodes.length - PATH_FACES + 1) + '</span>' : '') + '</span></button>');   // (PIA-181: seven faces in a row stretched the page past the screen)
   }
   // track: my travel days, Flighty in a new tab
   return h.flighty ? wrap('<a class="btn pri" ' + handoffAttrs(h.flighty) + ' aria-label="Track flight in Flighty" data-lbl="Track flight"><span data-k="flighty" aria-hidden="true">✈</span> <span data-lbl3>Track</span> <span aria-hidden="true">↗</span></a>') : '';
@@ -7713,7 +7770,7 @@ function candidateOf(id, ap) {
 function rideBadge(m, R, c) {
   if (!R || !c.booked || c.pred || c.codes.length !== 1 || !(c.time || c.self)) return null;
   var lg = rideLeg(R, c.codes[0], c.kind === 'arr' ? 'a' : 'd'); if (!lg || (!lg.run && !lg.mode)) return null;
-  if (c.self === 'meet') { var mx = memberIn(m, c.codes[0]); return { html: '<span class="rbd" data-k="meet">🤝</span>', said: 'rides home later' + (mx && mx.meet ? ', ' + md(mx.meet.day) : '') }; }   // (PIA-180)
+  if (c.self === 'meet') { var mx = memberIn(m, c.codes[0]); return { html: '<span class="rbd" data-k="meet">🤝</span>', said: 'rides home later' + (mx && mx.meet ? ', ' + md(mx.meet.day) + (mx.meet.place ? ', from ' + mx.meet.place : '') : '') }; }   // (PIA-180)
   if (lg.mode) return { html: '<span class="rbd" data-k="' + (lg.mode === 'bus' ? 'bus' : 'rental') + '">' + (lg.mode === 'bus' ? '🚌' : '🚙') + '</span>', said: lg.mode === 'bus' ? 'bus' : 'rental car' };
   if (lg.ride.state === 'covered') return { html: '<span class="rbd" aria-hidden="true" data-pic>' + rideFaces(m, lg.ride.by, 1) + '</span>', said: namesOf(m, lg.ride.by) + ' driving' };
   if (lg.ride.state === 'moved') return { html: '<span class="rbd" data-k="ridemoved">⚠</span>', said: 'ride changed' };
@@ -9458,7 +9515,7 @@ function rideGlyph(m, R, x, end) {
   else if (lg.ride.state === 'moved') { g = '<span data-k="ridemoved">⚠</span>'; said = 'Ride changed'; }
   else { g = '<span class="rq" data-k="noride">🚗?</span>'; said = 'No driver yet'; }
   // (PIA-180: a later ride home: 🤝, dashed with ? until someone drives it)
-  if (lg.run && !end && x.meet) { said = 'home later, ' + md(x.meet.day) + ', ' + said; g = lg.ride.state === 'covered' ? '<span data-k="meet">🤝</span>' : '<span class="rq" data-k="meet">🤝?</span>'; }
+  if (lg.run && !end && x.meet) { said = 'home later, ' + md(x.meet.day) + (x.meet.place ? ' from ' + x.meet.place : '') + ', ' + said; g = lg.ride.state === 'covered' ? '<span data-k="meet">🤝</span>' : '<span class="rq" data-k="meet">🤝?</span>'; }
   // (fix pass: named by its leg and day, so the 🛬 and 🛫 rows' buttons differ: "Landing 11/20 ride: no driver yet")
   return '<button class="rgl" data-act="rides" data-id="' + m.id + '"' + (lg.run ? ' data-v="' + esc(lg.run.key) + '"' : '') + ' aria-label="' + esc((end ? 'Leaving ' : 'Landing ') + md(end ? x.d2 : x.d1) + ' ride: ' + said) + '" data-lbl="' + esc(said) + '">' + g + '</button>';
 }
@@ -10090,8 +10147,8 @@ function runHTML(m, R, r, L, o) {
   var ap0 = R.apart.filter(function (p) { return p.b === key; })[0], pw = function (ap) { return hasOwn(AIRPORT_NAME, ap) ? AIRPORT_NAME[ap] : ap; };
   // (PIA-180: a one-way run has nobody at home to leave from: it starts as they meet)
   var met = r.legs.some(function (l) { return l.meet; });
-  var arith = !r.leave ? '' : r.oneway ? 'Meet ' + clock(r.leave, r.day) + ' at ' + stops.map(function (s) { return pw(s.ap); }).join(', then ') + ', ' + hmin(r.drive) + ' drive, home ' + clock(r.back, r.day) : multi ? 'Leave ' + clock(r.leave, r.day) + ': ' + stops.map(function (s) { return pw(s.ap) + ' ' + clock(s.at, r.day); }).join(', ') + ', home ' + clock(r.back, r.day)
-    : 'Leave home ' + clock(r.leave, r.day) + ': ' + hmin(r.drive) + ' drive, ' + (r.kind === 'a' ? 'at ' + r.ap + (met ? ' to meet ' + ln : ' as ' + ln + ' lands') : hmin(RIDE_LEAD) + ' before ' + ln + '’s flight') + ', home ' + clock(r.back, r.day);
+  var arith = !r.leave ? '' : r.oneway ? 'Meet ' + clock(r.leave, r.day) + ' at ' + stops.map(function (s) { return s.place || pw(s.ap); }).join(', then ') + ', ' + hmin(r.drive) + ' drive, home ' + clock(r.back, r.day) : multi ? 'Leave ' + clock(r.leave, r.day) + ': ' + stops.map(function (s) { return pw(s.ap) + ' ' + clock(s.at, r.day); }).join(', ') + ', home ' + clock(r.back, r.day)
+    : 'Leave home ' + clock(r.leave, r.day) + ': ' + hmin(r.drive) + ' drive, ' + (r.kind === 'a' ? 'at ' + (r.place || r.ap) + (met ? ' to meet ' + ln : ' as ' + ln + ' lands') : hmin(RIDE_LEAD) + ' before ' + ln + '’s flight') + ', home ' + clock(r.back, r.day);
   if (ap0) {
     var pr = R.runs.filter(function (q) { return q.key === ap0.a; })[0], pl = pr ? memberIn(m, pr.legs[pr.legs.length - 1].code) : null, fl = memberIn(m, r.legs[0].code);
     arith = 'Separate drive: ' + (ap0.why === 'wait' ? (fl ? rideLabel(fl) : '') + (met ? ' rides ' : r.kind === 'a' ? ' lands ' : ' flies ') + h12(r.first) + ' at ' + pw(r.ap) + ', ' + hmin(ap0.gap) + ' hours after ' + (pl ? rideLabel(pl) : '')
@@ -10136,6 +10193,13 @@ function runHTML(m, R, r, L, o) {
   var h = '<div class="rrun' + (r.state === 'open' ? ' open' : '') + (o.focus === key ? ' on' : '') + (runLive(r, RT.today, RT.hhmm) ? '' : ' done') + '" id="run-' + esc(key) + '" tabindex="-1" role="group" aria-label="' + esc(runSaid(m, r)) + '"><div class="rrh">' + h1 + (ctl ? '<span class="rctl">' + ctl + '</span>' : '') + '</div>';
   var tcol = many ? (r.legs.every(function (l) { return /^\d:/.test(h12(l.time)); }) ? ' hr1' : '') : ' r1';
   var anyPet = r.legs.some(function (l) { var px = memberIn(m, l.code); return !!(px && petLeg(px, r.kind)); });
+  // PIA-181: where whoever drives lands first ("🛬 ORD 10:15 AM", then on to the ride), and a named place on a line of its own, in the
+  // codes' stead
+  (r.from || []).forEach(function (f) {
+    var t = rideLabel(memberIn(m, f.code)) + ', from ' + rideWhere(f.ap) + ', landing ' + h12(f.t);
+    h += '<div class="rhop rfrom" role="img" aria-label="' + esc(t) + '" data-lbl="Driver lands"><span data-k="arrive" aria-hidden="true">🛬</span><span aria-hidden="true">' + f.ap + '</span><span aria-hidden="true">' + clockHTML(f.t) + '</span></div>';
+  });
+  if (r.place) h += '<div class="rhop rplace">' + spotHTML(r.place) + '</div>';
   // PIA-159: the legs stop by stop, each stop's code once ("① 💪🐈 ORD 3:47 PM 🚗?"), ①② and the drive between stops on a joined run
   stops.forEach(function (s, si) {
     if (si) h += '<div class="rhop" role="img" aria-label="' + esc(hmin(driveMin(stops[si - 1].ap, s.ap)) + ' drive to ' + rideWhere(s.ap)) + '" data-lbl="Drive between"><span data-k="drive" aria-hidden="true">🚗</span><span class="tn" data-dur>' + hmin(driveMin(stops[si - 1].ap, s.ap)) + '</span></div>';
@@ -10157,7 +10221,7 @@ function runHTML(m, R, r, L, o) {
       // the run, sizes the columns: r1 none on a run of one leg, hr1 4.05em times where every hour has one digit)
       var pl = petLeg(x, r.kind), pet = pl ? '<span class="rpet" role="img" aria-label="' + esc('With ' + pl.name) + '" data-lbl="' + esc('With ' + pl.name) + '"><span data-k="petfly" aria-hidden="true">' + pl.g + '</span></span>' : anyPet ? '<span class="rpx" aria-hidden="true"></span>' : '';
       var num = multi && !li ? '<span class="rnum" data-k="stopn" aria-hidden="true">' + ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'][si] + '</span>' : multi ? '<span class="rnum" aria-hidden="true"></span>' : '';
-      h += '<div class="rleg">' + num + face + pet + '<span class="rtl' + tcol + '">' + (li ? '<b class="ap" aria-hidden="true"></b>' : apHTML(s.ap)) +
+      h += '<div class="rleg">' + num + face + pet + '<span class="rtl' + tcol + '">' + (s.place ? '' : li ? '<b class="ap" aria-hidden="true"></b>' : apHTML(s.ap)) +
         '<span class="rtt">' + clockHTML(l.time) + st + '</span></span>' + gr + '</div>';
     });
   });
@@ -10227,11 +10291,14 @@ SHEETS.rides = function (sh) {
 /* PIA-180: P-meet, a later ride home: they land, stay somewhere, and the family picks them up on another day ("🤝 Ride home": the day,
    the airport, the time they meet). On their own phone it is theirs; on the organizer's, the faces of everyone in the car (the run's, to
    start with; one who is not there then cannot be on it). Save writes it into each one's own answer (meetRequest); 🗑 goes back to
-   being met where they land. It opens on the ride someone already has (meetStart), so joining it is one tap */
+   being met where they land. It opens on the ride someone already has (meetStart), so joining it is one tap.
+   PIA-181: 📍 beside the airports is a place they name (the family met at a cafe), with the drive home from there as they type it:
+   PIALAX knows no such drive, so Save waits for it. The airport picked before 📍 stays behind it, for the drivers' claims */
 function meetInit(sh, m) {
   var L = sh.local, x = memberIn(m, sh.p.code), st = x && meetCan(m, x).indexOf(x.code) >= 0 ? meetStart(m, x.code) : null; if (!st) return false;   // (nobody not booked, or who lives there)
   var R = ridesOf(m), run = R ? R.runs.filter(function (r) { return r.key === sh.p.run; })[0] : null, all = meetCan(m, x), same = function (c) { var y = memberIn(m, c); return !!(y && y.meet && meetTok(y.meet) === meetTok(st)); };
   L.day = maxD(st.day, RT.today); L.ap = st.ap; L.cur = st.t; L.T = {};
+  L.pl = !!st.place; L.place = st.place || ''; L.dr = st.mins ? hmin(st.mins) : '';   // (PIA-181)
   L.was = all.filter(function (c) { return same(c) && (c === x.code || !!x.meet); });
   L.on = all.filter(function (c) { return c === x.code || same(c) || (!x.meet && run && run.legs.some(function (l) { return l.code === c; })); });
   L.inited = true;
@@ -10249,8 +10316,9 @@ function meetTidy(L) { var r = meetTime(L); if (r.state === 'ok' && r.t) { L.T.t
 function meetState(sh, m) {
   var L = sh.local, r = meetTime(L), t = r.t || '', on = L.on.map(function (c) { return memberIn(m, c); }).filter(Boolean);
   var go = on.filter(function (y) { return !meetWhy(y, L, t); }).map(function (y) { return y.code; });
-  return { t: t, half: r.half, state: r.state, meet: t ? { ap: L.ap, day: L.day, t: t } : null, go: go, off: L.was.filter(function (c) { return go.indexOf(c) < 0; }),
-    why: rideShut(m) || (r.state === 'wait' ? 'AM or PM?' : r.state === 'bad' ? 'Not a time' : !t ? 'Time?' : !on.length ? 'Pick someone' : !go.length ? meetWhy(on[0], L, t) : '') };
+  var pl = L.pl ? placeOf(L.place) : '', mins = L.pl ? driveRead(L.dr) : null, at = { ap: L.ap, day: L.day, t: t }; if (L.pl) { at.place = pl; at.mins = mins; }
+  return { t: t, half: r.half, state: r.state, meet: t && (!L.pl || (pl && mins)) ? at : null, go: go, off: L.was.filter(function (c) { return go.indexOf(c) < 0; }),
+    why: rideShut(m) || (r.state === 'wait' ? 'AM or PM?' : r.state === 'bad' ? 'Not a time' : !t ? 'Time?' : L.pl && !pl ? 'Which place?' : L.pl && !mins ? 'Drive home?' : !on.length ? 'Pick someone' : !go.length ? meetWhy(on[0], L, t) : '') };
 }
 SHEETS.meet = function (sh) {
   var m = modelOf(sh.p.id), L = sh.local, x = m ? memberIn(m, sh.p.code) : null, head = '<span data-k="meet" aria-hidden="true">🤝</span> Ride home';
@@ -10263,16 +10331,20 @@ SHEETS.meet = function (sh) {
   }).join('') + '</div>';
   var lim = meetDays(m, all), step = function (v, g, l) { var no = v < 0 ? L.day <= lim.s : L.day >= lim.e; return '<button class="ib' + (no ? ' dis' : '') + '" data-act="meetday" data-v="' + v + '" aria-label="' + l + '" data-k="aday"' + (no ? greyed(v < 0 ? 'First day' : 'Last day') : '') + '>' + g + '</button>'; };
   h += '<div class="monthhd mday">' + step(-1, '◀', 'Previous day') + '<h3 aria-live="polite">' + DOW3[dowOf(L.day)] + ' <span class="tn">' + md(L.day) + '</span></h3>' + step(1, '▶', 'Next day') + '</div>';
-  var stop = aps.indexOf(L.ap) >= 0 ? L.ap : aps[0];
-  h += '<div class="pills mpl" role="radiogroup" aria-label="Meet at airport">' + aps.map(function (a) {
-    return '<button class="pill" role="radio" aria-checked="' + (a === L.ap) + '" data-act="meetap" data-v="' + a + '" aria-label="' + esc(rideWhere(a)) + '" data-lbl="' + esc(rideWhere(a)) + '" tabindex="' + (a === stop ? 0 : -1) + '">' + a + '</button>';
+  var stop = L.pl ? SPOT : aps.indexOf(L.ap) >= 0 ? L.ap : aps[0];
+  h += '<div class="pills mpl" role="radiogroup" aria-label="Where you meet">' + aps.concat(SPOT).map(function (a) {
+    var w = a === SPOT ? 'Another place' : rideWhere(a);
+    return '<button class="pill" role="radio" aria-checked="' + (L.pl ? a === SPOT : a === L.ap) + '" data-act="meetap" data-v="' + a + '" aria-label="' + esc(w) + '" data-lbl="' + esc(w) + '" tabindex="' + (a === stop ? 0 : -1) + '">' + (a === SPOT ? '<span data-k="spot">📍</span>' : a) + '</button>';
   }).join('') + '</div>';
+  if (L.pl) h += '<div class="mplace"><span class="fld"><label for="meet-p" data-k="spot" aria-hidden="true">📍</label><input id="meet-p" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Place" maxlength="' + PLACE_MAX + '" aria-label="Place" value="' + esc(L.place) + '"></span>' +
+    '<span class="fld tiny"><label for="meet-d" data-k="drivehome" aria-hidden="true">🚗🏠</label><input id="meet-d" data-sel="1" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="0:00" maxlength="6" aria-label="Drive home, hours and minutes" value="' + esc(L.dr) + '"></span></div>';
   h += '<div class="leg lbk tedit times mtime"><span class="tgrp"><span class="fld tiny tmf"><label for="meet-t" aria-hidden="true">🕐</label><input id="meet-t" data-sel="1" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="0:00" maxlength="8" aria-label="Meet at" value="' + esc(L.T.t != null ? L.T.t : h12d(L.cur)) + '"></span>' +
     '<span class="ampm" id="seg-meet" role="radiogroup" aria-label="AM or PM">' + ['am', 'pm'].map(function (hf) {
       return '<button class="segb" role="radio" aria-checked="' + (st.half === hf) + '" data-act="meetseg" data-v="' + hf + '" tabindex="' + (hf === (st.half === 'pm' ? 'pm' : 'am') ? 0 : -1) + '">' + hf.toUpperCase() + '</button>';
     }).join('') + '</span></span></div>';
   return h + '<button id="meet-save" class="btn pri wide' + (L.busy ? ' busy' : st.why ? ' dis' : '') + '" data-act="meetsave" data-id="' + m.id + '"' + (L.busy ? ' aria-label="Saving" aria-busy="true"' + dis + '>◷' : (st.why ? greyed(st.why) : '') + '><span data-k="drive" aria-hidden="true">🚗</span> Save') + '</button>';
 };
+var SPOT = 'spot';   // PIA-181: 📍 among P-meet's airports
 /* the days it can be: from the first landing still ahead (or today) to the last day any of them is there */
 function meetDays(m, codes) {
   var ys = codes.map(function (c) { return memberIn(m, c); }).filter(function (y) { return y && y.d1; });
@@ -10836,7 +10908,7 @@ SHEETS.day = function (sh) {
       h += '<button class="pk' + (c.booked ? ' bk' : ' nb') + '" data-act="person" data-id="' + m.id + '" data-code="' + esc(code) + '" aria-label="' + esc(faceLabel(x) + (c.kind === 'arr' ? ', lands' : ', leaves') + (c.time ? ' ' + h12(c.time) : ', time not set') + (c.booked ? ', booked' : '') + (bd ? ', ' + bd.said : '')) + '" data-lbl="' + esc(faceLabel(x)) + '">' + avatar(x, 32) + nameTag(x.one, m.members.indexOf(x) + 1) + '<span data-k="' + (c.kind === 'arr' ? 'arrive' : 'leave') + '">' + (c.kind === 'arr' ? '🛬' : '🛫') + '</span>' + (c.time ? (c.pred ? '<span data-k="predicted">≈</span>' : '') + clockHTML(c.time) : '') + (bd ? bd.html : '') + '</button>';
     }); });
     // (PIA-159: a run that stops at this airport, a joined one too)
-    (RD ? RD.runs : []).filter(function (r) { return (r.aps || [r.ap]).indexOf(ap) >= 0 && r.day === d; }).forEach(function (r) {
+    (RD ? RD.runs : []).filter(function (r) { return !r.place && (r.aps || [r.ap]).indexOf(ap) >= 0 && r.day === d; }).forEach(function (r) {
       var s = esc('Rides, ' + runSaid(m, r));
       h += '<button class="tool" data-act="rides" data-id="' + m.id + '" data-v="' + esc(r.key) + '" aria-label="' + s + '" data-lbl="Rides"><span data-k="drive" aria-hidden="true">🚗</span><span data-k="' + (r.kind === 'a' ? 'arrive' : 'leave') + '" aria-hidden="true">' + (r.kind === 'a' ? '🛬' : '🛫') + '</span></button>';
     });
@@ -11128,6 +11200,11 @@ function onTyped(t) {
     var mh = /[ap]/i.exec(t.value), mv = t.value.replace(/[^0-9:]/g, '').slice(0, 5); if (mv !== t.value) t.value = mv;
     L.T.t = mv; if (mh) L.T.half = { t: mh[0].toLowerCase() === 'a' ? 'am' : 'pm' };
     syncMeet(S.sheet);
+  } else if (t.id === 'meet-p' && S.sheet.type === 'meet' && L.T) {   // PIA-181: the place, and the drive home from it
+    L.place = t.value; syncMeet(S.sheet);
+  } else if (t.id === 'meet-d' && S.sheet.type === 'meet' && L.T) {
+    var dv = t.value.replace(/[^0-9:]/g, '').slice(0, 5); if (dv !== t.value) t.value = dv;
+    L.dr = dv; syncMeet(S.sheet);
   } else if (t.id === 'paid-amt' && S.sheet.type === 'stage') {
     var pv = t.value.replace(/[^0-9$.,]/g, '').slice(0, 12); if (pv !== t.value) t.value = pv;
     L.amt = pv; L.paidBad = false; L.paidFailed = false;
@@ -12613,7 +12690,7 @@ var ACTS = {
   /* PIA-180: P-meet (a later ride home): opened from an arrival run in P-rides; its day, airport, time and faces; Save and 🗑 */
   meet: function (el) { var m = modelOf(el.dataset.id); if (m && memberIn(m, el.dataset.code)) openSheet('meet', { id: m.id, code: el.dataset.code, run: el.dataset.v || '' }, { back: !!S.sheet }); return null; },
   meetday: function (el) { return meetPick(el, function (L, m, x) { var lim = meetDays(m, meetCan(m, x)), d = addD(L.day, +el.dataset.v < 0 ? -1 : 1); if (d >= lim.s && d <= lim.e) L.day = d; }); },
-  meetap: function (el) { return meetPick(el, function (L, m) { if (legChoices(m.dest).indexOf(el.dataset.v) >= 0) L.ap = el.dataset.v; }); },
+  meetap: function (el) { return meetPick(el, function (L, m) { var v = el.dataset.v; L.pl = v === SPOT; if (legChoices(m.dest).indexOf(v) >= 0) L.ap = v; }); },
   meetseg: function (el) { return meetPick(el, function (L) { if (L.T.t == null) L.T.t = h12d(L.cur); L.T.half = { t: el.dataset.v === 'pm' ? 'pm' : 'am' }; meetTidy(L); }); },
   meetwho: function (el) { return meetPick(el, function (L) { var c = el.dataset.code, i = L.on.indexOf(c); if (i >= 0) L.on.splice(i, 1); else L.on.push(c); }); },
   meetsave: function (el) {
@@ -12885,7 +12962,8 @@ function wire() {
   });
   document.addEventListener('focusout', function (e) {
     timesLeft(e.target, e.relatedTarget);
-    var t = e.target, sh = S && S.sheet; if (!t || t.id !== 'meet-t' || !sh || sh.type !== 'meet' || !sh.local.T) return;
+    var t = e.target, sh = S && S.sheet; if (!t || (t.id !== 'meet-t' && t.id !== 'meet-d') || !sh || sh.type !== 'meet' || !sh.local.T) return;
+    if (t.id === 'meet-d') { var dm = driveRead(sh.local.dr); if (dm) { sh.local.dr = hmin(dm); if (t.value !== sh.local.dr) t.value = sh.local.dr; } return; }   // (PIA-181: "3" is 3:00)
     meetTidy(sh.local); if (sh.local.T.t != null && t.value !== sh.local.T.t) t.value = sh.local.T.t; syncMeet(sh);   // (PIA-180)
   });
   document.addEventListener('touchstart', function () {}, { passive: true });   // (PIA-160: iOS shows :active, the tap's dim, only with a touch listener)
