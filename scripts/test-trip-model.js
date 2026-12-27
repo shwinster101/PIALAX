@@ -2563,13 +2563,13 @@ function makeServer(worker) {
   section('PIA-169 the path (tripPath) and the one next step (nextStep): every role at every stage has something to do, or is told whom the trip waits on');
   {
     // every phone (organizer or guest; each member or nobody) × every stage × every answer of three members (one of whom hosts at
-    // PIA) × who has booked × four places in time: 98,304 trip pages
+    // PIA) × who has booked × five places in time (PIA-182: the day before is one): 122,880 trip pages
     const T = '2026-10-17', ANS = ['', 'in', 'maybe', 'out'], ME = ['', 'ash-a1', 'sam-b2', 'mom-c3'];
     const MEM = [{ code: 'ash-a1', label: '🦊 Ash', airport: 'LAX', headcount: 1 }, { code: 'sam-b2', label: '🐨 Sam', airport: 'JFK', headcount: 1 }, { code: 'mom-c3', label: '💪 Mom & Dad', airport: 'PIA', headcount: 2 }];
-    const ACT = ['answer', 'face', 'share', 'lock', 'dates', 'place', 'book', 'times', 'track', 'rides', 'drive', 'mydays', 'tell', 'again'], END = ['set', 'out', 'over', 'update'];
+    const ACT = ['answer', 'face', 'share', 'lock', 'dates', 'place', 'book', 'times', 'track', 'rides', 'drive', 'mydays', 'tell', 'again', 'land', 'home'], END = ['set', 'out', 'over', 'update', 'stay', 'safe'];
     const seen = {}, bad = []; let n = 0;
     const no = (why, o) => { if (bad.length < 6) bad.push([why, o]); };
-    ['MIA', 'PIA', ''].forEach((dest) => [['2026-12-30', '2027-01-03'], ['2026-10-15', '2026-10-20'], ['2026-09-01', '2026-09-05'], ['', '']].forEach(([dep, ret]) => ['proposed', 'chosen', 'booked', 'dropped'].forEach((stage) =>
+    ['MIA', 'PIA', ''].forEach((dest) => [['2026-12-30', '2027-01-03'], ['2026-10-18', '2026-10-22'], ['2026-10-15', '2026-10-20'], ['2026-09-01', '2026-09-05'], ['', '']].forEach(([dep, ret]) => ['proposed', 'chosen', 'booked', 'dropped'].forEach((stage) =>
       ANS.forEach((a) => ANS.forEach((b) => ANS.forEach((c) => [0, 1, 2, 3].forEach((bk) => {
         const resp = {}; [[MEM[0], a, bk & 1], [MEM[1], b, bk & 2], [MEM[2], c, 0]].forEach(([m, st, k]) => { if (st) resp[m.code] = R(st, '', '', '', { booked: !!k && st !== 'out' }); });
         const doc = { id: 'A'.repeat(22), created_at: '2026-10-01T00:00:00Z', idea: { title: '🎉 NY', destination: { city: '', airport: dest }, dates: { departure: dep, return: ret }, members: MEM, notes: '', recommendation: null }, responses: resp, decision: { stage } };
@@ -2579,7 +2579,7 @@ function makeServer(worker) {
           if (ACT.indexOf(s.k) < 0 && END.indexOf(s.k) < 0 && !(s.k === 'wait' && s.who.length)) no('a dead end', at);
           if (s.k === 'tell' && (org || m.locked)) no('tells the organizer from their own phone', at);
           if (me && s.who.indexOf(me) >= 0) no('waits on me', at);
-          if ((s.k === 'again') !== (m.past && stage !== 'dropped' && !['track', 'drive'].includes(s.k))) no('plan again on a trip that is not over, or not on one that is', at);
+          if ((s.k === 'again') !== (m.past && stage !== 'dropped' && !['track', 'drive', 'home'].includes(s.k))) no('plan again on a trip that is not over, or not on one that is', at);
           const others = m.members.filter((x) => x.code !== me && (m.locked ? M.waitsOn(m, x) : !x.host && x.status === 'waiting')).map((x) => x.code);
           if (s.who.length && !eq(s.who, others)) no('names the wrong people', at);
           if ((s.k === 'set' || s.k === 'open' || s.k === 'lock') && others.length) no('says all is well while someone is awaited', at);
@@ -2596,7 +2596,7 @@ function makeServer(worker) {
           if (p.stops.filter((x) => x.st === 'now').length !== 1 || p.stops.map((x) => x.k).join() !== 'ask,lock,book,go') no('not one stop is now', at);
         }));
       })))))));
-    check(n === 98304 && bad.length === 0 && ACT.concat(END, ['wait']).filter((k) => k !== 'update' && k !== 'rides' && k !== 'drive').every((k) => seen[k] > 0),
+    check(n === 122880 && bad.length === 0 && ACT.concat(END, ['wait']).filter((k) => ['update', 'rides', 'drive', 'land', 'home', 'safe'].indexOf(k) < 0).every((k) => seen[k] > 0),
       'PIA-169 no dead ends: ' + n + ' trip pages (every role, stage, answer and booking), each with an action, or whom it waits on, or all set; never me as the one awaited, never an organizer\'s step on a guest\'s phone, nothing primaryAction offers dropped; on every live trip exactly one stop is now and every traveler stands at exactly one', bad);
     // the walk of one trip, New Year's in Miami, as its four phones see it
     const D0 = { id: 'N'.repeat(22), created_at: '2026-10-01T00:00:00Z', idea: { title: '🎉 New Years', destination: { city: 'Miami', airport: 'MIA' }, dates: { departure: '2026-12-30', return: '2027-01-03' }, members: MEM, notes: '', recommendation: null }, responses: { 'ash-a1': R('in') }, decision: { stage: 'proposed' } };
@@ -2692,6 +2692,72 @@ function makeServer(worker) {
     check(full === long, 'a note that needs all 280 characters keeps every one: 🧭 gives way, the answer still goes', full.length);
   }
 
+  section('PIA-182 the travel days: the card knows the hour (travelPhase), who said they are there or home (🙌, rollCall), and what to tell the family (hereText)');
+  {
+    // New Year's in Miami, everyone booked: Mom & Dad land 1:40 PM, Anjo 2:20, Ash 3:05; home 12:15, 6:30 and 5:20 PM on 1/3
+    const NT = { 'ash-a1': '🛬15:05 🛫17:20 🧭', 'mom-b2': '🛬13:40 🛫12:15', 'anjo-c3': '🛬14:20 🛫18:30' };
+    const mk = (f) => { const d = { id: 'H'.repeat(22), created_at: '2026-10-01T00:00:00Z', idea: { title: '🎉 New Year’s', destination: { city: 'Miami', airport: 'MIA' }, dates: { departure: '2026-12-30', return: '2027-01-03' }, notes: '', recommendation: null, members: [['ash-a1', '🦊 Ashwin', 'LAX', 1], ['mom-b2', '🐻 Mom & Dad', 'PIA', 2], ['anjo-c3', '🐼 Anjo', 'LGA', 1]].map(([code, label, airport, headcount]) => ({ code, label, airport, headcount })) },
+      responses: Object.fromEntries(Object.keys(NT).map((c) => [c, R('in', '', '', '', { booked: true, note: NT[c] })])), decision: { stage: 'chosen', chosen: { airport: 'MIA', city: 'Miami', departure: '2026-12-30', return: '2027-01-03' } } }; if (f) f(d); return d; };
+    const mo = (d, me, t, o) => M.tripModel(d, Object.assign({ today: t || '2026-12-30', now: 0, me }, o || {})), st = (d, me, t, h, o) => { const m = mo(d, me, t, o), s = M.nextStep(m, t, h); return [s.k, s.ph, s.alt].join('/').replace(/\/+$/, ''); };
+    const say = (d, c, leg) => { const t = leg === 'a' ? '2026-12-30' : '2027-01-03', q = M.hereRequest(d, c, leg, true, t); d.responses[c].note = q.body.note; return d; }, D0 = '2026-12-30', D9 = '2027-01-03';
+
+    // 1. one phone through the week, hour by hour: silent, then having said so
+    const day = (d, me) => [['2026-12-28', '10:00'], ['2026-12-29', '10:00'], [D0, '09:00'], [D0, '13:49'], [D0, '13:50'], [D0, '23:59'], ['2026-12-31', '02:19'], ['2026-12-31', '02:20'], ['2027-01-01', '00:05'], ['2027-01-02', '10:00'], [D9, '10:00'], [D9, '19:29'], [D9, '19:30'], ['2027-01-04', '10:00'], ['2027-01-05', '06:29'], ['2027-01-05', '06:30']].map(([t, h]) => st(d, me, t, h));
+    const quiet = day(mk(), 'anjo-c3'), told = day(say(say(mk(), 'anjo-c3', 'a'), 'anjo-c3', 'd'), 'anjo-c3');
+    check(eq(quiet, ['set', 'track/fly', 'track/fly/here', 'track/fly/here', 'land/land/track', 'land/land/track', 'land/land/track', 'stay/stay', 'stay/stay', 'track/back', 'track/back', 'track/back', 'home/home', 'home/home/again', 'home/home/again', 'again']),
+      'a booked traveler\'s card moves with the day: follow the flight, have you landed (from half an hour before, for 12 hours), the trip, your flight home, home safe (from an hour after leaving, for a day and a half), plan again', quiet);
+    check(eq(told, ['set', 'track/fly', 'stay/stay', 'stay/stay', 'stay/stay', 'stay/stay', 'stay/stay', 'stay/stay', 'stay/stay', 'track/back', 'safe/safe', 'safe/safe', 'safe/safe', 'again/safe', 'again/safe', 'again/safe']),
+      'having said it, nothing is asked twice, and a mark counts only from its own day', told);
+
+    // 2. no hour of any day leaves a stale card: every status, stage and set of times
+    const bad = []; let n = 0;
+    ['', '🛬14:20', '🛫18:30', '🛬14:20 🛫18:30', '🛬00:20 🛫23:50'].forEach((nt) => ['', ' 🙌a1230', ' 🙌a1230d0103'].forEach((hr) => ['proposed', 'chosen', 'booked', 'dropped'].forEach((stage) => [true, false].forEach((solo) => {
+      const d = mk((x) => { x.responses['anjo-c3'].note = (nt + hr).trim(); x.decision.stage = stage; if (solo) { x.idea.members = x.idea.members.slice(2); x.responses = { 'anjo-c3': x.responses['anjo-c3'] }; } });
+      ['2026-12-28', '2026-12-29', D0, '2026-12-31', '2027-01-01', '2027-01-02', D9, '2027-01-04', '2027-01-05', '2027-01-06'].forEach((t) => ['00:00', '06:00', '13:55', '18:00', '23:59'].forEach((h) => {
+        const m = mo(d, 'anjo-c3', t, { hasEditKey: solo }), s = M.nextStep(m, t, h), pa = M.primaryAction(m, t, h), at = { nt, hr, stage, solo, t, h, k: s.k, pa, ph: s.ph }; n++;
+        if (t > D0 && t < '2027-01-02' && s.k === 'track') bad.push(['follow your flight, days after it landed', at]);
+        if (['land', 'home', 'safe'].indexOf(s.ph) >= 0 && (solo || m.closed || stage === 'dropped')) bad.push(['asks where the trip takes no answer, or nobody is there to tell', at]);
+        if ((s.k === 'land' && m.me.here) || (s.k === 'home' && m.me.safe)) bad.push(['asks what was said', at]);
+        if (pa !== 'none' && pa !== s.k && !(pa === 'times' && m.past)) bad.push(['the card and the primary disagree', at]);
+        if ((s.k === 'land' || s.k === 'home') && !M.hereRequest(d, 'anjo-c3', s.k === 'land' ? 'a' : 'd', true, t)) bad.push(['asks for what cannot be written', at]);
+      }));
+    }))));
+    check(n === 6000 && !bad.length, n + ' hours of the week: "Follow your flight" never days after landing; I\'m here and I\'m home are asked only where they can be said, and once', bad.slice(0, 4));
+
+    // 3. the roll: who said so first, then the next to land; whoever is due by now is waited on, never claimed to be there
+    const roll = (d, me, t, h) => { const x = M.rollCall(mo(d, me, t), t, h); return x && [x.leg, x.list.map((l) => l.code.slice(0, 4) + (l.done ? '✓' : l.ahead ? '…' : '?')).join(' '), x.wait.length, x.all]; };
+    const two = say(say(mk(), 'mom-b2', 'a'), 'anjo-c3', 'a'), all = say(say(say(mk(), 'mom-b2', 'a'), 'anjo-c3', 'a'), 'ash-a1', 'a'), hm = say(mk(), 'mom-b2', 'd');
+    check(eq(roll(mk(), 'anjo-c3', D0, '14:30'), ['a', 'mom-? anjo? ash-…', 2, false]) && eq(roll(two, 'anjo-c3', D0, '14:30'), ['a', 'mom-✓ anjo✓ ash-…', 1, false]) && eq(roll(all, 'mom-b2', D0, '15:30'), ['a', 'mom-✓ anjo✓ ash-✓', 0, true]) &&
+      eq(roll(two, 'anjo-c3', D0, '17:30'), ['a', 'mom-✓ anjo✓ ash-?', 0, false]) && roll(two, 'anjo-c3', '2027-01-01', '12:00') === null && eq(roll(hm, 'anjo-c3', D9, '20:00'), ['d', 'mom-✓ ash-? anjo?', 1, false]) && eq(roll(mk(), '', D0, '10:00')[0], 'a') && roll(mk(), 'anjo-c3', D0, '') === null,
+      'the roll puts who said so first, then by time; someone is waited on until two hours after their own landing, and only a tap marks them there', { a: roll(mk(), 'anjo-c3', D0, '14:30'), late: roll(two, 'anjo-c3', D0, '17:30'), d: roll(hm, 'anjo-c3', D9, '20:00') });
+    const alone = mk((d) => { d.responses['ash-a1'].booked = d.responses['mom-b2'].booked = false; });
+    check(roll(alone, 'anjo-c3', D0, '14:30') === null && !M.rollCall(mo(say(mk((d) => { d.responses['ash-a1'].booked = false; }), 'mom-b2', 'a'), 'anjo-c3'), D0, '15:00').all, 'no roll of one; and nobody is "all here" while someone who said In has not', null);
+
+    // 4. the write, through the real Worker: my own answer, everything else kept; ↩ takes it back; an un-booked flight takes it along
+    const id = srv.seed(mk((d) => { d.responses['anjo-c3'].note += ' Aisle seat'; })), sd = () => srv.get(id), nt = async () => (await sd()).responses['anjo-c3'].note, w = [];
+    await srv.send(M.hereRequest(await sd(), 'anjo-c3', 'a', true, D0)); w.push(await nt()); w.push(M.hereGuard(await sd(), 'anjo-c3', 'a', true, D0)); await srv.send(M.hereRequest(await sd(), 'anjo-c3', 'd', true, D9)); w.push(await nt());
+    await srv.send(M.respondRequest(await sd(), 'anjo-c3', { note: 'Row 9' }, { by: 'self' })); w.push(await nt()); await srv.send(M.hereRequest(await sd(), 'anjo-c3', 'd', false, D9)); w.push(await nt()); await srv.send(M.bookedRequests(await sd(), 'anjo-c3', false, { by: 'self' })); w.push(await nt());
+    check(eq(w, ['🛬14:20 🛫18:30 🙌a1230 Aisle seat', 'same', '🛬14:20 🛫18:30 🙌a1230d0103 Aisle seat', '🛬14:20 🛫18:30 🙌a1230d0103 Row 9', '🛬14:20 🛫18:30 🙌a1230 Row 9', 'Row 9']), 'I\'m here and I\'m home are one marker in my own answer, kept by every later write, taken back by ↩ and by un-booking', w);
+    const no = (d, leg, t, c) => M.hereRequest(d, c || 'anjo-c3', leg, true, t), full = mk((d) => { d.responses['anjo-c3'].note += ' ' + 'x'.repeat(280 - d.responses['anjo-c3'].note.length - 1); }), paid = mk((d) => { d.decision.stage = 'booked'; });
+    const N = [no(mk(), 'a', '2026-12-29'), no(mk(), 'd', '2027-01-02'), no(mk(), 'a', '2027-01-07'), no(mk((d) => { d.responses['anjo-c3'].booked = false; }), 'a', D0), no(paid, 'a', D0), no(full, 'a', D0), no(mk(), 'x', D0), no(mk(), 'a', D0, 'nobody')];
+    check(N.every((x) => x === null) && M.herePatch(full, 'anjo-c3', 'a', true, D0) !== null && M.hereGuard(paid, 'anjo-c3', 'a', true, D0) === 'closed' && M.hereGuard(mk((d) => { d.responses['anjo-c3'].booked = false; }), 'anjo-c3', 'a', true, D0) === 'gone' && M.hereGuard(mk(), 'anjo-c3', 'a', true, D0) === '',
+      'nothing is written before the day or a week after it, unbooked, on a paid trip (the Worker takes no more answers), or over 280', N.map((x) => x === null));
+
+    // 5. the marker: whole or text; last after 🤝; a moved trip forgets it; build #181 keeps it as text, byte for byte
+    const line = '📞 🛬14:35 🛫15:47 🐈ad 🧭 🤝ORD11221300 🙌a1230d0103 Bring pie', pn = M.parseRespNote(line), tx = ['🙌', '🙌 yay', '🙌a1330', '🙌1230', '🙌d0103a1230', '🙌a1230x'];
+    check(eq(pn.here, { a: '1230', d: '0103' }) && pn.text === 'Bring pie' && M.buildRespNote(pn.called, pn.arr, pn.dep, pn.text, M.noteMarks(pn)) === line && tx.every((t) => M.parseRespNote(t).here === null && M.parseRespNote(t).text === t) && M.typedNote('🙌a1230 hi') !== '🙌a1230 hi',
+      'the marker reads back whole, last of all; anything like it is text, and typed text never forges one', tx.filter((t) => M.parseRespNote(t).here));
+    const mv = say(mk(), 'anjo-c3', 'a'); mv.idea.dates = { departure: '2026-12-31', return: '2027-01-04' }; mv.decision.chosen = { airport: 'MIA', city: 'Miami', departure: '2026-12-31', return: '2027-01-04' };
+    check(mo(mv, 'anjo-c3', '2026-12-31').members[2].here === false && M.hereRequest(mv, 'anjo-c3', 'a', true, '2026-12-31').body.note === '🛬14:20 🛫18:30 🙌a1231', 'a trip moved a day asks again, and the old mark goes with the new one', mo(mv, 'anjo-c3', '2026-12-31').members[2].here);
+
+    // 6. the message: names, landing times still ahead, an airport; one or two people; nothing private
+    const tx2 = (d, c, leg, t, h) => { const m = mo(d, c, t); return M.hereText(m, c, leg, M.rollCall(m, t, h)); }, priv = mk((d) => { d.idea.notes = '💲x:570@261220 Bring cash'; d.responses['mom-b2'].note += ' SECRET'; });
+    const ms = [tx2(say(priv, 'mom-b2', 'a'), 'mom-b2', 'a', D0, '13:55'), tx2(two, 'anjo-c3', 'a', D0, '15:10'), tx2(hm, 'mom-b2', 'd', D9, '20:00'), tx2(mk(), 'anjo-c3', 'd', D9, '23:00')];
+    check(eq(ms, ['🎉 New Year’s: We’ve landed at Miami (MIA). Still to land: Anjo 2:20 PM, Ashwin 3:05 PM.', '🎉 New Year’s: I’ve landed at Miami (MIA).', '🎉 New Year’s: We’re home safe.', '🎉 New Year’s: I’m home safe.']) && !/\$|💲|SECRET|cash|k=|http/.test(ms.join()),
+      'the message says who landed where and who is still to come (never someone whose time has passed), for one or for two; no price, note, key or link inside it', ms);
+    check(M.wishOn('2027-01-01') === 'Happy New Year' && M.wishOn('2026-12-25') === 'Merry Christmas' && M.wishOn('2026-11-26') === 'Happy Thanksgiving' && M.wishOn('2026-12-31') === '' && M.wishOn('2026-09-07') === '' && M.wishOn('') === '', 'a holiday\'s greeting, on its own day only');
+  }
+
   section('PIA-173 a trip of one (model.solo): Plan → Book → Go, derived from who is on it, never asked to share, lock or wait');
   {
     const T = '2026-10-17', bad = [], seen = {}; let n = 0; const no = (why, o) => { if (bad.length < 6) bad.push([why, o]); };
@@ -2702,13 +2768,13 @@ function makeServer(worker) {
         const m = M.tripModel(doc, { today: T, now: Date.parse(T), me, hasEditKey: org }), s = M.nextStep(m, T, '10:00'), p = M.tripPath(m, T), at = { dest, dep, stage, a, bk, org, me, k: s.k }; n++;
         const want = org && !!me && dest !== 'LAX' && a !== 'out' && !m.legacy; if (m.solo !== want) no('solo is wrong', at);
         if (!m.solo) return; seen[s.k] = (seen[s.k] || 0) + 1;
-        if (['dates', 'place', 'book', 'track', 'set', 'over', 'mydays', 'again'].indexOf(s.k) < 0 || s.who.length || s.alt === 'remind' || s.alt === 'flights') no('a group\'s step', at);
+        if (['dates', 'place', 'book', 'track', 'stay', 'set', 'over', 'mydays', 'again'].indexOf(s.k) < 0 || s.who.length || s.alt === 'remind' || s.alt === 'flights') no('a group\'s step', at);
         if (M.primaryAction(m, T, '10:00') === 'share' || M.primaryAction(m, T, '10:00') === 'lock' || M.awaitsMe(m)) no('asked to share, lock or answer', at);
         if (!p) { if (!(m.decision === 'dropped' || m.past)) no('no path', at); return; }
         if (p.stops.map((x) => x.k).join() !== 'plan,book,go' || p.stops.filter((x) => x.st === 'now').length !== 1 || !eq([].concat(...p.stops.map((x) => x.who)), ['ash-a1'])) no('the path', at);
-        if (s.k !== 'over' && s.k !== 'again' && p.now !== ({ dates: 'plan', place: 'plan', mydays: 'plan', book: 'book', track: 'go', set: 'go' })[s.k]) no('the path and the card disagree', Object.assign({ now: p.now }, at));
+        if (s.k !== 'over' && s.k !== 'again' && p.now !== ({ dates: 'plan', place: 'plan', mydays: 'plan', book: 'book', track: 'go', stay: 'go', set: 'go' })[s.k]) no('the path and the card disagree', Object.assign({ now: p.now }, at));
       })))))));
-    check(bad.length === 0 && n === 1920 && ['dates', 'place', 'book', 'track', 'set', 'over', 'again'].every((k) => seen[k] > 0),
+    check(bad.length === 0 && n === 1920 && ['dates', 'place', 'book', 'track', 'stay', 'set', 'over', 'again'].every((k) => seen[k] > 0),
       n + ' one-person pages: a trip of one is its organizer\'s own phone, travelling (not at home there, not Out); each has a step of its own (dates, place, book, track, all set), standing where the path says; never share, lock, answer or a wait', { bad, seen });
   }
 

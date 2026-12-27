@@ -98,6 +98,7 @@ const EXPECT = ['S', 'DOCS', 'STAT', 'FAIL', 'PEND', 'WSEQ', 'KEYBAD', 'ST', 're
   'updBack', 'updQuiet', 'UPD', 'UPD_URL', 'UPD_HOME', 'UPD_GAP_MS', 'UPD_HOLD_MS', 'SOON', 'OWED', 'LS_MEM', 'withLead'];
 
 // one fresh app per scenario: {api, ls, loc, hist, fetches, timers}
+function dateAt(ms) { return class extends Date { constructor(...a) { if (a.length) super(...a); else super(ms); } static now() { return ms; } }; }
 function loadApp(o) {
   o = o || {};
   const ls = o.ls || makeLocalStorage();
@@ -119,7 +120,8 @@ function loadApp(o) {
     o.rec || o.qs ? { querySelector: (s) => ((o.qs && o.qs(s)) || rec[s] || shim.document.querySelector(s)) } : {});
   const ss = o.ss || makeLocalStorage();   // PIA-139: a tab's sessionStorage can outlive its page (a page the phone discarded)
   const over = {
-    localStorage: ls, sessionStorage: ss, location: loc, history: hist, Date: FixedDate, document: doc,
+    localStorage: ls, sessionStorage: ss, location: loc, history: hist, Date: o.now ? dateAt(o.now) : FixedDate, document: doc,   // (PIA-182: o.now, a phone at another hour)
+   
     fetch: (url, opts) => { fetches.push({ url: String(url), method: (opts && opts.method) || 'GET', headers: Object.assign({}, (opts && opts.headers) || {}), body: opts && opts.body, keepalive: !!(opts && opts.keepalive) }); return fetchImpl(url, opts); },
     setInterval: (fn, ms) => { timers.push({ fn, ms }); return { unref() {} }; },
     // every re-render the store asks for is queued here (and run with flush()), so a case can count them
@@ -5809,6 +5811,37 @@ function norm(doc) {
       'PIA-181 Mom & Dad\'s page says noon at Swadesi Cafe, not O\'Hare', { btn, n: note(D, 'momdad-k3') });
   }
   {
+    // PIA-182: New Year's in Miami on the days themselves: Mom & Dad land 1:40 PM, Anjo 2:20 PM, Ashwin 3:05 PM (this phone keeps Los Angeles time)
+    const NT = { 'ashwin-p8': '🛬15:05 🛫17:20 🧭', 'momdad-k3': '🛬13:40 🛫12:15', 'anjo-z5': '🛬14:20 🛫18:30' };
+    const ny = (f) => seedAs(DWX, (d) => { d.idea.title = '🎉 New Year’s'; d.idea.destination = { city: 'Miami', airport: 'MIA' }; d.idea.dates = { departure: '2026-12-30', return: '2027-01-03', searchStart: '', searchEnd: '' }; d.idea.notes = '';
+      d.idea.members = [['ashwin-p8', '💪 Ashwin', 'LAX', 1], ['momdad-k3', '🌽 Mom & Dad', 'PIA', 2], ['anjo-z5', '🗽 Anjo', 'LGA', 1]].map(([code, label, airport, headcount]) => ({ code, label, airport, headcount }));
+      d.responses = {}; d.idea.members.forEach((m) => { d.responses[m.code] = Object.assign(RESP('in'), { member: m.code, origin: m.airport, booked: true, note: NT[m.code] }); }); chosenAt(d, '2026-12-30', '2027-01-03', 'MIA'); if (f) f(d); });
+    const PT = (s) => Date.parse(s + ':00-08:00'), as = (id, me, now, x) => boot136(Object.assign({ now: PT(now), ls: lsOf([id], { pialax_idea_me_v1: { [id]: me }, pialax_ui_v1: { v1read: 1, party: { [id]: 1 } } }), rec: ['#toast'] }, x || {})), note = (id, c) => (srv.read(id).responses[c] || {}).note;   // (its 🎊 seen already)
+    const card = (t) => (/<section class="step"[\s\S]*?<\/section>/.exec(screen(t)) || [''])[0], bare = (h) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    // landed: one tap says so, for me and in my own answer only
+    const D = ny(), sh = [], a = await as(D, 'anjo-z5', '2026-12-30T14:30', { navigator: { userAgent: 'test-app', share: (d) => { sh.push(d); return Promise.resolve(); } } }); act(a, 'open', { id: D }); const c0 = card(a), q0 = a.fetches.length; await act(a, 'here', { id: D, v: 'a' }); await tick(); const c1 = card(a), ps = posts(a, q0);
+    check(/data-stepk="land"/.test(c0) && /Next Have you landed\?/.test(bare(c0)) && /aria-label="Mom &amp; Dad, landing 1:40 PM\. Anjo, landing 2:20 PM\. Ashwin, landing 3:05 PM"/.test(c0) && /data-act="here"[^>]*data-v="a" aria-label="I’m here"/.test(c0) && /flighty|Track/.test(c0) &&
+      ps.length === 1 && note(D, 'anjo-z5') === '🛬14:20 🛫18:30 🙌a1230' && /data-stepk="stay"/.test(c1) && /^Waiting on 2 /.test(bare(c1)) && /aria-label="Here: Anjo\. Mom &amp; Dad, landing 1:40 PM\. Ashwin, landing 3:05 PM"/.test(c1) && /data-act="tellhere"/.test(c1) && /🙌✓/u.test(a.rec['#toast'].innerHTML),
+      'PIA-182 landed: the card asks, one tap answers it in my own note, and the faces say who is here and who lands next', { c0: bare(c0), c1: bare(c1), n: note(D, 'anjo-z5'), posts: ps.length, aria: c0.match(/aria-label="[^"]*"/g), a1: c1.match(/aria-label="[^"]*"/g), toast: a.rec['#toast'].innerHTML.slice(0, 200) });
+    // told once; ↩ takes the mark back
+    await act(a, 'tellhere', { id: D, v: 'a' }); await tick(); a.api.render(true); const c2 = card(a);
+    await act(a, 'here', { id: D, v: 'a' }); await tick(); const same = note(D, 'anjo-z5'); const m = await as(D, 'momdad-k3', '2026-12-30T14:35'); act(m, 'open', { id: D }); await act(m, 'here', { id: D, v: 'a' }); await tick(); const n1 = note(D, 'momdad-k3'); await tap(m, m.rec['#toast'].innerHTML, 'undo'); await until(() => !/🙌/u.test(note(D, 'momdad-k3'))); await tick(); const c3 = card(m);
+    check(sh.length === 1 && sh[0].text === '🎉 New Year’s: I’ve landed at Miami (MIA). Still to land: Ashwin 3:05 PM.' && sh[0].url === 'https://pialax.pages.dev/i/' + D && !/tellhere/.test(c2) && same === '🛬14:20 🛫18:30 🙌a1230' && n1 === '🛬13:40 🛫12:15 🙌a1230' && note(D, 'momdad-k3') === '🛬13:40 🛫12:15' && /We’re here/.test(bare(c3)),
+      'PIA-182 Tell the group sends who landed and who is still to come, once; ↩ takes my mark back (two people: "We’re here")', { sh, c2: bare(c2), n1, now: note(D, 'momdad-k3'), c3: bare(c3), toast: m.rec['#toast'].innerHTML.slice(0, 300) });
+    // each day its own card, and the page moves on by itself when the hour does
+    const all = ny((d) => { Object.keys(NT).forEach((c) => { d.responses[c].note += ' 🙌a1230'; }); }), say = async (id, now) => { const t = await as(id, 'anjo-z5', now); act(t, 'open', { id }); return bare(card(t)); };
+    const W = []; for (const t of ['2026-12-29T10:00', '2026-12-30T09:00', '2026-12-30T16:00', '2026-12-31T12:00', '2027-01-01T00:05', '2027-01-02T10:00', '2027-01-03T20:00', '2027-01-04T10:00']) W.push((await say(all, t)).replace(/ [🌽💪🗽✓].*$/u, ''));
+    check(eq(W.map((x) => x.replace(/ (✈|🏠|🙌|＋).*$/u, '')), ['Next Follow your flight', 'Everyone’s here', 'Everyone’s here', 'Enjoy the trip', 'Happy New Year', 'Next Your flight home', 'Next Home safe?', 'Next Home safe?']), 'PIA-182 the week in order: the flight, everyone here, the trip, the holiday\'s greeting, the flight home, home safe', W);
+    // a paid trip takes no answers; a trip of one has nobody to tell: neither is asked
+    const paid = ny((d) => { d.decision.stage = 'booked'; d.decision.actual_total = 900; }), solo = ny((d) => { d.idea.members = [d.idea.members[0]]; d.responses = { 'ashwin-p8': d.responses['ashwin-p8'] }; }), pc = [], s1 = async (id, me, now, x) => { const t = await as(id, me, now, x); act(t, 'open', { id }); return card(t); };
+    for (const t of ['2026-12-30T14:30', '2026-12-31T12:00', '2027-01-03T20:00']) { pc.push(await s1(paid, 'anjo-z5', t)); pc.push(await s1(solo, 'ashwin-p8', t.replace('14:30', '15:30'), { ls: lsOf([solo], { pialax_idea_keys_v1: keyOf([solo]), pialax_idea_me_v1: { [solo]: 'ashwin-p8' } }) })); }
+    check(pc.every((h) => !/data-act="here"|tellhere/.test(h)) && /Enjoy the trip/.test(bare(pc[2])) && /Enjoy the trip/.test(bare(pc[3])), 'PIA-182 a paid trip and a trip of one are never asked, and never told to follow a flight that has landed', pc.map(bare));
+    // offline: nothing is marked, and the same tap sends it later; a full note is never cut
+    const D4 = ny(), f = await as(D4, 'anjo-z5', '2026-12-30T14:30'); act(f, 'open', { id: D4 }); srv.failOn = '/idea/respond'; await act(f, 'here', { id: D4, v: 'a' }); await tick(); const n4 = note(D4, 'anjo-z5'), err = !!f.api.S.sheet; f.api.closeSheet(); await act(f, 'here', { id: D4, v: 'a' }); await tick();
+    const D5 = ny((d) => { d.responses['anjo-z5'].note += ' ' + 'x'.repeat(262); }), g = await as(D5, 'anjo-z5', '2026-12-30T14:30'); act(g, 'open', { id: D5 }); const q5 = g.fetches.length, n5 = note(D5, 'anjo-z5'); await act(g, 'here', { id: D5, v: 'a' }); await tick();
+    check(!/🙌/u.test(n4) && err && note(D4, 'anjo-z5') === '🛬14:20 🛫18:30 🙌a1230' && !posts(g, q5).length && note(D5, 'anjo-z5') === n5 && /Too long/.test(g.rec['#toast'].innerHTML), 'PIA-182 offline it says so and the next tap sends it; a full note says "Too long" and nothing is cut', { n4, err, now: note(D4, 'anjo-z5'), len: n5.length });
+  }
+  {
     // PIA-169: the maker's own In did not land (offline right after Create): the trip is there, and its card asks them
     const t = await boot136({ ls: lsOf([]) }), p0 = nPosts(t); srv.failOn = '/idea/respond';
     const made = await t.api.createTrip({ emoji: '🎉', name: 'New Years', dest: { airport: 'MIA' }, dates: { departure: '2026-12-30', return: '2027-01-03' }, members: [{ name: 'Ashwin', face: '💪', airport: 'LAX', heads: 1 }, { name: 'Leo', face: '🦊', airport: 'JFK', heads: 1 }] }, { me: 0 });
@@ -6669,8 +6702,8 @@ function norm(doc) {
       'PIA-159 New York has no rides: Ashwin\'s pills read LaGuardia (pressed, as planned), JFK, Newark; "1:30p" keeps "1:30" in the field with PM pressed, and the first close saves "🛬13:30" with no hold, "🛬 LGA 1:30 PM ✓"', { note: noteOf(NY, 'ashwin-p8'), toast: toastTxt(n6) });
     // (7) LEGEND: no ☀ / 🌃 halves left; the stop number and the drive's ⏰ keep one meaning each
     const L = a1.api.LEGEND;
-    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 181,
-      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #181 (PIA-181)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
+    check(!Object.keys(L).some((k) => /☀|🌃/.test(L[k][0])) && !('tday' in L) && !('tnight' in L) && L.stopn && L.stopn[0] === '①' && L.lvhome[0] === '⏰' && a1.api.BUILD === 182,
+      'PIA-159 LEGEND has no ☀ / 🌃 (the [AM | PM] segment replaced the halves), names ① (a joined run\'s stops) and keeps ⏰ Leave home; ⚙ #182 (PIA-182)', Object.keys(L).filter((k) => /☀|🌃|①/.test(L[k][0])));
   }
 
   // ═══ PIA-160 family polish ═══
