@@ -340,7 +340,7 @@ function legAp(x, k) { return !x ? '' : k === 'a' || k === 'arr' || k === 0 ? x.
 
 /* ---- conventions inside free-text fields ----
    idea.notes  = ['📌YYYY-MM-DD'] ['🌙N'] caption   (any other text is kept as the caption)
-   answer note = ['📞'] ['🛬HH:MM'] ['🛫HH:MM'] ['🚗'CLAIMS] ['🚌'LEGS] ['🚙'LEGS] ['🐈'LEGS] ['🧺'DISHES] ['🛬'IATA] ['🛫'IATA] ['🧭'] ['🤝'MEET] text
+   answer note = ['📞'] ['🛬HH:MM'] ['🛫HH:MM'] ['🚗'CLAIMS] ['🚌'LEGS] ['🚙'LEGS] ['🐈'LEGS] ['🧺'DISHES] ['🛬'IATA] ['🛫'IATA] ['🧭'] ['🤝'MEET] ['🙌'HERE] text
                  (a legacy trailing '(entered by X)' reads as 📞)
    The Worker trims both fields, so a prefix may end the string.
    PIA-157: the answer note's markers come after 📞 / 🛬 / 🛫 in that fixed order, each followed by a space or the note's end, and a
@@ -353,7 +353,8 @@ function legAp(x, k) { return !x ? '' : k === 'a' || k === 'arr' || k === 0 ? x.
    the markers, it gives way when the note is full. PIA-180: MEET = <IATA><MMDD><HHMM>, a later ride home in the traveler's own answer:
    the family picks them up there, then, not where and when they land (meetOf says when it counts). PIA-181: it may end in
    +<minutes>@<place>: they meet at that place (its spaces written _), that long a drive from home, both as someone typed them; the
-   airport stays, as what a driver's claim names. The next new kind goes after 🤝. Read in any order (a new kind once): the first token that is none of them,
+   airport stays, as what a driver's claim names. PIA-182: HERE = a<MMDD> and / or d<MMDD>: the traveler said they are there (the day they
+   landed) and that they are home (the day they left); each counts only while it is that day of their stay. The next new kind goes after 🙌. Read in any order (a new kind once): the first token that is none of them,
    malformed, or a new kind seen again begins the text. So an older build, which knows fewer kinds, reads the rest as text and writes
    it back byte for byte. */
 var CLAIM_RE = /^([A-Za-z0-9_-]{1,32})\.([ad])([A-Z]{3})(\d\d)(\d\d)$/;
@@ -391,13 +392,20 @@ function driveRead(v) {
   var t = String(v == null ? '' : v).replace(/[\sh]/gi, ''), m = /^(\d{1,2}):?([0-5]\d)$/.exec(t), n = /^\d{1,2}$/.test(t) ? (+t <= 12 ? +t * 60 : +t) : m ? +m[1] * 60 + +m[2] : null;
   return minsOk(n) ? n : null;
 }
-/* the marker that begins s: {k (called arr dep claims bus rent pet dish arrAp depAp lead meet), v, n (its length with the space after it)}, or null */
+/* PIA-182: what a traveler said on the way, as its marker holds it: {a, d} ('MMDD' each, '' not said), or null; hereTok writes it */
+function hereRead(v) {
+  var m = /^(?:a(\d{4}))?(?:d(\d{4}))?$/.exec(String(v || ''));
+  return m && (m[1] || m[2]) && (!m[1] || mdKey(m[1])) && (!m[2] || mdKey(m[2])) ? { a: m[1] || '', d: m[2] || '' } : null;
+}
+function hereTok(o) { var a = o ? mdKey(o.a) : '', d = o ? mdKey(o.d) : ''; return (a ? 'a' + a : '') + (d ? 'd' + d : ''); }
+/* the marker that begins s: {k (called arr dep claims bus rent pet dish arrAp depAp lead meet here), v, n (its length with the space after it)}, or null */
 function noteMark(s) {
   var sp = s.indexOf(' '), tok = sp < 0 ? s : s.slice(0, sp), n = sp < 0 ? s.length : sp + 1, cps = Array.from(tok), g = cps[0] || '', rest = cps.slice(1).join('');
   if (!tok) return null;
   if (tok === '📞') return { k: 'called', v: true, n: n };
   if (tok === '🧭') return { k: 'lead', v: true, n: n };   // (PIA-172)
   if (g === '🤝') { var mt = meetRead(rest); return mt ? { k: 'meet', v: mt, n: n } : null; }   // (PIA-180)
+  if (g === '🙌') { var hr = hereRead(rest); return hr ? { k: 'here', v: hr, n: n } : null; }   // (PIA-182)
   if ((g === '🛬' || g === '🛫') && HHMM_RE.test(rest)) return { k: g === '🛬' ? 'arr' : 'dep', v: rest, n: n };
   if ((g === '🛬' || g === '🛫') && IATA_CODE_RE.test(rest)) return { k: g === '🛬' ? 'arrAp' : 'depAp', v: rest, n: n };   // (PIA-159)
   if (g === '🚗' && rest) { var cl = rest.split(',').map(claimOf); return cl.every(Boolean) ? { k: 'claims', v: cl, n: n } : null; }
@@ -535,7 +543,7 @@ var LEGACY_PROXY_RE = /\s*\(entered by [^()]*\)\s*$/;
    airport markers, honored or not), lead (PIA-172: they organize the trip), meet (PIA-180: their later ride home, honored or not, or null),
    text} */
 function parseRespNote(note) {
-  var s = typeof note === 'string' ? note : '', o = { called: false, arr: '', dep: '', claims: [], bus: '', rent: '', pet: '', dish: [], arrAp: '', depAp: '', lead: false, meet: null }, seen = {}, m;
+  var s = typeof note === 'string' ? note : '', o = { called: false, arr: '', dep: '', claims: [], bus: '', rent: '', pet: '', dish: [], arrAp: '', depAp: '', lead: false, meet: null, here: null }, seen = {}, m;
   for (;;) {
     m = noteMark(s);
     // (📞 / 🛬 / 🛫 read as they always have, a repeat too; each later kind once)
@@ -546,7 +554,7 @@ function parseRespNote(note) {
   o.text = s.trim();
   return o;
 }
-/* the note, its markers in the fixed order; mk = {claims, bus, rent, pet, dish, arrAp, depAp, lead, meet} (optional). PIA-157: null when the markers
+/* the note, its markers in the fixed order; mk = {claims, bus, rent, pet, dish, arrAp, depAp, lead, meet, here} (optional). PIA-157: null when the markers
    and times alone pass the Worker's 280 (a marker is never clipped); typed text after them is clipped as before */
 function buildRespNote(called, arr, dep, text, mk) {
   var parts = [], k = mk || {}, cl = uniq((Array.isArray(k.claims) ? k.claims : []).map(claimTok).filter(Boolean)), ds = dishesOf(k.dish);
@@ -560,12 +568,13 @@ function buildRespNote(called, arr, dep, text, mk) {
   if (isIata(k.depAp)) parts.push('🛫' + k.depAp);
   if (k.lead) parts.push('🧭');
   if (meetTok(k.meet)) parts.push('🤝' + meetTok(k.meet));
+  if (hereTok(k.here)) parts.push('🙌' + hereTok(k.here));
   if (parts.join(' ').length > TEXT_MAX.note) return null;
   if (text && String(text).trim()) parts.push(String(text).trim());
   return clip(parts.join(' '), TEXT_MAX.note);
 }
 /* the markers a parsed note carries, as buildRespNote takes them */
-function noteMarks(n) { return { claims: n.claims, bus: n.bus, rent: n.rent, pet: n.pet, dish: n.dish, arrAp: n.arrAp || '', depAp: n.depAp || '', lead: !!n.lead, meet: n.meet || null }; }
+function noteMarks(n) { return { claims: n.claims, bus: n.bus, rent: n.rent, pet: n.pet, dish: n.dish, arrAp: n.arrAp || '', depAp: n.depAp || '', lead: !!n.lead, meet: n.meet || null, here: n.here || null }; }
 
 /* ---- Google Flights tfs encoder (scratchpad gf-tfs.js, live-verified 2026-10-17) ----
    Schema: fast-flights / krisukox protobuf with Google's envelope. o = {legs:[{date, from:[], to:[]}], adults, trip:1 RT|2 OW|3 multi}.
@@ -842,6 +851,8 @@ function tripModel(doc, ctx) {
     // Google Flights links and fare keys)
     var arrAp = apHonored(dest, booked, note.arr, A, note.arrAp) ? note.arrAp : A, depAp = apHonored(dest, booked, note.dep, H, note.depAp) ? note.depAp : H;
     var meet = traveler && booked && hasDates && !bad && note.bus.indexOf('a') < 0 && note.rent.indexOf('a') < 0 ? meetOf(note.meet, dest, d1, d2, note.arr) : null;
+    // PIA-182: said on the way, and only about these days of theirs (a moved trip forgets it)
+    var flew = traveler && booked && hasDates && !bad ? note.here : null, isHere = !!flew && flew.a === mdKey(d1) && today >= d1, isHome = !!flew && flew.d === mdKey(d2) && today >= d2;
     var link = null, why = '', keys = [];
     if (traveler) {
       why = legWhy(dest, O, d1, d2, today, originCode);
@@ -877,6 +888,7 @@ function tripModel(doc, ctx) {
       ground: { a: note.bus.indexOf('a') >= 0 ? 'bus' : note.rent.indexOf('a') >= 0 ? 'rent' : '', d: note.bus.indexOf('d') >= 0 ? 'bus' : note.rent.indexOf('d') >= 0 ? 'rent' : '' },
       // PIA-180: their later ride home {ap, day, t} (PIA-181: and {place, mins}), null: the family meets them where and when they land
       meet: meet,
+      here: isHere, safe: isHome,   // PIA-182: they said they are there; they said they are home
       claims: note.claims, pet: note.pet, dish: note.dish, marks: noteMarks(note), lead: note.lead,
       // PIA-158: the family preset's key ('' for anyone else): whose pet this member has (PETS, petOf)
       fam: familyKey(m),
@@ -1792,6 +1804,38 @@ function petLeg(x, kind) { var p = petOf(x); return p && p.flies && p.legs.index
 function petCan(x) { var p = x && hasOwn(PETS, x.fam) ? PETS[x.fam] : null; return p && p.flies ? p : null; }
 /* every member's pet on this trip, by member code (petOf) */
 function petsOf(model) { var o = {}; ((model && model.members) || []).forEach(function (x) { var p = petOf(x); if (p) o[x.code] = p; }); return o; }
+/* PIA-182: 🙌 in the traveler's own answer, from their own phone only: leg 'a' (I'm here) or 'd' (I'm home), on or taken back. It holds that
+   leg's own day. null: nothing to say then (not booked, before that day, over a week after it), a closed trip, or no change */
+function herePatch(doc, code, leg, on, today) {
+  if (!doc || !doc.id || docClosed(doc) || !isIso(today) || (leg !== 'a' && leg !== 'd')) return null;
+  var model; try { model = tripModel(doc, { today: today, now: 0 }); } catch (e) { return null; }
+  var x = model.members.filter(function (m) { return m.code === code; })[0] || null;
+  if (!x || !x.traveler || !x.booked || !x.d1 || x.bad || (leg === 'a' ? x.here : x.safe) === !!on) return null;
+  var day = leg === 'a' ? x.d1 : x.d2, h = x.marks.here || { a: '', d: '' }; if (today < day || today > addD(day, 7)) return null;
+  // (a mark of days they no longer have goes with this write)
+  var v = { a: x.here ? h.a : '', d: x.safe ? h.d : '' }; v[leg] = on ? mdKey(day) : '';
+  return { here: hereTok(v) ? v : null };
+}
+function hereRequest(doc, code, leg, on, today) { var p = herePatch(doc, code, leg, on, today); return p ? respondRequest(doc, code, p, { by: 'self' }) : null; }
+/* its guard on the fresh record: 'closed', 'same' (it says so already), 'gone' (the booking or the days changed), '' it can go */
+function hereGuard(fresh, code, leg, on, today) {
+  if (!fresh || docClosed(fresh)) return 'closed';
+  if (herePatch(fresh, code, leg, on, today)) return '';
+  var m; try { m = tripModel(fresh, { today: today, now: 0 }); } catch (e) { return ''; }
+  var x = m.members.filter(function (y) { return y.code === code; })[0];
+  return x && x.booked && (leg === 'a' ? x.here : x.safe) === !!on ? 'same' : 'gone';
+}
+/* PIA-182: the words that go to the family with it: "🎉 New Year’s: I’ve landed at Miami (MIA). Still to land: Ashwin 3:05 PM.", "🎉 New
+   Year’s: I’m home safe." (only someone whose time is still
+   to come: whoever is due may simply not have said so.) Names, landing times and an airport only: never a price, a note, a key or a token. '' for nobody */
+function hereText(model, code, leg, roll) {
+  var by = {}, x; model.members.forEach(function (m) { by[m.code] = m; }); x = by[code]; if (!x) return '';
+  var us = x.headcount > 1, t = String(model.title || '').trim(), head = t ? t + ': ' : '';
+  if (leg === 'd') return head + (us ? 'We’re' : 'I’m') + ' home safe.';
+  var due = roll && roll.leg === 'a' ? roll.list.filter(function (l) { return l.ahead && !l.done && l.code !== code; }) : [], more = due.length - 3;
+  return head + (us ? 'We’ve' : 'I’ve') + ' landed' + (x.arrAp ? ' at ' + rideWhere(x.arrAp) : '') + '.' +
+    (due.length ? ' Still to land: ' + due.slice(0, 3).map(function (l) { return rideName(by[l.code]) + ' ' + h12(l.t); }).join(', ') + (more > 0 ? ' and ' + more + ' more' : '') + '.' : '');
+}
 /* the pet's write: the owner's own answer with its 🐈 legs ('ad' both ways, '' not coming), by 'self' or the organizer's for him
    ('keep': no 📞 added, one there kept), through respondRequest → respond() / freshWrite. null: a closed or past trip, a member who is not a traveler
    who answered In or Maybe, one whose preset has no pet that flies, the organizer's write for someone on a v1 trip, no change, or (petRequest
@@ -2219,8 +2263,9 @@ function noteRoom(called, arr, dep, mk) { var p = buildRespNote(called, arr, dep
    airport that fails it builds nothing; a carried one that fails it is dropped (a stale or hand-typed one never survives a write).
    An airport never answers for a host (their promotion counts only HOST_MARKS).
    PIA-172: lead (true: 🧭, this member organizes the trip) goes with an answer and never refuses one.
-   PIA-180: meet ({ap, day, t}, PIA-181: and {place, mins}, null none), a later ride home; and a host's first own days are an answer too (they are home then). */
-var MARK_KEYS = ['claims', 'bus', 'rent', 'pet', 'dish', 'arrAp', 'depAp', 'meet'];
+   PIA-180: meet ({ap, day, t}, PIA-181: and {place, mins}, null none), a later ride home; and a host's first own days are an answer too (they are home then).
+   PIA-182: here ({a, d}, null none), what they said on the way. */
+var MARK_KEYS = ['claims', 'bus', 'rent', 'pet', 'dish', 'arrAp', 'depAp', 'meet', 'here'];
 var HOST_MARKS = ['claims', 'bus', 'rent', 'pet', 'dish'];
 function respondRequest(doc, code, patch, opts) {
   opts = opts || {}; patch = patch || {};
@@ -2239,6 +2284,7 @@ function respondRequest(doc, code, patch, opts) {
   if (['arrAp', 'depAp'].some(function (k) { return has(k) && patch[k] !== '' && !isIata(patch[k]); })) return null;
   if (has('claims') && (!Array.isArray(patch.claims) || patch.claims.some(function (c) { return !claimTok(c); }))) return null;
   if (has('meet') && patch.meet && !meetTok(patch.meet)) return null;
+  if (has('here') && patch.here && !hereTok(patch.here)) return null;
   if (has('dish') && (!Array.isArray(patch.dish) || patch.dish.length > 3 || dishesOf(patch.dish).length !== patch.dish.length)) return null;
   var home = normIata(mem.airport);
   var origin = has('origin') ? normIata(patch.origin) : (prev && isIata(prev.origin) && prev.origin !== home ? prev.origin : '');
@@ -2297,8 +2343,8 @@ function bookedRequests(doc, code, booked, opts) {
   var had = parseRespNote(r && r.note);
   // (PIA-159: …and both airport markers, whenever any of the four is there; a hub field a marker set, hubNear it, goes back to the
   // destination with it, while a hub pick of their own stays)
-  if (!booked && r.booked && (had.arr || had.dep || had.arrAp || had.depAp)) {
-    var dst = docDest(doc), cp = { arrTime: '', depTime: '', arrAp: '', depAp: '' };
+  if (!booked && r.booked && (had.arr || had.dep || had.arrAp || had.depAp || had.here)) {
+    var dst = docDest(doc), cp = { arrTime: '', depTime: '', arrAp: '', depAp: '' }; if (had.here) cp.here = null;
     [['arrAp', 'arrive_at'], ['depAp', 'leave_from']].forEach(function (p) { var v = had[p[0]], hn = v ? hubNear(dst, v) : ''; if (v && r[p[1]] && r[p[1]] === hn) cp[p[1]] = ''; });
     var clear = respondRequest(doc, code, cp, { by: opts && opts.by === 'self' ? 'self' : 'keep' });
     if (clear) out.push(clear);
@@ -3106,6 +3152,52 @@ function travelWindow(model, code, today) {
   var x = model.members.filter(function (m) { return m.code === code; })[0] || null;
   return !!x && x.traveler && x.booked && !!x.d1 && !!x.d2 && !x.bad && isIso(today) && today >= addD(x.d1, -1) && today <= x.d2;
 }
+/* PIA-182: where a booked traveler is in their travel days, by this phone's clock and what they said (🙌): the card said "Follow your
+   flight" from the day before until the day home, New Year's Eve included.
+     fly   the day before, then until half an hour before they land      land  from then for 12 hours, until they say they are there
+     stay  there (they said so, or those hours are over)                  back  the day before they leave, then until an hour after
+     home  from then for a day and a half, until they say they are home    safe  they said so
+   With no time a whole day is fly or back, and the day after they leave is home. A closed or removed trip takes no more answers, and a trip of one
+   has nobody to tell: never land, home or safe there. '' outside those days, for anyone not booked, or with no clock (hhmm) */
+function sinceMin(day, t, today, hhmm) { return isIso(day) && HHMM_RE.test(String(t || '')) ? diffD(day, today) * 1440 + hm(hhmm) - hm(t) : null; }
+function travelPhase(model, code, today, hhmm) {
+  var x = model.members.filter(function (m) { return m.code === code; })[0] || null;
+  if (!x || !x.traveler || !x.booked || !x.d1 || !x.d2 || x.bad || !isIso(today) || !HHMM_RE.test(String(hhmm || ''))) return '';
+  var asks = !model.closed && model.decision !== 'dropped' && !model.solo, inn = sinceMin(x.d1, x.arrTime, today, hhmm), off = sinceMin(x.d2, x.depTime, today, hhmm);
+  if (today >= x.d2 && x.safe) return asks ? 'safe' : '';
+  if (off === null ? today === addD(x.d2, 1) : off >= 60 && off < 2160) return asks ? 'home' : '';
+  if (today > x.d2 || today < addD(x.d1, -1)) return '';
+  if (!x.here) {
+    if (today < x.d1 || (inn === null ? today === x.d1 : inn < -30)) return 'fly';
+    if (inn !== null && inn < 720) return asks ? 'land' : 'stay';
+  }
+  return today === x.d2 || (today === addD(x.d2, -1) && today > x.d1) ? 'back' : 'stay';
+}
+/* PIA-182: the roll on a day people land ('a') or fly home ('d'): who said they are there, or home, then the rest by their time. →
+   {leg, list: [{code, t, done, ahead (its time is still to come)}], wait: codes still to come and silent (never me), all: every traveler in it said so}, or null: nobody but
+   me is on it, no clock, or the trip removed. someone is waited on until two hours after their own time (on the
+   way home from an hour after it, for 12): an older silence is not asked about, and never read as a landing */
+function rollCall(model, today, hhmm) {
+  if (!isIso(today) || !HHMM_RE.test(String(hhmm || '')) || model.decision === 'dropped') return null;
+  var me = model.me, on = model.travelers.filter(function (x) { return x.booked && x.d1 && x.d2 && !x.bad; });
+  var of = function (leg) {
+    return on.filter(function (x) {
+      var m = leg === 'a' ? sinceMin(x.d1, x.arrTime, today, hhmm) : null;
+      return leg === 'a' ? today === x.d1 || (m !== null && m >= 0 && m < 720) : today === x.d2 || today === addD(x.d2, 1);
+    });
+  };
+  var ph = me ? travelPhase(model, me.code, today, hhmm) : '', A = of('a'), D = of('d'), leg = ph === 'back' || ph === 'home' || ph === 'safe' || !A.length ? 'd' : 'a', L = leg === 'a' ? A : D;
+  if (!L.some(function (x) { return !me || x.code !== me.code; })) return null;
+  var list = L.map(function (x, i) { return { code: x.code, t: leg === 'a' ? x.arrTime : x.depTime, done: leg === 'a' ? x.here : x.safe, i: i, m: sinceMin(leg === 'a' ? x.d1 : x.d2, leg === 'a' ? x.arrTime : x.depTime, today, hhmm) }; });
+  list.sort(function (a, b) { return (b.done - a.done) || (a.m === null) - (b.m === null) || (a.m === null ? 0 : b.m - a.m) || a.i - b.i; });
+  var going = model.travelers.filter(function (x) { return x.answered; });
+  return { leg: leg, list: list.map(function (l) { return { code: l.code, t: l.t, done: l.done, ahead: l.m !== null && l.m < 0 }; }),
+    wait: list.filter(function (l) { return !l.done && l.m !== null && (leg === 'a' ? l.m < 120 : l.m >= 60 && l.m < 720) && !(me && l.code === me.code); }).map(function (l) { return l.code; }),
+    all: going.every(function (x) { return leg === 'a' ? x.here : x.safe; }) };
+}
+/* PIA-182: a holiday's own greeting, on its day; '' on any other */
+var HOLIDAY_WISH = { 'h-ny': 'Happy New Year', 'h-jul': 'Happy July 4', 'h-tg': 'Happy Thanksgiving', 'h-xm': 'Merry Christmas' };
+function wishOn(day) { var h = isIso(day) ? holidayOn(day) : null; return h && hasOwn(HOLIDAY_WISH, h.k) ? HOLIDAY_WISH[h.k] : ''; }
 /* PIA-154: the organizer can lock the dates now: his phone, an updated (v2) trip still open, not over and not locked yet, with a
    plan and a destination (the Worker's chosen needs both) that has not begun */
 function lockable(model, today) {
@@ -3133,14 +3225,17 @@ function primaryAction(model, today, hhmm) {
     return rd().open > 0 && (model.org || (!!me && keepsHome(me, rideHome(model)) && rd().runs.some(function (r) { return r.state === 'open' && r.upcoming && r.candidates.indexOf(me.code) >= 0; })));
   };
   var rideStep = function () { return drive() ? 'drive' : ask() ? 'rides' : 'none'; };
-  if (model.decision === 'dropped' || model.closed) return me && travelWindow(model, me.code, today) ? 'track' : drive() ? 'drive' : 'none';
-  if (model.solo) return me.booked ? (travelWindow(model, me.code, today) ? 'track' : 'none') : model.dest && me.d1 && !me.bad && me.d1 >= today ? 'book' : 'none';
+  // PIA-182: with a clock, Track only while there is a flight ahead (fly, back); there, a ride of mine or nothing
+  var ph = me ? travelPhase(model, me.code, today, hhmm) : '', track = !!me && travelWindow(model, me.code, today) && (!ph || ph === 'fly' || ph === 'back');
+  if (model.decision === 'dropped' || model.closed) return track ? 'track' : drive() ? 'drive' : 'none';
+  if (model.solo) return me.booked ? (track ? 'track' : 'none') : model.dest && me.d1 && !me.bad && me.d1 >= today ? 'book' : 'none';
+  if (ph && ph !== 'fly') return ph === 'back' ? 'track' : ph === 'land' || ph === 'home' ? ph : rideStep();   // (an organizer who never locked is there too)
   if (model.org && !model.locked) {
     var waiting = model.members.some(function (x) { return !x.host && x.status === 'waiting'; });
     if (model.legacy) return waiting ? 'share' : 'none';
     return waiting ? 'share' : lockable(model, today) ? 'lock' : 'share';
   }
-  if (me && me.traveler && me.booked) return travelWindow(model, me.code, today) ? 'track' : timesBy(model, me.code) === 'self' && !me.arrTime ? 'times' : rideStep();
+  if (me && me.traveler && me.booked) return track ? 'track' : timesBy(model, me.code) === 'self' && !me.arrTime ? 'times' : rideStep();
   if (me && me.traveler && me.answered && model.locked && !me.booked && !!me.d1 && me.d1 >= today) return 'book';
   return rideStep();
 }
@@ -3232,15 +3327,21 @@ function tripPath(model, today) {
    who: whom the trip still waits on, never me (before the 🔒 who has not answered, even once someone has booked early; after it who
    has not booked). alt, a quiet second line: 'flights' (a traveler who answered can look at Google
    Flights before the 🔒: earlyBook) or 'remind' (the organizer, with a step of his own while others wait), else ''.
+   PIA-182, on my travel days (ph: travelPhase): land and home ask me to say so (🙌), stay and safe are quiet; track stays while a
+   flight is ahead, with alt 'here' on the day I land; alt 'track' beside land, 'again' beside home once the trip is over. roll:
+   rollCall's, on whatever step a phone has that day
    PIA-173, a trip of one: dates → place → book → track / set, never answer, share, lock or wait; its landing time is alt 'times' */
 function nextStep(model, today, hhmm) {
-  var me = model.me, pa = primaryAction(model, today, hhmm), org = !!model.org, out = function (k, o) { o = o || {}; return { k: k, who: o.who || [], alt: o.alt || '', also: o.also || '' }; };
-  if (model.closed || model.decision === 'dropped' || tripOver(model, today)) return out(pa === 'track' || pa === 'drive' ? pa : model.decision !== 'dropped' && tripOver(model, today) ? 'again' : 'over');
+  var me = model.me, pa = primaryAction(model, today, hhmm), org = !!model.org, out = function (k, o) { o = o || {}; return { k: k, who: o.who || [], alt: o.alt || '', also: o.also || '', ph: ph, roll: roll }; };
+  var ph = me ? travelPhase(model, me.code, today, hhmm) : '', roll = model.solo ? null : rollCall(model, today, hhmm), over = tripOver(model, today);
+  if (ph === 'home') return out('home', { alt: over ? 'again' : '' });
+  if (model.closed || model.decision === 'dropped' || tripOver(model, today)) return out(pa === 'track' || pa === 'drive' ? pa : model.decision === 'dropped' ? 'over' : over ? 'again' : ph === 'stay' ? 'stay' : 'over');
   var wait = model.members.filter(function (x) { return (model.locked ? waitsOn(model, x) : pathStop(model, x, today) === 'ask') && !(me && x.code === me.code); }).map(function (x) { return x.code; });
-  if (model.solo) return pa !== 'none' ? out(pa) : me.booked ? out('set', { alt: timesBy(model, me.code) === 'self' && !me.arrTime ? 'times' : '' })
+  if (model.solo) return pa !== 'none' ? out(pa) : ph === 'stay' ? out('stay') : me.booked ? out('set', { alt: timesBy(model, me.code) === 'self' && !me.arrTime ? 'times' : '' })
     : !model.locked && (!model.plan || model.plan.s < today) ? out('dates') : !model.dest ? out('place') : out('mydays');
   if (awaitsMe(model)) return out('answer', { who: wait, also: pa === 'drive' || pa === 'rides' || pa === 'track' ? pa : '' });
   if (!me && !org) return out('face');
+  if (ph && ph !== 'fly') return pa !== 'none' ? out(pa, { alt: pa === 'land' ? 'track' : '' }) : out(ph);
   var look = me && me.answered && earlyBook(model, me.code, today) && !me.booked ? 'flights' : '';
   if (org && !model.locked) {
     if (pa === 'lock') return out('lock', { alt: look });
@@ -3248,7 +3349,7 @@ function nextStep(model, today, hhmm) {
     if (model.legacy) return out('update');
     return !model.plan || model.plan.s < today ? out('dates') : !model.dest ? out('place') : out('share');
   }
-  if (pa !== 'none') return out(pa, { who: wait, alt: org && wait.length ? 'remind' : '' });
+  if (pa !== 'none') return out(pa, { who: wait, alt: ph === 'fly' && pa === 'track' && today === me.d1 && !model.closed ? 'here' : org && wait.length ? 'remind' : '' });
   if (me && me.status === 'out' && !org) return out('out');
   if (me && me.traveler && model.locked && !me.booked) return out('mydays', { who: wait });
   if (wait.length) return out('wait', { who: wait, alt: look });
@@ -3873,7 +3974,7 @@ if (typeof module !== 'undefined' && module.exports) {
     wordsIn: wordsIn, capTyped: capTyped, firstWords: firstWords, cleanName: cleanName, joinLink: joinLink, parseJoin: parseJoin,
     legacyDraft: legacyDraft, groupPresets: groupPresets, freeFace: freeFace, FAMILY_KEY: FAMILY_KEY,
     fitTyped: fitTyped, keepName: keepName, CAPTION_CHARS: CAPTION_CHARS, owedSync: owedSync,
-    whoAmI: whoAmI, primaryAction: primaryAction, travelWindow: travelWindow, lockable: lockable, bookToggle: bookToggle,
+    whoAmI: whoAmI, primaryAction: primaryAction, travelWindow: travelWindow, travelPhase: travelPhase, rollCall: rollCall, wishOn: wishOn, hereRead: hereRead, hereTok: hereTok, herePatch: herePatch, hereRequest: hereRequest, hereGuard: hereGuard, hereText: hereText, lockable: lockable, bookToggle: bookToggle,
     SHIFT_STEPS: SHIFT_STEPS, moveRange: moveRange, planShift: planShift, holidayPick: holidayPick, planCheck: planCheck, planDelta: planDelta,
     windowDelta: windowDelta, clearDelta: clearDelta, ownDays: ownDays, legShift: legShift, flightEnds: flightEnds, dayPeople: dayPeople, calendarDay: calendarDay, datesRole: datesRole, datesHeld: datesHeld, mineVsPlan: mineVsPlan,
     bookSlot: bookSlot, earlyBook: earlyBook, waitsOn: waitsOn, whoSet: whoSet, PATH_STOPS: PATH_STOPS, tripPath: tripPath, nextStep: nextStep, typedTime: typedTime, timesBy: timesBy, timesRequest: timesRequest, paidCheck: paidCheck, paidHeld: paidHeld, typedPaid: typedPaid,

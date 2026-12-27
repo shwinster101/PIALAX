@@ -348,7 +348,7 @@ const COACH_MAX = 6;
 const COACH_OK = ['Your city, then others Skip', 'Tap first day, then last Skip', 'Good dates? Tap Create Skip', 'Everyone answers from one link Skip', 'Then everyone can book Skip', 'Booked? Tick the box Skip', 'Tap your face'];
 // PIA-171: a Watchlist card's one status line and its price's age (data-stat): at most 6 words a card, inside a card of the list only
 const STAT_MAX = 6;
-const STEP_IN = '#screen .path .pw, #screen .step .sth, #screen .step .btn, #screen .step .stq';
+const STEP_IN = '#screen .path .pw, #screen .step .sth, #screen .step .btn, #screen .step .stq, #screen .step .roll .rg';   // (PIA-182: a landing time in the roll)
 const LBL3_OK = ['Lock dates', 'I booked', 'Landing time', 'Track', 'Lands', 'Leaves', 'Tue', 'Wed', 'Thu', 'Hosting', 'Rides'];
 const LBL3_DAYS = ['Tue', 'Wed', 'Thu'];   // (Calendar's weekday header only)
 const LBL3_KEY = ['Hosting'];   // (PIA-156: the trip page's key rows only, inside #screen .wk .wkl)
@@ -455,7 +455,7 @@ async function main() {
     page.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) consoleErrs.push(name + ': ' + m.text()); });
     page.on('pageerror', (e) => consoleErrs.push(name + ': PAGEERROR ' + e.message));
     if (o.installClock) await page.clock.install({ time: new Date(NOW_ISO) });
-    else await page.clock.setFixedTime(new Date(NOW_ISO));
+    else await page.clock.setFixedTime(new Date(o.now || NOW_ISO));   // (PIA-182: o.now, another day)
     await page.addInitScript(([seed, clipOk, share]) => {
       if (!sessionStorage.getItem('__seeded')) {
         sessionStorage.setItem('__seeded', '1');
@@ -3877,6 +3877,31 @@ async function main() {
     const ok = (o, place, short) => o.saved && o.taps === 4 && o.drive === '3:00' && o.focus === 'meet-d' && !o.key.length && !o.small.length && Math.max(o.empty, o.m, o.r) <= POPUP_MAX && Math.max(o.wm, o.wr, ...o.page) <= 0 && o.txt.includes('📍' + place) && /12:00–3:00/.test(o.txt.replace(/\u00a0/g, ' ')) && o.btn.includes('📍' + short) && o.btn.includes(', ' + place);
     check(ok(q.two, 'Swadesi Cafe', 'Swadesi Cafe'), 'PIA-181 the organizer names the cafe in 4 taps, a time, a place and a drive: both answers carry it, P-rides and Mom & Dad\'s button say it; at 320px and at the largest text', Object.assign({}, q.two, { doc: undefined }));
     check(ok(q.seven, 'The Art Institute of Chicago', 'The Art…'), 'PIA-181 the same with seven in the car and the longest place, inside the words; the button keeps its first two', Object.assign({}, q.seven, { doc: undefined }));
+  });
+  defSection('b', 'PIA-182 the travel days with real taps through the real Worker: I\'m here, the family told, the trip, the flight home, I\'m home; for three and for eight, within the words, at 320px and the largest text', async () => {
+    const F = [['momdad-h0', '🌽 Mom & Dad', 'PIA', 2, '🛬13:40 🛫12:15'], ['anjo-h1', '🗽 Anjo', 'LGA', 1, '🛬14:20 🛫18:30'], ['ashwin-h2', '💪 Ashwin', 'LAX', 1, '🛬15:05 🛫17:20'], ['bartholomew-h3', '🦊 Bartholomew Montgomery-Fitzgerald', 'DEN', 1, '🛬14:25 🛫15:20'], ['cy-h4', '🐨 Cy', 'SEA', 1, '🛬11:40 🛫16:30'], ['dee-h5', '🦁 Dee', 'BOS', 1, '🛬12:30 🛫16:50'], ['eve-h6', '🐯 Eve', 'ATL', 1, '🛬22:50 🛫17:00'], ['fay-h7', '🐸 Fay', 'SFO', 1, '🛬21:20']];
+    const until = async (page, f) => { for (let t = 0; t < 8000; t += 50) { if (await f()) return true; await page.waitForTimeout(50); } return false; };
+    const run = async (id, n, width) => {
+      const at = 'PIA-182 (' + n + ' flying) › ', o = { wide: [], small: [] }, me = 'anjo-h1';
+      DOC[id] = mkDoc(id, '🎉 New Year’s', 'MIA', { departure: '2026-12-30', return: '2027-01-03' }, '', F.slice(0, n), Object.fromEntries(F.slice(0, n).map(([c,, ap,, note], i) => [c, { origin: ap, booked: true, note: note + (n > 3 && i !== 1 && i < 6 ? ' 🙌a1230' : '') }])), 'chosen');
+      DOC[id].decision.chosen = { airport: 'MIA', city: 'Miami', departure: '2026-12-30', return: '2027-01-03' };
+      const P = await phone('guest', { worker: true, width, share: true, now: '2026-12-30T22:30:00Z', ls: { pialax_watchlist_v2: listRec([id]), pialax_idea_me_v1: { [id]: me }, pialax_ui_v1: { v1read: 1, party: { [id]: 1 } } }, url: '?idea=' + id }), p = P.page, note = () => (JSON.parse(P.net.kv.map.get('idea:' + id)).responses[me] || {}).note || '';
+      const look = async (what) => {   // the page's words, nothing past its edge at both text sizes, every target 44px, and what the card says
+        await measureScreen(p, at + what); const over = () => p.evaluate((w) => Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('#screen .step, #screen .step *')].map((e) => Math.round(e.getBoundingClientRect().right))) - w, width);
+        o.wide.push(await over()); const tag = await p.addStyleTag({ content: 'html{font-size:23px!important}' }); await settle(p, 80); o.wide.push(await over()); await tag.evaluate((e) => e.remove()); await settle(p, 60);
+        o.small.push(...await p.$$eval('#screen .step button, #screen .step a', (es) => es.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.textContent))); const c = await cardNow(p); return c.k + ' ' + c.say.replace(/^Next /, '');
+      };
+      const day = async (iso) => { await p.clock.setFixedTime(new Date(iso)); await p.reload(); await settle(p, 350); if (!(await p.$('#screen .step'))) { await openCard(p, id); await settle(p, 250); } };
+      o.landed = await look('landed'); o.tap1 = await fingerTap(p, '#screen .step [data-act="here"]'); await until(p, () => note().endsWith('🙌a1230')); await settle(p, 300); o.here = await look('said I\'m here'); o.n1 = note();
+      await fingerTap(p, '#screen .step [data-act="tellhere"]'); await settle(p, 250); o.sent = await p.evaluate(() => (window.__shared || []).slice(-1)[0]); o.told = await look('and told the group'); o.again = !!(await p.$('#screen .step [data-act="tellhere"]'));
+      await day('2026-12-31T20:00:00Z'); o.stay = await look('the day after'); await day('2027-01-03T18:00:00Z'); o.back = await look('the day home'); await day('2027-01-04T06:30:00Z'); o.home = await look('home?');
+      await fingerTap(p, '#screen .step [data-act="here"]'); await until(p, () => note().endsWith('🙌a1230d0103')); await settle(p, 300); o.safe = await look('said I\'m home'); o.n2 = note(); await P.ctx.close(); return o;
+    };
+    const q = { three: await run('nyTravelDaysThree00001', 3, 320), eight: await run('nyTravelDaysEight00002', 8, 320) };
+    const ok = (o) => o.tap1 && o.landed === 'land Have you landed?' && o.n1 === '🛬14:20 🛫18:30 🙌a1230' && /^stay Waiting on /.test(o.here) && o.told === o.here && !o.again && /^🎉 New Year’s: I’ve landed at Miami \(MIA\)\. Still to land: [^$]*\.$/.test(o.sent.text) && /^https:\/\/pialax\.pages\.dev\/i\/ny/.test(o.sent.url) &&
+      o.stay === 'stay Enjoy the trip' && o.back === 'track Your flight home' && o.home === 'home Home safe?' && o.n2 === '🛬14:20 🛫18:30 🙌a1230d0103' && /^safe Waiting on /.test(o.safe) && Math.max(...o.wide) <= 0 && !o.small.length;
+    check(ok(q.three), 'PIA-182 three phones\' worth of New Year\'s: landed, here, told once, the trip, the flight home, home; one tap each, at 320px and at the largest text', q.three);
+    check(ok(q.eight), 'PIA-182 the same with eight people, five of them there already: faces, then the next two to land, inside the words', q.eight);
   });
   defSection('b', 'PIA-178 fewest drives with real taps through the real Worker: the group\'s total to the two choices in one tap, told to the family in another; never past 20 words, however many fly', async () => {
     const day = '2026-11-20', F = [['ashwin-d1', '💪 Ashwin', 'LAX'], ['anjo-d2', '🗽 Anjo', 'LGA'], ['bartholomew-d3', '🦊 Bartholomew Montgomery-Fitzgerald', 'DEN'], ['cy-d4', '🐨 Cy', 'SEA'], ['dee-d5', '🦁 Dee', 'BOS'], ['eve-d6', '🐯 Eve', 'ATL'], ['fay-d7', '🐸 Fay', 'MIA']];

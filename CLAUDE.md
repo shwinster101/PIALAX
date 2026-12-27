@@ -63,7 +63,7 @@ pivot. A missing fare remains unsearched; no synthetic total or estimated week.
 Answer-note markers (PIA-157) come after 📞/🛬/🛫 in one fixed order (🚗 claims,
 🚌, 🚙, 🐈, 🧺, 🛬 airport, 🛫 airport (PIA-159; only an airport outside the hub,
 on a booked leg with a time), 🧭 (PIA-172: whoever organizes the trip, in their own
-answer; the first to go when a note is full), 🤝 (PIA-180: a later ride home), then the text); a new marker kind is only ever
+answer; the first to go when a note is full), 🤝 (PIA-180: a later ride home), 🙌 (PIA-182: said they are there, or home), then the text); a new marker kind is only ever
 appended last, so an older build keeps the markers it does not know as text,
 byte for byte. A
 ride claim lives in the driver's own answer; runs and ⏰ are derived, never
@@ -120,6 +120,13 @@ They can meet anywhere (PIA-181): the marker may end in `+<minutes>@<place>`, sp
 both typed (P-meet's 📍); the drive home from there is never guessed. The airport before it stays, for the drivers' claims, but
 `run.place` is where they meet: use `stopWhere`, never `rideWhere(r.ap)`, to name it. Such a run joins no other. `run.from` is
 where its drivers land first, untimed. The place is readable by anyone with the trip's link.
+
+The travel days (PIA-182): a booked traveler's card follows the phone's clock through the model's `travelPhase` (fly, land, stay, back,
+home, safe) and `rollCall` (who said so, whom the day waits on), both derived on each render; `poll` redraws when the phase moves
+(`phasePassed`). `🙌a<MMDD>d<MMDD>` in the traveler's own answer (`hereRequest`, from their own phone only) says they are there (the day
+they land) and home (the day they leave); each counts only while it is that day of their stay, and un-booking takes it away. Only a tap
+marks anyone: a landing is never claimed from the clock. Not asked on a paid or removed trip or on a trip of one. The message is
+`hereText`'s; `pialax_ui_v1.told` keeps that it went.
 
 The trip page has one call to action (PIA-169): the model's `tripPath` (Ask → Lock →
 Book → Go, travelers standing at the stop they still have to do; hosts and Out stand
@@ -225,7 +232,8 @@ PIA-174 added "Same crew again?" ("Go again?") and "Plan again", 20 states re-ba
 PIA-178 added "Fewest drives" and "Cheapest" (P-drives, and its button in P-total), no recorded state changed;
 PIA-179 added "Last time" (trip page, P-last, the days step), "Low", "weeks before" and "This time", no recorded state changed;
 PIA-180 added "Ride home" (P-meet), no recorded state changed;
-PIA-181 added "Place" (P-meet's field), no recorded state changed.
+PIA-181 added "Place" (P-meet's field), no recorded state changed;
+PIA-182 added the travel days' titles and buttons on the next-step card ("Have you landed?", "I’m here", "Home safe?" and the rest), no recorded state changed.
 
 Preserve strict CSP, exact d3/topojson paths and their frozen SRI hashes, exact
 world-atlas@2.0.2 URL and runtime SHA-256, no external fonts/styles/images, and

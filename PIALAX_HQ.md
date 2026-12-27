@@ -1099,6 +1099,17 @@ days; the next trip now remembers.
   four trips; a trip nobody plans again within 400 days is still forgotten; the same airport only (ORD
   and PIA are two places).
 
+### PIA-182 amendment: the trip days, I'm here and home safe (2026-12-27)
+
+- **Why:** a walk of New Year's in Miami on three phones found one card, "Follow your flight", from the day before to the day home. The
+  Go stop knew that someone travels, not where they are in their travel.
+- **Derived:** `travelPhase` (fly, land, stay, back, home, safe) from the stay, its times, this phone's clock and what the traveler said.
+  `rollCall` puts who said so first, then the rest by their time. Nothing is fetched, and no landing is claimed from the clock.
+- **Stored:** one marker, last after 🤝, in the traveler's own answer: `🙌a1230d0103`. Each half holds its leg's own day, so a moved trip
+  asks again. The Worker takes no answers on a paid trip, so nothing is asked there.
+- **Told by a person:** "Tell the group" shares `hereText`'s words with the guest link. No push, no email.
+- **Words:** the card's titles and buttons stay inside its 12 step words; a landing time joins the roll only while they last.
+
 ### PIA-181 amendment: meet anywhere, not only at an airport (2026-12-26)
 
 The owner's account of 11/22 (lunch at Swadesi Cafe, Mom & Dad there by car from O'Hare, 3 hours home) replaces

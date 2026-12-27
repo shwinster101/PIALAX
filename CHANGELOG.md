@@ -12,6 +12,17 @@ heading to the version + date and tag the merge commit (see `CLAUDE.md` → Vers
 
 ## [Unreleased]
 
+### Added (PIA-182) — The trip days: I'm here, and home safe
+Walking New Year's in Miami as each family member showed it: once everyone had booked, every phone said "Follow your flight" from 12/29 through 1/3, after landing, on New Year's Eve and at midnight. Nobody could see who had arrived or got home.
+- **The card follows the day:** follow your flight, "Have you landed?" (from half an hour before), the trip itself, "Your flight home" (from the day before), "Home safe?" (from an hour after leaving), then Plan again. A holiday gets its greeting on its day.
+- **🙌 I'm here and 🏠 I'm home:** one tap each. The card shows who is there, with a ✓, and when the next ones land. Mom & Dad see it above their drive too. ↩ takes a tap back.
+- **Tell the group:** a message ready to send: "🎉 New Year’s: I’ve landed at Miami (MIA). Still to land: Ashwin 3:05 PM." It never has a price, a note or a key.
+- **Only a tap says someone is there.** PIALAX never claims a landing from the clock, and does not follow the flights.
+- **An open page moves on by itself** within a minute when the hour does.
+- **Limits:** a trip marked paid takes no more answers, so it is not asked there; a trip of one has nobody to tell. Someone who forgets is not asked again after 12 hours. A phone on an older version shows the mark as 🙌a1230 in that person's note until it updates.
+- **Fixed, older:** a removed trip said "Follow your flight" on every day of it too.
+- No search, no server change. New words, on the card only: "Have you landed?", "I’m here", "Everyone’s here", "Enjoy the trip", the greetings, "Your flight home", "Home safe?", "I’m home", "Everyone’s home". ⚙ #182.
+
 ### Added (PIA-181) — Meet anywhere, not only at an airport
 On 11/22 the family met at Swadesi Cafe for lunch, after Mom & Dad drove in from O'Hare, and home took 3 hours. #180 offered three airports and would have said 2:30.
 - **📍 in 🤝 Ride home:** beside the airports, name a place and type how long the drive home is ("3" is 3:00). PIALAX never guesses that drive, so Save waits for it.
